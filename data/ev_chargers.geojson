@@ -512,6 +512,28 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
+     114.196281,
+     22.386976
+    ]
+   },
+   "properties": {
+    "district_tc": "沙田區",
+    "district_en": "Sha Tin",
+    "location_tc": "沙田運動場 & 源禾遊樂場停車場",
+    "location_en": "Sha Tin Sports Ground & Yuen Wo Playground Car Park",
+    "address_en": "18 Yuen Wo Road, Sha Tin, N.T.",
+    "std": 0,
+    "medium": 6,
+    "quick": 0,
+    "fast": 0,
+    "total": 6
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
      114.151231,
      22.33691
     ]
@@ -2193,7 +2215,7 @@
     "district_en": "Tai Po",
     "location_tc": "寶鄉邨停車場",
     "location_en": "Po Heung Estate Car Park",
-    "address_en": "No.1 Po Heung Street, Tai Po, N.T",
+    "address_en": "1 Po Heung Street, Tai Po, New Territories",
     "std": 8,
     "medium": 7,
     "quick": 0,
@@ -6133,10 +6155,10 @@
     "location_en": "Olympic House A",
     "address_en": "STADIUM PATH, WAN CHAI",
     "std": 2,
-    "medium": 0,
-    "quick": 0,
+    "medium": 5,
+    "quick": 2,
     "fast": 0,
-    "total": 2
+    "total": 9
    }
   },
   {
@@ -8806,28 +8828,6 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     114.22223,
-     22.312922
-    ]
-   },
-   "properties": {
-    "district_tc": "觀塘區",
-    "district_en": "Kwun Tong",
-    "location_tc": "毅力工業中心",
-    "location_en": "Everest Industrial Centre",
-    "address_en": "396 Kwun Tong Rd, Kwun Tong",
-    "std": 1,
-    "medium": 0,
-    "quick": 0,
-    "fast": 0,
-    "total": 1
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
      114.219658,
      22.313318
     ]
@@ -11175,6 +11175,28 @@
     "quick": 4,
     "fast": 0,
     "total": 4
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.108644,
+     22.374283
+    ]
+   },
+   "properties": {
+    "district_tc": "荃灣區",
+    "district_en": "Tsuen Wan",
+    "location_tc": "昌興盛中心",
+    "location_en": "Cheung Hing Shing Centre",
+    "address_en": "SHA TSUI ROAD, TSUEN WAN",
+    "std": 0,
+    "medium": 0,
+    "quick": 3,
+    "fast": 0,
+    "total": 3
    }
   },
   {
@@ -17320,28 +17342,6 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     114.207328,
-     22.322291
-    ]
-   },
-   "properties": {
-    "district_tc": "觀塘區",
-    "district_en": "Kwun Tong",
-    "location_tc": "商業廣場停車場",
-    "location_en": "Corporation Square Car Park",
-    "address_en": "8 Lam Lok Street, Kowloon Bay",
-    "std": 2,
-    "medium": 0,
-    "quick": 0,
-    "fast": 0,
-    "total": 2
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
      114.05469,
      22.36485
     ]
@@ -19731,8 +19731,8 @@
     "std": 0,
     "medium": 0,
     "quick": 8,
-    "fast": 0,
-    "total": 8
+    "fast": 2,
+    "total": 10
    }
   },
   {
@@ -19907,8 +19907,8 @@
     "std": 0,
     "medium": 0,
     "quick": 0,
-    "fast": 6,
-    "total": 6
+    "fast": 14,
+    "total": 14
    }
   },
   {
@@ -20503,6 +20503,28 @@
     "quick": 6,
     "fast": 0,
     "total": 20
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.015977,
+     22.442154
+    ]
+   },
+   "properties": {
+    "district_tc": "元朗區",
+    "district_en": "Yuen Long",
+    "location_tc": "朗天苑室內停車場",
+    "location_en": "Long Tin Court Carpark",
+    "address_en": "130 Castle Peak Road, Ping Shan, Yuen Long, New Territories",
+    "std": 0,
+    "medium": 28,
+    "quick": 2,
+    "fast": 0,
+    "total": 30
    }
   },
   {
@@ -21823,6 +21845,182 @@
     "quick": 6,
     "fast": 0,
     "total": 6
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.236134,
+     22.26626
+    ]
+   },
+   "properties": {
+    "district_tc": "東區",
+    "district_en": "Eastern",
+    "location_tc": "寶源中心",
+    "location_en": "TCL Centre",
+    "address_en": "34 Lee Chung St, Chai Wan",
+    "std": 0,
+    "medium": 0,
+    "quick": 8,
+    "fast": 0,
+    "total": 8
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.220383,
+     22.312412
+    ]
+   },
+   "properties": {
+    "district_tc": "觀塘區",
+    "district_en": "Kwun Tong",
+    "location_tc": "華盛數碼大廈",
+    "location_en": "Wah Shing Digital Tower",
+    "address_en": "33 Hung To Road",
+    "std": 0,
+    "medium": 0,
+    "quick": 0,
+    "fast": 2,
+    "total": 2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     113.952678,
+     22.297213
+    ]
+   },
+   "properties": {
+    "district_tc": "離島區",
+    "district_en": "Islands",
+    "location_tc": "翔東邨",
+    "location_en": "Cheung Tung Estate",
+    "address_en": "11 Ying Tung Road, Tung Chung",
+    "std": 0,
+    "medium": 21,
+    "quick": 2,
+    "fast": 0,
+    "total": 23
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.235392,
+     22.323263
+    ]
+   },
+   "properties": {
+    "district_tc": "西貢區",
+    "district_en": "Sai Kung",
+    "location_tc": "安麗苑",
+    "location_en": "On Lai Court",
+    "address_en": "On Yu Road, Sai Kung",
+    "std": 0,
+    "medium": 0,
+    "quick": 2,
+    "fast": 0,
+    "total": 2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.23625,
+     22.323422
+    ]
+   },
+   "properties": {
+    "district_tc": "西貢區",
+    "district_en": "Sai Kung",
+    "location_tc": "安樺苑",
+    "location_en": "On Wah Court",
+    "address_en": "On Hei Street, Sai Kung",
+    "std": 0,
+    "medium": 8,
+    "quick": 2,
+    "fast": 0,
+    "total": 10
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.207264,
+     22.322097
+    ]
+   },
+   "properties": {
+    "district_tc": "觀塘區",
+    "district_en": "Kwun Tong",
+    "location_tc": "商業廣場",
+    "location_en": "Corporation Square",
+    "address_en": "8 Lam Lok Street, Kowloon Bay",
+    "std": 2,
+    "medium": 0,
+    "quick": 0,
+    "fast": 0,
+    "total": 2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.222281,
+     22.312889
+    ]
+   },
+   "properties": {
+    "district_tc": "觀塘區",
+    "district_en": "Kwun Tong",
+    "location_tc": "毅力工業中心",
+    "location_en": "Everest Industrial Centre",
+    "address_en": "396 Kwun Tong Road, Kwun Tong",
+    "std": 1,
+    "medium": 0,
+    "quick": 0,
+    "fast": 0,
+    "total": 1
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.01538,
+     22.44063
+    ]
+   },
+   "properties": {
+    "district_tc": "元朗區",
+    "district_en": "Yuen Long",
+    "location_tc": "朗天路公共運輸交匯處",
+    "location_en": "Long Tin Road Public Transport Interchange",
+    "address_en": "Ping Shan Long Tin Road",
+    "std": 0,
+    "medium": 0,
+    "quick": 0,
+    "fast": 3,
+    "total": 3
    }
   }
  ]

@@ -6154,11 +6154,11 @@
     "location_tc": "奧運大樓 A",
     "location_en": "Olympic House A",
     "address_en": "STADIUM PATH, WAN CHAI",
-    "std": 2,
+    "std": 0,
     "medium": 5,
     "quick": 2,
     "fast": 0,
-    "total": 9
+    "total": 7
    }
   },
   {
@@ -19410,16 +19410,16 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     114.155069,
-     22.244815
+     114.155115,
+     22.24477
     ]
    },
    "properties": {
     "district_tc": "南區",
     "district_en": "Southern",
     "location_tc": "鴨脷洲海濱長廊停車場",
-    "location_en": "Ap Lei Chau Waterfront Promenade Car Park",
-    "address_en": "Wah Ting Street, Ap Lei Chau",
+    "location_en": "Ap Lei Chau Waterfront Promenade",
+    "address_en": "Wah Ting Street, Ap Lei Chau, Hong Kong",
     "std": 0,
     "medium": 6,
     "quick": 0,

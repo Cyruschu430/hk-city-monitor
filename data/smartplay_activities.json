@@ -68,22 +68,6 @@
   "name_en": "Tai Chi Sword Training Course",
   "type_tc": "太極劍",
   "type_en": "Tai Chi Sword",
-  "district_tc": "東區",
-  "district_en": "Eastern",
-  "venue_tc": "健康村遊樂場",
-  "venue_en": "Healthy Village Playground",
-  "start": "2026-08-21",
-  "end": "2026-12-11",
-  "time": "07:00–08:00",
-  "fee": 60.0,
-  "quota": 40,
-  "left": 0
- },
- {
-  "name_tc": "太極劍訓練班",
-  "name_en": "Tai Chi Sword Training Course",
-  "type_tc": "太極劍",
-  "type_en": "Tai Chi Sword",
   "district_tc": "深水埗區",
   "district_en": "Sham Shui Po",
   "venue_tc": "偉智街遊樂場",
@@ -1693,22 +1677,6 @@
   "time": "06:30–07:30",
   "fee": 60.0,
   "quota": 40,
-  "left": 0
- },
- {
-  "name_tc": "社交舞訓練班",
-  "name_en": "Social Dance Training Course",
-  "type_tc": "社交舞",
-  "type_en": "Social Dance",
-  "district_tc": "北區",
-  "district_en": "North",
-  "venue_tc": "龍琛路體育館",
-  "venue_en": "Lung Sum Avenue Sports Centre",
-  "start": "2026-10-02",
-  "end": "2026-12-11",
-  "time": "18:00–20:00",
-  "fee": 86.0,
-  "quota": 30,
   "left": 0
  },
  {
@@ -3536,198 +3504,6 @@
   "left": 0
  },
  {
-  "name_tc": "東方舞訓練班",
-  "name_en": "Oriental Dance TC",
-  "type_tc": "東方舞",
-  "type_en": "Oriental Dance",
-  "district_tc": "深水埗區",
-  "district_en": "Sham Shui Po",
-  "venue_tc": "北河街體育館",
-  "venue_en": "Pei Ho Street Sports Centre",
-  "start": "2026-10-09",
-  "end": "2026-12-11",
-  "time": "16:00–18:00",
-  "fee": 45.0,
-  "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "爵士舞訓練班",
-  "name_en": "Jazz Training Course",
-  "type_tc": "爵士舞",
-  "type_en": "Jazz",
-  "district_tc": "南區",
-  "district_en": "Southern",
-  "venue_tc": "鴨脷洲體育館",
-  "venue_en": "Ap Lei Chau Sports Centre",
-  "start": "2026-10-09",
-  "end": "2026-12-11",
-  "time": "16:00–18:00",
-  "fee": 70.0,
-  "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "瑜伽訓練班",
-  "name_en": "Yoga Training Course",
-  "type_tc": "瑜伽",
-  "type_en": "Yoga",
-  "district_tc": "葵青區",
-  "district_en": "Kwai Tsing",
-  "venue_tc": "青衣體育館",
-  "venue_en": "Tsing Yi Sports Centre",
-  "start": "2026-10-09",
-  "end": "2026-12-11",
-  "time": "19:00–21:00",
-  "fee": 85.0,
-  "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "箭藝訓練班",
-  "name_en": "Archery Training Course",
-  "type_tc": "箭藝",
-  "type_en": "Archery",
-  "district_tc": "東區",
-  "district_en": "Eastern",
-  "venue_tc": "小西灣運動場",
-  "venue_en": "Siu Sai Wan Sports Ground",
-  "start": "2026-10-09",
-  "end": "2026-12-11",
-  "time": "16:00–18:00",
-  "fee": 70.0,
-  "quota": 12,
-  "left": 0
- },
- {
-  "name_tc": "長跑訓練班",
-  "name_en": "Long Distance Running TC",
-  "type_tc": "長跑",
-  "type_en": "Distance Run",
-  "district_tc": "油尖旺區",
-  "district_en": "Yau Tsim Mong",
-  "venue_tc": "九龍公園(九龍公園體育館大堂集合)",
-  "venue_en": "Kowloon Park(meet at Kowloon Park Sports Center lobby)",
-  "start": "2026-10-09",
-  "end": "2026-12-11",
-  "time": "19:30–21:30",
-  "fee": 130.0,
-  "quota": 40,
-  "left": 0
- },
- {
-  "name_tc": "兒童乒乓球訓練班",
-  "name_en": "Table-tennis Training Course for Children",
-  "type_tc": "乒乓球",
-  "type_en": "Table-tennis",
-  "district_tc": "南區",
-  "district_en": "Southern",
-  "venue_tc": "鴨脷洲體育館",
-  "venue_en": "Ap Lei Chau Sports Centre",
-  "start": "2026-10-09",
-  "end": "2026-12-11",
-  "time": "16:00–18:00",
-  "fee": 86.0,
-  "quota": 20,
-  "left": 0
- },
- {
-  "name_tc": "社交舞訓練班",
-  "name_en": "Social Dance Training Course",
-  "type_tc": "社交舞",
-  "type_en": "Social Dance",
-  "district_tc": "葵青區",
-  "district_en": "Kwai Tsing",
-  "venue_tc": "青衣體育館",
-  "venue_en": "Tsing Yi Sports Centre",
-  "start": "2026-10-09",
-  "end": "2026-12-11",
-  "time": "14:00–16:00",
-  "fee": 86.0,
-  "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "網球訓練班",
-  "name_en": "Tennis Training Course",
-  "type_tc": "網球",
-  "type_en": "Tennis",
-  "district_tc": "葵青區",
-  "district_en": "Kwai Tsing",
-  "venue_tc": "葵盛遊樂場",
-  "venue_en": "Kwai Shing Playground",
-  "start": "2026-10-09",
-  "end": "2026-12-11",
-  "time": "19:00–21:00",
-  "fee": 170.0,
-  "quota": 12,
-  "left": 0
- },
- {
-  "name_tc": "社交舞訓練班",
-  "name_en": "Social Dance Training Course",
-  "type_tc": "社交舞",
-  "type_en": "Social Dance",
-  "district_tc": "南區",
-  "district_en": "Southern",
-  "venue_tc": "鴨脷洲體育館",
-  "venue_en": "Ap Lei Chau Sports Centre",
-  "start": "2026-10-09",
-  "end": "2026-12-11",
-  "time": "20:00–22:00",
-  "fee": 86.0,
-  "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "社交舞訓練班",
-  "name_en": "Social Dance Training Course",
-  "type_tc": "社交舞",
-  "type_en": "Social Dance",
-  "district_tc": "東區",
-  "district_en": "Eastern",
-  "venue_tc": "渣華道體育館",
-  "venue_en": "Java Road Sports Centre",
-  "start": "2026-10-09",
-  "end": "2026-12-11",
-  "time": "20:00–22:00",
-  "fee": 86.0,
-  "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "社交舞訓練班",
-  "name_en": "Social Dance Training Course",
-  "type_tc": "社交舞",
-  "type_en": "Social Dance",
-  "district_tc": "北區",
-  "district_en": "North",
-  "venue_tc": "和興體育館",
-  "venue_en": "Wo Hing Sports Centre",
-  "start": "2026-10-09",
-  "end": "2026-12-11",
-  "time": "11:00–13:00",
-  "fee": 86.0,
-  "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "社交舞訓練班",
-  "name_en": "Social Dance Training Course",
-  "type_tc": "社交舞",
-  "type_en": "Social Dance",
-  "district_tc": "元朗區",
-  "district_en": "Yuen Long",
-  "venue_tc": "元朗體育館",
-  "venue_en": "Yuen Long Sports Centre",
-  "start": "2026-10-09",
-  "end": "2026-12-11",
-  "time": "09:00–11:00",
-  "fee": 86.0,
-  "quota": 30,
-  "left": 0
- },
- {
   "name_tc": "瑜伽訓練班",
   "name_en": "Yoga Training Course",
   "type_tc": "瑜伽",
@@ -3740,102 +3516,6 @@
   "end": "2026-12-18",
   "time": "18:00–20:00",
   "fee": 85.0,
-  "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "瑜伽訓練班",
-  "name_en": "Yoga Training Course",
-  "type_tc": "瑜伽",
-  "type_en": "Yoga",
-  "district_tc": "東區",
-  "district_en": "Eastern",
-  "venue_tc": "渣華道體育館",
-  "venue_en": "Java Road Sports Centre",
-  "start": "2026-10-09",
-  "end": "2026-12-11",
-  "time": "08:00–10:00",
-  "fee": 85.0,
-  "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "兒童乒乓球訓練班",
-  "name_en": "Table-tennis Training Course for Children",
-  "type_tc": "乒乓球",
-  "type_en": "Table-tennis",
-  "district_tc": "屯門區",
-  "district_en": "Tuen Mun",
-  "venue_tc": "賽馬會屯門蝴蝶灣體育館",
-  "venue_en": "JC Tuen Mun Butterfly Beach Sports Centre",
-  "start": "2026-10-09",
-  "end": "2026-12-11",
-  "time": "18:00–20:00",
-  "fee": 86.0,
-  "quota": 24,
-  "left": 0
- },
- {
-  "name_tc": "爵士舞訓練班",
-  "name_en": "Jazz Dance Training Course",
-  "type_tc": "爵士舞",
-  "type_en": "Jazz",
-  "district_tc": "北區",
-  "district_en": "North",
-  "venue_tc": "和興體育館",
-  "venue_en": "Wo Hing Sports Centre",
-  "start": "2026-10-09",
-  "end": "2026-12-11",
-  "time": "19:00–21:00",
-  "fee": 70.0,
-  "quota": 20,
-  "left": 0
- },
- {
-  "name_tc": "社交舞訓練班",
-  "name_en": "Social Dance Training Course",
-  "type_tc": "社交舞",
-  "type_en": "Social Dance",
-  "district_tc": "北區",
-  "district_en": "North",
-  "venue_tc": "聯和墟體育館",
-  "venue_en": "Luen Wo Hui Sports Centre",
-  "start": "2026-10-09",
-  "end": "2026-12-11",
-  "time": "16:00–18:00",
-  "fee": 86.0,
-  "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "兒童舞訓練班",
-  "name_en": "Children Dance Training Course",
-  "type_tc": "兒童舞",
-  "type_en": "Children Dance",
-  "district_tc": "北區",
-  "district_en": "North",
-  "venue_tc": "和興體育館",
-  "venue_en": "Wo Hing Sports Centre",
-  "start": "2026-10-09",
-  "end": "2026-12-11",
-  "time": "16:00–18:00",
-  "fee": 60.0,
-  "quota": 20,
-  "left": 0
- },
- {
-  "name_tc": "爵士舞訓練班",
-  "name_en": "Jazz Dance Training Course",
-  "type_tc": "爵士舞",
-  "type_en": "Jazz",
-  "district_tc": "屯門區",
-  "district_en": "Tuen Mun",
-  "venue_tc": "兆麟體育館",
-  "venue_en": "Siu Lun Sports Centre",
-  "start": "2026-10-09",
-  "end": "2026-12-11",
-  "time": "21:00–23:00",
-  "fee": 70.0,
   "quota": 30,
   "left": 0
  },
@@ -3884,86 +3564,6 @@
   "end": "2026-12-18",
   "time": "20:00–22:00",
   "fee": 85.0,
-  "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "長者乒乓球訓練班",
-  "name_en": "Table-tennis Training Course for Elderly",
-  "type_tc": "乒乓球",
-  "type_en": "Table-tennis",
-  "district_tc": "離島區",
-  "district_en": "Islands",
-  "venue_tc": "海傍街體育館 (長洲市政大廈內)",
-  "venue_en": "Praya Street Sports Centre (In Cheung Chau Municipal Services Building) ",
-  "start": "2026-10-09",
-  "end": "2026-12-11",
-  "time": "09:00–11:00",
-  "fee": 0.0,
-  "quota": 24,
-  "left": 0
- },
- {
-  "name_tc": "社交舞訓練班",
-  "name_en": "Social Dance Training Course",
-  "type_tc": "社交舞",
-  "type_en": "Social Dance",
-  "district_tc": "觀塘區",
-  "district_en": "Kwun Tong",
-  "venue_tc": "順利邨體育館",
-  "venue_en": "Shun Lee Tsuen Sports Centre",
-  "start": "2026-10-09",
-  "end": "2026-12-11",
-  "time": "15:00–17:00",
-  "fee": 86.0,
-  "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "社交舞訓練班",
-  "name_en": "Social Dance Training Course",
-  "type_tc": "社交舞",
-  "type_en": "Social Dance",
-  "district_tc": "東區",
-  "district_en": "Eastern",
-  "venue_tc": "鰂魚涌體育館",
-  "venue_en": "Quarry Bay Sports Centre",
-  "start": "2026-10-09",
-  "end": "2026-12-11",
-  "time": "20:00–22:00",
-  "fee": 86.0,
-  "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "網球訓練班",
-  "name_en": "Tennis Training Course",
-  "type_tc": "網球",
-  "type_en": "Tennis",
-  "district_tc": "深水埗區",
-  "district_en": "Sham Shui Po",
-  "venue_tc": "石硤尾公園",
-  "venue_en": "Shek Kip Mei Park",
-  "start": "2026-10-09",
-  "end": "2026-12-11",
-  "time": "19:00–21:00",
-  "fee": 170.0,
-  "quota": 18,
-  "left": 0
- },
- {
-  "name_tc": "社交舞訓練班",
-  "name_en": "Social Dance Training Course",
-  "type_tc": "社交舞",
-  "type_en": "Social Dance",
-  "district_tc": "元朗區",
-  "district_en": "Yuen Long",
-  "venue_tc": "天瑞體育館",
-  "venue_en": "Tin Shui Sports Centre",
-  "start": "2026-10-09",
-  "end": "2026-12-11",
-  "time": "19:00–21:00",
-  "fee": 86.0,
   "quota": 30,
   "left": 0
  },
@@ -7504,38 +7104,6 @@
   "left": 0
  },
  {
-  "name_tc": "簡易太極班",
-  "name_en": "Tai Chi Made Easy Class",
-  "type_tc": "太極",
-  "type_en": "Tai Chi",
-  "district_tc": "葵青區",
-  "district_en": "Kwai Tsing",
-  "venue_tc": "林士德體育館",
-  "venue_en": "Osman Ramju Sadick Memorial Sports Centre",
-  "start": "2026-11-03",
-  "end": "2026-12-11",
-  "time": "13:00–14:00",
-  "fee": 54.0,
-  "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "簡易太極班",
-  "name_en": "Tai Chi Made Easy Class",
-  "type_tc": "太極",
-  "type_en": "Tai Chi",
-  "district_tc": "葵青區",
-  "district_en": "Kwai Tsing",
-  "venue_tc": "林士德體育館",
-  "venue_en": "Osman Ramju Sadick Memorial Sports Centre",
-  "start": "2026-11-03",
-  "end": "2026-12-11",
-  "time": "14:00–15:00",
-  "fee": 54.0,
-  "quota": 30,
-  "left": 0
- },
- {
   "name_tc": "乒乓球訓練班",
   "name_en": "Table-tennis Training Course",
   "type_tc": "乒乓球",
@@ -7549,38 +7117,6 @@
   "time": "19:00–21:00",
   "fee": 86.0,
   "quota": 24,
-  "left": 0
- },
- {
-  "name_tc": "八段錦訓練班",
-  "name_en": "Baduanjin Training Course",
-  "type_tc": "八段錦",
-  "type_en": "Baduanjin",
-  "district_tc": "葵青區",
-  "district_en": "Kwai Tsing",
-  "venue_tc": "林士德體育館",
-  "venue_en": "Osman Ramju Sadick Memorial Sports Centre",
-  "start": "2026-11-03",
-  "end": "2026-12-11",
-  "time": "11:00–12:00",
-  "fee": 80.0,
-  "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "八段錦訓練班",
-  "name_en": "Baduanjin Training Course",
-  "type_tc": "八段錦",
-  "type_en": "Baduanjin",
-  "district_tc": "葵青區",
-  "district_en": "Kwai Tsing",
-  "venue_tc": "林士德體育館",
-  "venue_en": "Osman Ramju Sadick Memorial Sports Centre",
-  "start": "2026-11-03",
-  "end": "2026-12-11",
-  "time": "12:00–13:00",
-  "fee": 80.0,
-  "quota": 30,
   "left": 0
  },
  {
@@ -7920,22 +7456,6 @@
   "left": 0
  },
  {
-  "name_tc": "普及健體運動-優質健行",
-  "name_en": "Healthy Exercise For All Campaign-Quali Walk",
-  "type_tc": "優質健行",
-  "type_en": "QualiWalk",
-  "district_tc": "西貢區",
-  "district_en": "Sai Kung",
-  "venue_tc": "寶翠公園",
-  "venue_en": "Po Tsui Park",
-  "start": "2026-11-03",
-  "end": "2026-12-11",
-  "time": "08:00–09:00",
-  "fee": 20.0,
-  "quota": 20,
-  "left": 0
- },
- {
   "name_tc": "長者健體訓練班",
   "name_en": "Fitness Exercise Training Course for Elderly",
   "type_tc": "徒手健體",
@@ -8016,22 +7536,6 @@
   "left": 0
  },
  {
-  "name_tc": "普及健體運動-優質健行",
-  "name_en": "Healthy Exercise For All Campaign-Quali Walk",
-  "type_tc": "優質健行",
-  "type_en": "QualiWalk",
-  "district_tc": "西貢區",
-  "district_en": "Sai Kung",
-  "venue_tc": "寶翠公園",
-  "venue_en": "Po Tsui Park",
-  "start": "2026-11-03",
-  "end": "2026-12-11",
-  "time": "07:00–08:00",
-  "fee": 20.0,
-  "quota": 20,
-  "left": 0
- },
- {
   "name_tc": "長者健體訓練班",
   "name_en": "Fitness Exercise Training Course for Elderly",
   "type_tc": "徒手健體",
@@ -8080,70 +7584,6 @@
   "left": 0
  },
  {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "葵青區",
-  "district_en": "Kwai Tsing",
-  "venue_tc": "長發體育館",
-  "venue_en": "Cheung Fat Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "08:00–09:00",
-  "fee": 75.0,
-  "quota": 20,
-  "left": 0
- },
- {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "葵青區",
-  "district_en": "Kwai Tsing",
-  "venue_tc": "長發體育館",
-  "venue_en": "Cheung Fat Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "09:00–10:00",
-  "fee": 75.0,
-  "quota": 20,
-  "left": 0
- },
- {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "南區",
-  "district_en": "Southern",
-  "venue_tc": "香港仔網球及壁球中心",
-  "venue_en": "Aberdeen Tennis & Squash Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "09:00–10:00",
-  "fee": 75.0,
-  "quota": 25,
-  "left": 0
- },
- {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "南區",
-  "district_en": "Southern",
-  "venue_tc": "香港仔網球及壁球中心",
-  "venue_en": "Aberdeen Tennis & Squash Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "08:00–09:00",
-  "fee": 75.0,
-  "quota": 25,
-  "left": 0
- },
- {
   "name_tc": "視障人士徒手健體訓練班",
   "name_en": "Fitness Exercise Training Course for Persons with Visual Impairment",
   "type_tc": "徒手健體",
@@ -8160,22 +7600,6 @@
   "left": 2
  },
  {
-  "name_tc": "長者器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Traning Course for Elderly",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "九龍城區",
-  "district_en": "Kowloon City",
-  "venue_tc": "土瓜灣體育館",
-  "venue_en": "To Kwa Wan Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "15:00–16:00",
-  "fee": 0.0,
-  "quota": 20,
-  "left": 0
- },
- {
   "name_tc": "太極訓練班",
   "name_en": "Tai Chi Training Course",
   "type_tc": "太極",
@@ -8189,22 +7613,6 @@
   "time": "08:00–09:00",
   "fee": 60.0,
   "quota": 80,
-  "left": 0
- },
- {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "觀塘區",
-  "district_en": "Kwun Tong",
-  "venue_tc": "順利邨體育館",
-  "venue_en": "Shun Lee Tsuen Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "08:00–09:00",
-  "fee": 75.0,
-  "quota": 25,
   "left": 0
  },
  {
@@ -8237,38 +7645,6 @@
   "time": "20:00–21:00",
   "fee": 65.0,
   "quota": 25,
-  "left": 0
- },
- {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "油尖旺區",
-  "district_en": "Yau Tsim Mong",
-  "venue_tc": "官涌體育館",
-  "venue_en": "Kwun Chung Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "19:00–20:00",
-  "fee": 75.0,
-  "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "油尖旺區",
-  "district_en": "Yau Tsim Mong",
-  "venue_tc": "官涌體育館",
-  "venue_en": "Kwun Chung Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "09:00–10:00",
-  "fee": 75.0,
-  "quota": 30,
   "left": 0
  },
  {
@@ -8368,134 +7744,6 @@
   "left": 0
  },
  {
-  "name_tc": "健體舞訓練班",
-  "name_en": "Aerobic Dance Training Course",
-  "type_tc": "健體舞",
-  "type_en": "Aerobic Dance",
-  "district_tc": "大埔區",
-  "district_en": "Tai Po",
-  "venue_tc": "富亨體育館",
-  "venue_en": "Fu Heng Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "15:00–16:00",
-  "fee": 65.0,
-  "quota": 24,
-  "left": 0
- },
- {
-  "name_tc": "健體舞訓練班",
-  "name_en": "Aerobic Dance Training Course",
-  "type_tc": "健體舞",
-  "type_en": "Aerobic Dance",
-  "district_tc": "葵青區",
-  "district_en": "Kwai Tsing",
-  "venue_tc": "大窩口體育館",
-  "venue_en": "Tai Wo Hau Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "20:00–21:00",
-  "fee": 65.0,
-  "quota": 25,
-  "left": 0
- },
- {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "葵青區",
-  "district_en": "Kwai Tsing",
-  "venue_tc": "荔景體育館",
-  "venue_en": "Lai King Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "09:00–10:00",
-  "fee": 75.0,
-  "quota": 20,
-  "left": 0
- },
- {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "葵青區",
-  "district_en": "Kwai Tsing",
-  "venue_tc": "荔景體育館",
-  "venue_en": "Lai King Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "10:00–11:00",
-  "fee": 75.0,
-  "quota": 20,
-  "left": 0
- },
- {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "屯門區",
-  "district_en": "Tuen Mun",
-  "venue_tc": "賽馬會屯門蝴蝶灣體育館",
-  "venue_en": "JC Tuen Mun Butterfly Beach Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "20:00–21:00",
-  "fee": 75.0,
-  "quota": 20,
-  "left": 0
- },
- {
-  "name_tc": "八段錦訓練班",
-  "name_en": "Baduanjin Training Course",
-  "type_tc": "八段錦",
-  "type_en": "Baduanjin",
-  "district_tc": "中西區",
-  "district_en": "Central & Western",
-  "venue_tc": "士美非路體育館",
-  "venue_en": "Smithfield Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "11:00–12:00",
-  "fee": 80.0,
-  "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "長者器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Traning Course for Elderly",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "九龍城區",
-  "district_en": "Kowloon City",
-  "venue_tc": "土瓜灣體育館",
-  "venue_en": "To Kwa Wan Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "14:00–15:00",
-  "fee": 0.0,
-  "quota": 20,
-  "left": 0
- },
- {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "油尖旺區",
-  "district_en": "Yau Tsim Mong",
-  "venue_tc": "官涌體育館",
-  "venue_en": "Kwun Chung Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "18:00–19:00",
-  "fee": 75.0,
-  "quota": 30,
-  "left": 0
- },
- {
   "name_tc": "壁球訓練班",
   "name_en": "Squash Training Course",
   "type_tc": "壁球",
@@ -8509,134 +7757,6 @@
   "time": "19:00–21:00",
   "fee": 160.0,
   "quota": 12,
-  "left": 0
- },
- {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "屯門區",
-  "district_en": "Tuen Mun",
-  "venue_tc": "賽馬會屯門蝴蝶灣體育館",
-  "venue_en": "JC Tuen Mun Butterfly Beach Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "19:00–20:00",
-  "fee": 75.0,
-  "quota": 20,
-  "left": 0
- },
- {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "沙田區",
-  "district_en": "Sha Tin",
-  "venue_tc": "美林體育館",
-  "venue_en": "Mei Lam Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "19:00–20:00",
-  "fee": 75.0,
-  "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "沙田區",
-  "district_en": "Sha Tin",
-  "venue_tc": "美林體育館",
-  "venue_en": "Mei Lam Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "20:00–21:00",
-  "fee": 75.0,
-  "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "身心伸展訓練班",
-  "name_en": "Body-Mind Stretch Training Course",
-  "type_tc": "身心伸展訓練",
-  "type_en": "Body-Mind Stretch",
-  "district_tc": "大埔區",
-  "district_en": "Tai Po",
-  "venue_tc": "富亨體育館",
-  "venue_en": "Fu Heng Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "10:00–11:00",
-  "fee": 85.0,
-  "quota": 24,
-  "left": 0
- },
- {
-  "name_tc": "健體舞訓練班",
-  "name_en": "Aerobic Dance Training Course",
-  "type_tc": "健體舞",
-  "type_en": "Aerobic Dance",
-  "district_tc": "大埔區",
-  "district_en": "Tai Po",
-  "venue_tc": "富亨體育館",
-  "venue_en": "Fu Heng Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "14:00–15:00",
-  "fee": 65.0,
-  "quota": 24,
-  "left": 0
- },
- {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "觀塘區",
-  "district_en": "Kwun Tong",
-  "venue_tc": "順利邨體育館",
-  "venue_en": "Shun Lee Tsuen Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "09:00–10:00",
-  "fee": 75.0,
-  "quota": 25,
-  "left": 0
- },
- {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "觀塘區",
-  "district_en": "Kwun Tong",
-  "venue_tc": "順利邨體育館",
-  "venue_en": "Shun Lee Tsuen Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "10:00–11:00",
-  "fee": 75.0,
-  "quota": 25,
-  "left": 0
- },
- {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "油尖旺區",
-  "district_en": "Yau Tsim Mong",
-  "venue_tc": "官涌體育館",
-  "venue_en": "Kwun Chung Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "08:00–09:00",
-  "fee": 75.0,
-  "quota": 30,
   "left": 0
  },
  {
@@ -8672,22 +7792,6 @@
   "left": 0
  },
  {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "觀塘區",
-  "district_en": "Kwun Tong",
-  "venue_tc": "順利邨體育館",
-  "venue_en": "Shun Lee Tsuen Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "19:00–20:00",
-  "fee": 75.0,
-  "quota": 25,
-  "left": 0
- },
- {
   "name_tc": "社交舞訓練班",
   "name_en": "Social Dance Training Course",
   "type_tc": "社交舞",
@@ -8701,134 +7805,6 @@
   "time": "16:00–18:00",
   "fee": 86.0,
   "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "觀塘區",
-  "district_en": "Kwun Tong",
-  "venue_tc": "順利邨體育館",
-  "venue_en": "Shun Lee Tsuen Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "07:00–08:00",
-  "fee": 75.0,
-  "quota": 25,
-  "left": 0
- },
- {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "油尖旺區",
-  "district_en": "Yau Tsim Mong",
-  "venue_tc": "官涌體育館",
-  "venue_en": "Kwun Chung Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "07:00–08:00",
-  "fee": 75.0,
-  "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "身心伸展訓練班",
-  "name_en": "Body-Mind Stretch Training Course",
-  "type_tc": "身心伸展訓練",
-  "type_en": "Body-Mind Stretch",
-  "district_tc": "大埔區",
-  "district_en": "Tai Po",
-  "venue_tc": "富亨體育館",
-  "venue_en": "Fu Heng Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "11:00–12:00",
-  "fee": 85.0,
-  "quota": 24,
-  "left": 0
- },
- {
-  "name_tc": "健體舞訓練班",
-  "name_en": "Aerobic Dance Training Course",
-  "type_tc": "健體舞",
-  "type_en": "Aerobic Dance",
-  "district_tc": "葵青區",
-  "district_en": "Kwai Tsing",
-  "venue_tc": "大窩口體育館",
-  "venue_en": "Tai Wo Hau Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "19:00–20:00",
-  "fee": 65.0,
-  "quota": 25,
-  "left": 0
- },
- {
-  "name_tc": "健體舞訓練班",
-  "name_en": "Aerobic Dance Training Course",
-  "type_tc": "健體舞",
-  "type_en": "Aerobic Dance",
-  "district_tc": "黃大仙區",
-  "district_en": "Wong Tai Sin",
-  "venue_tc": "蒲崗村道體育館",
-  "venue_en": "Po Kong Village Road Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "12:00–13:00",
-  "fee": 65.0,
-  "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "健體舞訓練班",
-  "name_en": "Aerobic Dance Training Course",
-  "type_tc": "健體舞",
-  "type_en": "Aerobic Dance",
-  "district_tc": "黃大仙區",
-  "district_en": "Wong Tai Sin",
-  "venue_tc": "蒲崗村道體育館",
-  "venue_en": "Po Kong Village Road Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "13:00–14:00",
-  "fee": 65.0,
-  "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "荃灣區",
-  "district_en": "Tsuen Wan",
-  "venue_tc": "楊屋道體育館",
-  "venue_en": "Yeung Uk Road Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "09:00–10:00",
-  "fee": 75.0,
-  "quota": 20,
-  "left": 0
- },
- {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "荃灣區",
-  "district_en": "Tsuen Wan",
-  "venue_tc": "楊屋道體育館",
-  "venue_en": "Yeung Uk Road Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "10:00–11:00",
-  "fee": 75.0,
-  "quota": 20,
   "left": 0
  },
  {
@@ -8848,22 +7824,6 @@
   "left": 0
  },
  {
-  "name_tc": "八段錦訓練班",
-  "name_en": "Baduanjin Training Course",
-  "type_tc": "八段錦",
-  "type_en": "Baduanjin",
-  "district_tc": "中西區",
-  "district_en": "Central & Western",
-  "venue_tc": "石塘咀體育館",
-  "venue_en": "Shek Tong Tsui Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "13:00–14:00",
-  "fee": 80.0,
-  "quota": 30,
-  "left": 0
- },
- {
   "name_tc": "長者徒手健體訓練班",
   "name_en": "Fitness Exercise Training Course for Elderly",
   "type_tc": "徒手健體",
@@ -8877,38 +7837,6 @@
   "time": "09:00–10:00",
   "fee": 0.0,
   "quota": 20,
-  "left": 0
- },
- {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "觀塘區",
-  "district_en": "Kwun Tong",
-  "venue_tc": "順利邨體育館",
-  "venue_en": "Shun Lee Tsuen Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "18:00–19:00",
-  "fee": 75.0,
-  "quota": 25,
-  "left": 0
- },
- {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "油尖旺區",
-  "district_en": "Yau Tsim Mong",
-  "venue_tc": "官涌體育館",
-  "venue_en": "Kwun Chung Sports Centre",
-  "start": "2026-11-04",
-  "end": "2026-12-11",
-  "time": "17:00–18:00",
-  "fee": 75.0,
-  "quota": 30,
   "left": 0
  },
  {
@@ -9213,22 +8141,6 @@
   "time": "19:00–21:00",
   "fee": 130.0,
   "quota": 40,
-  "left": 0
- },
- {
-  "name_tc": "精神病康復者身心伸展訓練班",
-  "name_en": "Body-mind Stretch Training Programme for Ex-mentally Ill Persons",
-  "type_tc": "身心伸展訓練",
-  "type_en": "Body-Mind Stretch",
-  "district_tc": "葵青區",
-  "district_en": "Kwai Tsing",
-  "venue_tc": "大窩口體育館",
-  "venue_en": "Tai Wo Hau Sports Centre",
-  "start": "2026-11-06",
-  "end": "2026-12-11",
-  "time": "15:00–17:00",
-  "fee": 0.0,
-  "quota": 15,
   "left": 0
  },
  {
@@ -10032,22 +8944,6 @@
   "left": 0
  },
  {
-  "name_tc": "器械健體訓練班 ",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "東區",
-  "district_en": "Eastern",
-  "venue_tc": "鰂魚涌體育館",
-  "venue_en": "Quarry Bay Sports Centre",
-  "start": "2026-11-09",
-  "end": "2026-12-11",
-  "time": "07:00–08:00",
-  "fee": 75.0,
-  "quota": 30,
-  "left": 0
- },
- {
   "name_tc": "器械健體訓練班",
   "name_en": "Fitness (Multi-gym) Training Course",
   "type_tc": "器械健體",
@@ -10160,38 +9056,6 @@
   "left": 0
  },
  {
-  "name_tc": "器械健體訓練班 ",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "東區",
-  "district_en": "Eastern",
-  "venue_tc": "鰂魚涌體育館",
-  "venue_en": "Quarry Bay Sports Centre",
-  "start": "2026-11-09",
-  "end": "2026-12-11",
-  "time": "09:00–10:00",
-  "fee": 75.0,
-  "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "器械健體訓練班 ",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "東區",
-  "district_en": "Eastern",
-  "venue_tc": "鰂魚涌體育館",
-  "venue_en": "Quarry Bay Sports Centre",
-  "start": "2026-11-09",
-  "end": "2026-12-11",
-  "time": "10:00–11:00",
-  "fee": 75.0,
-  "quota": 30,
-  "left": 0
- },
- {
   "name_tc": "健體舞訓練班",
   "name_en": "Aerobic Dance Training Course",
   "type_tc": "健體舞",
@@ -10237,22 +9101,6 @@
   "time": "08:00–10:00",
   "fee": 0.0,
   "quota": 15,
-  "left": 0
- },
- {
-  "name_tc": "器械健體訓練班 ",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "東區",
-  "district_en": "Eastern",
-  "venue_tc": "鰂魚涌體育館",
-  "venue_en": "Quarry Bay Sports Centre",
-  "start": "2026-11-09",
-  "end": "2026-12-11",
-  "time": "08:00–09:00",
-  "fee": 75.0,
-  "quota": 30,
   "left": 0
  },
  {
@@ -10400,38 +9248,6 @@
   "left": 0
  },
  {
-  "name_tc": "網球訓練班",
-  "name_en": "Tennis Training Course",
-  "type_tc": "網球",
-  "type_en": "Tennis",
-  "district_tc": "西貢區",
-  "district_en": "Sai Kung",
-  "venue_tc": "寶翠公園",
-  "venue_en": "Po Tsui Park",
-  "start": "2026-11-10",
-  "end": "2026-12-11",
-  "time": "19:00–21:00",
-  "fee": 170.0,
-  "quota": 18,
-  "left": 0
- },
- {
-  "name_tc": "網球訓練班",
-  "name_en": "Tennis Training Course",
-  "type_tc": "網球",
-  "type_en": "Tennis",
-  "district_tc": "觀塘區",
-  "district_en": "Kwun Tong",
-  "venue_tc": "茜發道網球場",
-  "venue_en": "Sin Fat Road Tennis Court",
-  "start": "2026-11-10",
-  "end": "2026-12-11",
-  "time": "15:00–17:00",
-  "fee": 170.0,
-  "quota": 12,
-  "left": 0
- },
- {
   "name_tc": "器械健體訓練班",
   "name_en": "Fitness (Multi-gym) Training Course",
   "type_tc": "器械健體",
@@ -10544,22 +9360,6 @@
   "left": 0
  },
  {
-  "name_tc": "羽毛球訓練班",
-  "name_en": "Badminton Training Course",
-  "type_tc": "羽毛球",
-  "type_en": "Badminton",
-  "district_tc": "元朗區",
-  "district_en": "Yuen Long",
-  "venue_tc": "朗屏體育館",
-  "venue_en": "Long Ping Sports Centre",
-  "start": "2026-11-10",
-  "end": "2026-12-11",
-  "time": "20:00–22:00",
-  "fee": 118.0,
-  "quota": 18,
-  "left": 0
- },
- {
   "name_tc": "器械健體訓練班",
   "name_en": "Fitness (Multi-gym) Training Course",
   "type_tc": "器械健體",
@@ -10592,22 +9392,6 @@
   "left": 0
  },
  {
-  "name_tc": "中級網球訓練班",
-  "name_en": "Intermediate Tennis Training Course ",
-  "type_tc": "網球",
-  "type_en": "Tennis",
-  "district_tc": "屯門區",
-  "district_en": "Tuen Mun",
-  "venue_tc": "屯門鄧肇堅運動場",
-  "venue_en": "Tuen Mun Tang Shiu Kin Sports Ground",
-  "start": "2026-11-11",
-  "end": "2026-12-11",
-  "time": "20:00–22:00",
-  "fee": 170.0,
-  "quota": 18,
-  "left": 0
- },
- {
   "name_tc": "長者器械健體訓練班",
   "name_en": "Fitness (Multi-gym) Training Course for Elderly",
   "type_tc": "器械健體",
@@ -10624,22 +9408,6 @@
   "left": 0
  },
  {
-  "name_tc": "網球訓練班",
-  "name_en": "Tennis Training Course",
-  "type_tc": "網球",
-  "type_en": "Tennis",
-  "district_tc": "葵青區",
-  "district_en": "Kwai Tsing",
-  "venue_tc": "青衣公園",
-  "venue_en": "Tsing Yi Park",
-  "start": "2026-11-11",
-  "end": "2026-12-11",
-  "time": "09:00–11:00",
-  "fee": 170.0,
-  "quota": 18,
-  "left": 0
- },
- {
   "name_tc": "器械健體訓練班",
   "name_en": "Fitness (Multi-gym) Training Course",
   "type_tc": "器械健體",
@@ -10653,38 +9421,6 @@
   "time": "18:00–19:00",
   "fee": 75.0,
   "quota": 20,
-  "left": 0
- },
- {
-  "name_tc": "乒乓球訓練班",
-  "name_en": "Table-tennis Training Course",
-  "type_tc": "乒乓球",
-  "type_en": "Table-tennis",
-  "district_tc": "荃灣區",
-  "district_en": "Tsuen Wan",
-  "venue_tc": "荃灣體育館 (毗鄰荃灣西站)",
-  "venue_en": "Tsuen Wan Sports Centre (adjacent to Tsuen Wan West Station)",
-  "start": "2026-11-11",
-  "end": "2026-12-11",
-  "time": "12:00–14:00",
-  "fee": 86.0,
-  "quota": 18,
-  "left": 0
- },
- {
-  "name_tc": "精神病康復者現代舞訓練班",
-  "name_en": "Modern Dance Training Course for  Ex-mentally Ill Persons ",
-  "type_tc": "現代舞",
-  "type_en": "Modern Dance",
-  "district_tc": "九龍城區",
-  "district_en": "Kowloon City",
-  "venue_tc": "紅磡市政大廈體育館",
-  "venue_en": "Hung Hom Municipal Services Building Sports Centre",
-  "start": "2026-11-11",
-  "end": "2026-12-11",
-  "time": "16:00–18:00",
-  "fee": 0.0,
-  "quota": 12,
   "left": 0
  },
  {
@@ -11056,22 +9792,6 @@
   "left": 0
  },
  {
-  "name_tc": "成人胸泳訓練班(第一階段)",
-  "name_en": "Breaststroke Training Course for Adult (Level I)",
-  "type_tc": "游泳",
-  "type_en": "Swimming",
-  "district_tc": "油尖旺區",
-  "district_en": "Yau Tsim Mong",
-  "venue_tc": "九龍公園游泳池",
-  "venue_en": "Kowloon Park Swimming Pool",
-  "start": "2026-11-12",
-  "end": "2026-12-11",
-  "time": "16:00–17:00",
-  "fee": 100.0,
-  "quota": 16,
-  "left": 0
- },
- {
   "name_tc": "網球訓練班",
   "name_en": "Tennis Training Course",
   "type_tc": "網球",
@@ -11101,22 +9821,6 @@
   "time": "18:00–20:00",
   "fee": 170.0,
   "quota": 18,
-  "left": 0
- },
- {
-  "name_tc": "成人捷泳訓練班(第二階段)",
-  "name_en": "Front Crawl Training Course for Adult (Level II)",
-  "type_tc": "游泳",
-  "type_en": "Swimming",
-  "district_tc": "油尖旺區",
-  "district_en": "Yau Tsim Mong",
-  "venue_tc": "九龍公園游泳池",
-  "venue_en": "Kowloon Park Swimming Pool",
-  "start": "2026-11-12",
-  "end": "2026-12-11",
-  "time": "17:00–18:00",
-  "fee": 100.0,
-  "quota": 20,
   "left": 0
  },
  {
@@ -11340,38 +10044,6 @@
   "end": "2026-12-23",
   "time": "09:00–10:00",
   "fee": 54.0,
-  "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "健體舞訓練班",
-  "name_en": "Aerobic Dance Training Course",
-  "type_tc": "健體舞",
-  "type_en": "Aerobic Dance",
-  "district_tc": "屯門區",
-  "district_en": "Tuen Mun",
-  "venue_tc": "兆麟體育館",
-  "venue_en": "Siu Lun Sports Centre",
-  "start": "2026-11-13",
-  "end": "2026-12-11",
-  "time": "18:00–19:00",
-  "fee": 65.0,
-  "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "健體舞訓練班",
-  "name_en": "Aerobic Dance Training Course",
-  "type_tc": "健體舞",
-  "type_en": "Aerobic Dance",
-  "district_tc": "屯門區",
-  "district_en": "Tuen Mun",
-  "venue_tc": "兆麟體育館",
-  "venue_en": "Siu Lun Sports Centre",
-  "start": "2026-11-13",
-  "end": "2026-12-11",
-  "time": "19:00–20:00",
-  "fee": 65.0,
   "quota": 30,
   "left": 0
  },
@@ -11936,38 +10608,6 @@
   "left": 0
  },
  {
-  "name_tc": "健體舞訓練班",
-  "name_en": "Aerobic Dance Training Course",
-  "type_tc": "健體舞",
-  "type_en": "Aerobic Dance",
-  "district_tc": "中西區",
-  "district_en": "Central & Western",
-  "venue_tc": "香港公園體育館",
-  "venue_en": "Hong Kong Park Sports Centre",
-  "start": "2026-11-16",
-  "end": "2026-12-11",
-  "time": "19:00–20:00",
-  "fee": 65.0,
-  "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "健體舞訓練班",
-  "name_en": "Aerobic Dance Training Course",
-  "type_tc": "健體舞",
-  "type_en": "Aerobic Dance",
-  "district_tc": "深水埗區",
-  "district_en": "Sham Shui Po",
-  "venue_tc": "北河街體育館",
-  "venue_en": "Pei Ho Street Sports Centre",
-  "start": "2026-11-16",
-  "end": "2026-12-11",
-  "time": "13:00–14:00",
-  "fee": 65.0,
-  "quota": 30,
-  "left": 0
- },
- {
   "name_tc": "社交舞訓練班",
   "name_en": "Social Dance Training Course",
   "type_tc": "社交舞",
@@ -11981,22 +10621,6 @@
   "time": "15:00–17:00",
   "fee": 86.0,
   "quota": 24,
-  "left": 0
- },
- {
-  "name_tc": "健體舞訓練班",
-  "name_en": "Aerobic Dance Training Course",
-  "type_tc": "健體舞",
-  "type_en": "Aerobic Dance",
-  "district_tc": "中西區",
-  "district_en": "Central & Western",
-  "venue_tc": "香港公園體育館",
-  "venue_en": "Hong Kong Park Sports Centre",
-  "start": "2026-11-16",
-  "end": "2026-12-11",
-  "time": "18:00–19:00",
-  "fee": 65.0,
-  "quota": 30,
   "left": 0
  },
  {
@@ -12096,38 +10720,6 @@
   "left": 0
  },
  {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "北區",
-  "district_en": "North",
-  "venue_tc": "和興體育館",
-  "venue_en": "Wo Hing Sports Centre",
-  "start": "2026-11-16",
-  "end": "2026-12-11",
-  "time": "15:00–16:00",
-  "fee": 75.0,
-  "quota": 20,
-  "left": 0
- },
- {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "北區",
-  "district_en": "North",
-  "venue_tc": "和興體育館",
-  "venue_en": "Wo Hing Sports Centre",
-  "start": "2026-11-16",
-  "end": "2026-12-11",
-  "time": "20:00–21:00",
-  "fee": 75.0,
-  "quota": 20,
-  "left": 0
- },
- {
   "name_tc": "爵士舞訓練班",
   "name_en": "Jazz Dance Training Course",
   "type_tc": "爵士舞",
@@ -12160,22 +10752,6 @@
   "left": 0
  },
  {
-  "name_tc": "健體舞訓練班",
-  "name_en": "Aerobic Dance Training Course",
-  "type_tc": "健體舞",
-  "type_en": "Aerobic Dance",
-  "district_tc": "深水埗區",
-  "district_en": "Sham Shui Po",
-  "venue_tc": "北河街體育館",
-  "venue_en": "Pei Ho Street Sports Centre",
-  "start": "2026-11-16",
-  "end": "2026-12-11",
-  "time": "14:00–15:00",
-  "fee": 65.0,
-  "quota": 30,
-  "left": 0
- },
- {
   "name_tc": "網球訓練班",
   "name_en": "Tennis Training Course",
   "type_tc": "網球",
@@ -12189,22 +10765,6 @@
   "time": "19:00–21:00",
   "fee": 170.0,
   "quota": 18,
-  "left": 0
- },
- {
-  "name_tc": "八段錦訓練班",
-  "name_en": "Baduanjin Training Course",
-  "type_tc": "八段錦",
-  "type_en": "Baduanjin",
-  "district_tc": "西貢區",
-  "district_en": "Sai Kung",
-  "venue_tc": "將軍澳游泳池對出空地",
-  "venue_en": "\"Open Space near Tseung Kwan O Swimming Pool\"",
-  "start": "2026-11-16",
-  "end": "2026-12-11",
-  "time": "09:30–10:30",
-  "fee": 80.0,
-  "quota": 30,
   "left": 0
  },
  {
@@ -12237,22 +10797,6 @@
   "time": "19:00–21:00",
   "fee": 160.0,
   "quota": 12,
-  "left": 0
- },
- {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "北區",
-  "district_en": "North",
-  "venue_tc": "和興體育館",
-  "venue_en": "Wo Hing Sports Centre",
-  "start": "2026-11-16",
-  "end": "2026-12-11",
-  "time": "19:00–20:00",
-  "fee": 75.0,
-  "quota": 20,
   "left": 0
  },
  {
@@ -12304,22 +10848,6 @@
   "left": 0
  },
  {
-  "name_tc": "健體舞訓練班",
-  "name_en": "Aerobic Dance Training Course",
-  "type_tc": "健體舞",
-  "type_en": "Aerobic Dance",
-  "district_tc": "深水埗區",
-  "district_en": "Sham Shui Po",
-  "venue_tc": "北河街體育館",
-  "venue_en": "Pei Ho Street Sports Centre",
-  "start": "2026-11-16",
-  "end": "2026-12-11",
-  "time": "18:00–19:00",
-  "fee": 65.0,
-  "quota": 30,
-  "left": 0
- },
- {
   "name_tc": "羽毛球訓練班",
   "name_en": "Badminton Training Course",
   "type_tc": "羽毛球",
@@ -12352,22 +10880,6 @@
   "left": 0
  },
  {
-  "name_tc": "器械健體訓練班",
-  "name_en": "Fitness (Multi-gym) Training Course",
-  "type_tc": "器械健體",
-  "type_en": "Fitness (Multi-gym)",
-  "district_tc": "北區",
-  "district_en": "North",
-  "venue_tc": "和興體育館",
-  "venue_en": "Wo Hing Sports Centre",
-  "start": "2026-11-16",
-  "end": "2026-12-11",
-  "time": "14:00–15:00",
-  "fee": 75.0,
-  "quota": 20,
-  "left": 0
- },
- {
   "name_tc": "清晨太極訓練班",
   "name_en": "Morning Tai Chi Training Course",
   "type_tc": "太極",
@@ -12381,22 +10893,6 @@
   "time": "07:00–08:00",
   "fee": 60.0,
   "quota": 40,
-  "left": 0
- },
- {
-  "name_tc": "健體舞訓練班",
-  "name_en": "Aerobic Dance Training Course",
-  "type_tc": "健體舞",
-  "type_en": "Aerobic Dance",
-  "district_tc": "深水埗區",
-  "district_en": "Sham Shui Po",
-  "venue_tc": "北河街體育館",
-  "venue_en": "Pei Ho Street Sports Centre",
-  "start": "2026-11-16",
-  "end": "2026-12-11",
-  "time": "19:00–20:00",
-  "fee": 65.0,
-  "quota": 30,
   "left": 0
  },
  {
@@ -13120,22 +11616,6 @@
   "left": 0
  },
  {
-  "name_tc": "草地滾球訓練班",
-  "name_en": "Lawn Bowls Training Course",
-  "type_tc": "草地滾球/室內草地滾球",
-  "type_en": "Lawn Bowls / Indoor Lawn Bowls",
-  "district_tc": "沙田區",
-  "district_en": "Sha Tin",
-  "venue_tc": "小瀝源路遊樂場",
-  "venue_en": "Siu Lek Yuen Road Playground",
-  "start": "2026-11-18",
-  "end": "2026-12-11",
-  "time": "19:00–21:00",
-  "fee": 54.0,
-  "quota": 8,
-  "left": 0
- },
- {
   "name_tc": "羽毛球訓練班",
   "name_en": "Badminton Training Course",
   "type_tc": "羽毛球",
@@ -13149,38 +11629,6 @@
   "time": "09:00–11:00",
   "fee": 118.0,
   "quota": 24,
-  "left": 0
- },
- {
-  "name_tc": "草地滾球訓練班",
-  "name_en": "Lawn Bowls Training Course",
-  "type_tc": "草地滾球/室內草地滾球",
-  "type_en": "Lawn Bowls / Indoor Lawn Bowls",
-  "district_tc": "沙田區",
-  "district_en": "Sha Tin",
-  "venue_tc": "小瀝源路遊樂場",
-  "venue_en": "Siu Lek Yuen Road Playground",
-  "start": "2026-11-18",
-  "end": "2026-12-11",
-  "time": "15:00–17:00",
-  "fee": 54.0,
-  "quota": 8,
-  "left": 0
- },
- {
-  "name_tc": "長者門球訓練班",
-  "name_en": "Gateball Training Course for Elderly",
-  "type_tc": "門球",
-  "type_en": "Gateball",
-  "district_tc": "屯門區",
-  "district_en": "Tuen Mun",
-  "venue_tc": "新和里遊樂場",
-  "venue_en": "San Wo Lane Playground",
-  "start": "2026-11-18",
-  "end": "2026-12-11",
-  "time": "08:00–10:00",
-  "fee": 0.0,
-  "quota": 15,
   "left": 0
  },
  {
@@ -13760,38 +12208,6 @@
   "left": 0
  },
  {
-  "name_tc": "成人捷泳訓練班(第一階段)",
-  "name_en": "Front Crawl Training Course for Adult (Level I)",
-  "type_tc": "游泳",
-  "type_en": "Swimming",
-  "district_tc": "大埔區",
-  "district_en": "Tai Po",
-  "venue_tc": "東昌街游泳池",
-  "venue_en": "Tung Cheong Street Swimming Pool",
-  "start": "2026-11-20",
-  "end": "2026-12-11",
-  "time": "20:00–21:00",
-  "fee": 100.0,
-  "quota": 16,
-  "left": 0
- },
- {
-  "name_tc": "長者游泳訓練班(第一階段)",
-  "name_en": "Swimming Training Course for Elderly (Level I)",
-  "type_tc": "游泳",
-  "type_en": "Swimming",
-  "district_tc": "大埔區",
-  "district_en": "Tai Po",
-  "venue_tc": "東昌街游泳池",
-  "venue_en": "Tung Cheong Street Swimming Pool",
-  "start": "2026-11-20",
-  "end": "2026-12-11",
-  "time": "10:00–11:00",
-  "fee": 0.0,
-  "quota": 16,
-  "left": 0
- },
- {
   "name_tc": "身心伸展訓練班",
   "name_en": "Body-Mind Stretch Training Course",
   "type_tc": "身心伸展訓練",
@@ -13805,22 +12221,6 @@
   "time": "20:00–21:00",
   "fee": 85.0,
   "quota": 24,
-  "left": 0
- },
- {
-  "name_tc": "成人捷泳訓練班(第一階段)",
-  "name_en": "Front Crawl Training Course for Adult (Level I)",
-  "type_tc": "游泳",
-  "type_en": "Swimming",
-  "district_tc": "大埔區",
-  "district_en": "Tai Po",
-  "venue_tc": "東昌街游泳池",
-  "venue_en": "Tung Cheong Street Swimming Pool",
-  "start": "2026-11-20",
-  "end": "2026-12-11",
-  "time": "08:00–09:00",
-  "fee": 100.0,
-  "quota": 16,
   "left": 0
  },
  {
@@ -13837,38 +12237,6 @@
   "time": "21:00–22:00",
   "fee": 85.0,
   "quota": 24,
-  "left": 0
- },
- {
-  "name_tc": "長者游泳訓練班(第一階段)",
-  "name_en": "Swimming Training Course for Elderly (Level I)",
-  "type_tc": "游泳",
-  "type_en": "Swimming",
-  "district_tc": "大埔區",
-  "district_en": "Tai Po",
-  "venue_tc": "東昌街游泳池",
-  "venue_en": "Tung Cheong Street Swimming Pool",
-  "start": "2026-11-20",
-  "end": "2026-12-11",
-  "time": "09:00–10:00",
-  "fee": 0.0,
-  "quota": 16,
-  "left": 0
- },
- {
-  "name_tc": "成人胸泳訓練班(第一階段)",
-  "name_en": "Breaststroke Training Course for Adult (Level I)",
-  "type_tc": "游泳",
-  "type_en": "Swimming",
-  "district_tc": "大埔區",
-  "district_en": "Tai Po",
-  "venue_tc": "東昌街游泳池",
-  "venue_en": "Tung Cheong Street Swimming Pool",
-  "start": "2026-11-20",
-  "end": "2026-12-11",
-  "time": "19:00–20:00",
-  "fee": 100.0,
-  "quota": 16,
   "left": 0
  },
  {
@@ -16445,7 +14813,7 @@
   "time": "07:00–08:00",
   "fee": 60.0,
   "quota": 40,
-  "left": 9
+  "left": 7
  },
  {
   "name_tc": "太極訓練班",
@@ -16557,7 +14925,7 @@
   "time": "07:00–08:00",
   "fee": 60.0,
   "quota": 60,
-  "left": 15
+  "left": 14
  },
  {
   "name_tc": "長者體趣同樂-羽毛球",
@@ -21501,7 +19869,7 @@
   "time": "07:00–08:00",
   "fee": 0.0,
   "quota": 20,
-  "left": 11
+  "left": 10
  },
  {
   "name_tc": "長者體趣同樂-門球",
@@ -25261,22 +23629,6 @@
   "time": "09:00–10:00",
   "fee": 0.0,
   "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "網球訓練班",
-  "name_en": "Tennis Training Course",
-  "type_tc": "網球",
-  "type_en": "Tennis",
-  "district_tc": "南區",
-  "district_en": "Southern",
-  "venue_tc": "香港仔網球及壁球中心",
-  "venue_en": "Aberdeen Tennis & Squash Centre",
-  "start": "2026-12-02",
-  "end": "2027-01-08",
-  "time": "16:00–18:00",
-  "fee": 170.0,
-  "quota": 18,
   "left": 0
  },
  {
@@ -29165,7 +27517,7 @@
   "time": "14:00–15:30",
   "fee": 75.0,
   "quota": 20,
-  "left": 9
+  "left": 0
  },
  {
   "name_tc": "青少年高爾夫球訓練班(第二階段)",
@@ -29373,7 +27725,7 @@
   "time": "19:00–21:00",
   "fee": 86.0,
   "quota": 30,
-  "left": 3
+  "left": 5
  },
  {
   "name_tc": "高爾夫球訓練班(第二階段)",
@@ -30304,6 +28656,22 @@
   "left": 0
  },
  {
+  "name_tc": "太極訓練班",
+  "name_en": "Tai Chi Training Course",
+  "type_tc": "太極",
+  "type_en": "Tai Chi",
+  "district_tc": "元朗區",
+  "district_en": "Yuen Long",
+  "venue_tc": "元朗公園 (５人足球場)",
+  "venue_en": "Yuen Long Park (5-a-side Soccer Pitch)",
+  "start": "2026-12-07",
+  "end": "2027-04-09",
+  "time": "07:00–08:00",
+  "fee": 60.0,
+  "quota": 40,
+  "left": 0
+ },
+ {
   "name_tc": "健體舞訓練班",
   "name_en": "Aerobic Dance Training Course",
   "type_tc": "健體舞",
@@ -30557,7 +28925,7 @@
   "time": "20:00–22:00",
   "fee": 86.0,
   "quota": 30,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "器械健體訓練班",
@@ -31248,22 +29616,6 @@
   "left": 24
  },
  {
-  "name_tc": "風帆基本技巧訓練班(第二級)",
-  "name_en": "Sailing Basic Skills Training Course (Level 2)",
-  "type_tc": "風帆",
-  "type_en": "Sailing",
-  "district_tc": "赤柱正灘水上活動中心",
-  "district_en": "Stanley Main Beach Water Sports Centre",
-  "venue_tc": "赤柱正灘水上活動中心",
-  "venue_en": "Stanley Main Beach Water Sports Centre",
-  "start": "2026-12-07",
-  "end": "2026-12-11",
-  "time": "09:00–17:00",
-  "fee": 140.0,
-  "quota": 6,
-  "left": 0
- },
- {
   "name_tc": "器械健體訓練班",
   "name_en": "Fitness (Multi-gym) Training Course",
   "type_tc": "器械健體",
@@ -31917,7 +30269,7 @@
   "time": "20:00–21:00",
   "fee": 75.0,
   "quota": 30,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "乒乓球訓練班",
@@ -33168,22 +31520,6 @@
   "left": 0
  },
  {
-  "name_tc": "初級滑浪風帆專修",
-  "name_en": "Basic Windsurfing Clinic",
-  "type_tc": "滑浪風帆",
-  "type_en": "Windsurfing",
-  "district_tc": "創興水上活動中心",
-  "district_en": "Chong Hing Water Sports Centre",
-  "venue_tc": "創興水上活動中心",
-  "venue_en": "Chong Hing Water Sports Centre",
-  "start": "2026-12-09",
-  "end": "2026-12-11",
-  "time": "09:00–17:00",
-  "fee": 130.0,
-  "quota": 5,
-  "left": 0
- },
- {
   "name_tc": "羽毛球訓練班",
   "name_en": "Badminton Training Course",
   "type_tc": "羽毛球",
@@ -33696,22 +32032,6 @@
   "left": 0
  },
  {
-  "name_tc": "初級滑浪風帆訓練班",
-  "name_en": "Basic Windsurfing Training Course",
-  "type_tc": "滑浪風帆",
-  "type_en": "Windsurfing",
-  "district_tc": "大美督水上活動中心",
-  "district_en": "Tai Mei Tuk Water Sports Centre",
-  "venue_tc": "大美督水上活動中心",
-  "venue_en": "Tai Mei Tuk Water Sports Centre",
-  "start": "2026-12-10",
-  "end": "2026-12-11",
-  "time": "09:00–17:00",
-  "fee": 130.0,
-  "quota": 5,
-  "left": 0
- },
- {
   "name_tc": "健體舞訓練班",
   "name_en": "Aerobic Dance Training Course",
   "type_tc": "健體舞",
@@ -33757,22 +32077,6 @@
   "time": "19:00–20:00",
   "fee": 65.0,
   "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "初級滑浪風帆專修",
-  "name_en": "Basic Windsurfing Clinic",
-  "type_tc": "滑浪風帆",
-  "type_en": "Windsurfing",
-  "district_tc": "聖士提反灣水上活動中心",
-  "district_en": "St. Stephen's Beach Water Sports Centre",
-  "venue_tc": "聖士提反灣水上活動中心",
-  "venue_en": "St. Stephen's Beach Water Sports Centre",
-  "start": "2026-12-10",
-  "end": "2026-12-11",
-  "time": "09:00–17:00",
-  "fee": 130.0,
-  "quota": 5,
   "left": 0
  },
  {
@@ -33872,22 +32176,6 @@
   "left": 0
  },
  {
-  "name_tc": "高級滑浪風帆訓練班",
-  "name_en": "Advanced Windsurfing Training Course ",
-  "type_tc": "滑浪風帆",
-  "type_en": "Windsurfing",
-  "district_tc": "賽馬會黃石水上活動中心",
-  "district_en": "The Jockey Club Wong Shek Water Sports Centre",
-  "venue_tc": "賽馬會黃石水上活動中心",
-  "venue_en": "The Jockey Club Wong Shek Water Sports Centre",
-  "start": "2026-12-10",
-  "end": "2026-12-11",
-  "time": "09:00–17:00",
-  "fee": 130.0,
-  "quota": 8,
-  "left": 0
- },
- {
   "name_tc": "器械健體訓練班",
   "name_en": "Fitness (Multi-gym) Training Course",
   "type_tc": "器械健體",
@@ -33917,22 +32205,6 @@
   "time": "14:00–15:00",
   "fee": 75.0,
   "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "雙體船入門訓練班",
-  "name_en": "Introduction to Multihulls Training Course",
-  "type_tc": "風帆",
-  "type_en": "Sailing",
-  "district_tc": "聖士提反灣水上活動中心",
-  "district_en": "St. Stephen's Beach Water Sports Centre",
-  "venue_tc": "聖士提反灣水上活動中心",
-  "venue_en": "St. Stephen's Beach Water Sports Centre",
-  "start": "2026-12-10",
-  "end": "2026-12-11",
-  "time": "09:00–17:00",
-  "fee": 70.0,
-  "quota": 6,
   "left": 0
  },
  {
@@ -34016,22 +32288,6 @@
   "left": 24
  },
  {
-  "name_tc": "風帆入門訓練班(第一級)",
-  "name_en": "Introduction to Sailing Training Course (Level 1)",
-  "type_tc": "風帆",
-  "type_en": "Sailing",
-  "district_tc": "賽馬會黃石水上活動中心",
-  "district_en": "The Jockey Club Wong Shek Water Sports Centre",
-  "venue_tc": "賽馬會黃石水上活動中心",
-  "venue_en": "The Jockey Club Wong Shek Water Sports Centre",
-  "start": "2026-12-10",
-  "end": "2026-12-11",
-  "time": "09:00–17:00",
-  "fee": 70.0,
-  "quota": 6,
-  "left": 0
- },
- {
   "name_tc": "長者八段錦訓練班",
   "name_en": "Baduanjin Training Course for Elderly",
   "type_tc": "八段錦",
@@ -34048,22 +32304,6 @@
   "left": 0
  },
  {
-  "name_tc": "激光XD舵手",
-  "name_en": "Laser XD Helmsman",
-  "type_tc": "風帆",
-  "type_en": "Sailing",
-  "district_tc": "賽馬會黃石水上活動中心",
-  "district_en": "The Jockey Club Wong Shek Water Sports Centre",
-  "venue_tc": "賽馬會黃石水上活動中心",
-  "venue_en": "The Jockey Club Wong Shek Water Sports Centre",
-  "start": "2026-12-10",
-  "end": "2026-12-11",
-  "time": "09:00–17:00",
-  "fee": 70.0,
-  "quota": 8,
-  "left": 0
- },
- {
   "name_tc": "羽毛球訓練班",
   "name_en": "Badminton Training Course",
   "type_tc": "羽毛球",
@@ -34077,22 +32317,6 @@
   "time": "19:00–21:00",
   "fee": 118.0,
   "quota": 24,
-  "left": 0
- },
- {
-  "name_tc": "風帆比賽研習",
-  "name_en": "Sailing Race Clinic",
-  "type_tc": "風帆",
-  "type_en": "Sailing",
-  "district_tc": "大美督水上活動中心",
-  "district_en": "Tai Mei Tuk Water Sports Centre",
-  "venue_tc": "大美督水上活動中心",
-  "venue_en": "Tai Mei Tuk Water Sports Centre",
-  "start": "2026-12-10",
-  "end": "2026-12-11",
-  "time": "09:00–17:00",
-  "fee": 70.0,
-  "quota": 8,
   "left": 0
  },
  {
@@ -34272,38 +32496,6 @@
   "left": 0
  },
  {
-  "name_tc": "獨木舟一星章訓練班",
-  "name_en": "Kayak 1 Star Award Training Course",
-  "type_tc": "獨木舟",
-  "type_en": "Canoeing",
-  "district_tc": "大美督水上活動中心",
-  "district_en": "Tai Mei Tuk Water Sports Centre",
-  "venue_tc": "大美督水上活動中心",
-  "venue_en": "Tai Mei Tuk Water Sports Centre",
-  "start": "2026-12-11",
-  "end": "2026-12-11",
-  "time": "09:00–17:00",
-  "fee": 30.0,
-  "quota": 8,
-  "left": 0
- },
- {
-  "name_tc": "獨木舟三星章訓練班",
-  "name_en": "Kayak 3 Star Award Training Course",
-  "type_tc": "獨木舟",
-  "type_en": "Canoeing",
-  "district_tc": "赤柱正灘水上活動中心",
-  "district_en": "Stanley Main Beach Water Sports Centre",
-  "venue_tc": "赤柱正灘水上活動中心",
-  "venue_en": "Stanley Main Beach Water Sports Centre",
-  "start": "2026-12-11",
-  "end": "2026-12-11",
-  "time": "09:00–17:00",
-  "fee": 30.0,
-  "quota": 8,
-  "left": 0
- },
- {
   "name_tc": "健體舞訓練班",
   "name_en": "Aerobic Dance Training Course",
   "type_tc": "健體舞",
@@ -34349,38 +32541,6 @@
   "time": "19:00–20:00",
   "fee": 65.0,
   "quota": 25,
-  "left": 0
- },
- {
-  "name_tc": "風帆旅程(禮帽)",
-  "name_en": "Sailing Trip (Topper)",
-  "type_tc": "風帆",
-  "type_en": "Sailing",
-  "district_tc": "賽馬會黃石水上活動中心",
-  "district_en": "The Jockey Club Wong Shek Water Sports Centre",
-  "venue_tc": "賽馬會黃石水上活動中心",
-  "venue_en": "The Jockey Club Wong Shek Water Sports Centre",
-  "start": "2026-12-11",
-  "end": "2026-12-11",
-  "time": "09:00–17:00",
-  "fee": 40.0,
-  "quota": 8,
-  "left": 0
- },
- {
-  "name_tc": "午間舞敍-西方土風舞同樂",
-  "name_en": "Western Folk Dance Mini Party (Afternoon)",
-  "type_tc": "其他舞蹈活動(包括舞蹈比賽、舞蹈晚會等)",
-  "type_en": "Other Dance Activities (including Dance Competition, Dance Night etc.)",
-  "district_tc": "荃灣區",
-  "district_en": "Tsuen Wan",
-  "venue_tc": "蕙荃體育館",
-  "venue_en": "Wai Tsuen Sports Centre",
-  "start": "2026-12-11",
-  "end": "2026-12-11",
-  "time": "13:00–16:00",
-  "fee": 20.0,
-  "quota": 20,
   "left": 0
  },
  {
@@ -34448,38 +32608,6 @@
   "left": 0
  },
  {
-  "name_tc": "健體指導課",
-  "name_en": "Fitness Instruction Session",
-  "type_tc": "正確使用健身室設施簡介會",
-  "type_en": "Briefing on Proper Ways to Use Fitness Equipment",
-  "district_tc": "南區",
-  "district_en": "Southern",
-  "venue_tc": "香港仔網球及壁球中心",
-  "venue_en": "Aberdeen Tennis & Squash Centre",
-  "start": "2026-12-11",
-  "end": "2026-12-11",
-  "time": "19:00–20:00",
-  "fee": 0.0,
-  "quota": 12,
-  "left": 11
- },
- {
-  "name_tc": "戶外健體訓練簡介會",
-  "name_en": "Briefing on Outdoor Fitness Training",
-  "type_tc": "徒手健體",
-  "type_en": "Fitness Exercise",
-  "district_tc": "西貢區",
-  "district_en": "Sai Kung",
-  "venue_tc": "香港單車館公園",
-  "venue_en": "Hong Kong Velodrome Park",
-  "start": "2026-12-11",
-  "end": "2026-12-11",
-  "time": "09:30–11:00",
-  "fee": 0.0,
-  "quota": 24,
-  "left": 24
- },
- {
   "name_tc": "天文觀測營",
   "name_en": "Outreach Astronomy Observation Camp",
   "type_tc": "天文觀測營",
@@ -34510,54 +32638,6 @@
   "fee": 85.0,
   "quota": 24,
   "left": 0
- },
- {
-  "name_tc": "長者乒乓球同樂日",
-  "name_en": "Table-tennis Fun Day for Elderly",
-  "type_tc": "乒乓球",
-  "type_en": "Table-tennis",
-  "district_tc": "離島區",
-  "district_en": "Islands",
-  "venue_tc": "坪洲體育館",
-  "venue_en": "Peng Chau Sports Centre",
-  "start": "2026-12-11",
-  "end": "2026-12-11",
-  "time": "09:00–10:00",
-  "fee": 0.0,
-  "quota": 24,
-  "left": 24
- },
- {
-  "name_tc": "長者乒乓球同樂日",
-  "name_en": "Table-tennis Fun Day for Elderly",
-  "type_tc": "乒乓球",
-  "type_en": "Table-tennis",
-  "district_tc": "離島區",
-  "district_en": "Islands",
-  "venue_tc": "坪洲體育館",
-  "venue_en": "Peng Chau Sports Centre",
-  "start": "2026-12-11",
-  "end": "2026-12-11",
-  "time": "10:00–11:00",
-  "fee": 0.0,
-  "quota": 24,
-  "left": 24
- },
- {
-  "name_tc": "長者乒乓球同樂日",
-  "name_en": "Table-tennis Fun Day for Elderly",
-  "type_tc": "乒乓球",
-  "type_en": "Table-tennis",
-  "district_tc": "離島區",
-  "district_en": "Islands",
-  "venue_tc": "坪洲體育館",
-  "venue_en": "Peng Chau Sports Centre",
-  "start": "2026-12-11",
-  "end": "2026-12-11",
-  "time": "11:00–12:00",
-  "fee": 0.0,
-  "quota": 24,
-  "left": 24
  },
  {
   "name_tc": "長者徒手健體訓練班",
@@ -34592,22 +32672,6 @@
   "left": 0
  },
  {
-  "name_tc": "正確使用健身室設施簡介會",
-  "name_en": "Briefing on Proper Ways to Use Fitness Equipment",
-  "type_tc": "正確使用健身室設施簡介會",
-  "type_en": "Briefing on Proper Ways to Use Fitness Equipment",
-  "district_tc": "九龍城區",
-  "district_en": "Kowloon City",
-  "venue_tc": "土瓜灣體育館",
-  "venue_en": "To Kwa Wan Sports Centre",
-  "start": "2026-12-11",
-  "end": "2026-12-11",
-  "time": "09:00–12:00",
-  "fee": 0.0,
-  "quota": 25,
-  "left": 0
- },
- {
   "name_tc": "太極訓練班 (吳式)",
   "name_en": "Tai Chi Training Course",
   "type_tc": "太極",
@@ -34622,22 +32686,6 @@
   "fee": 60.0,
   "quota": 70,
   "left": 0
- },
- {
-  "name_tc": "戶外健體訓練簡介會",
-  "name_en": "Briefing on Outdoor Fitness Training",
-  "type_tc": "徒手健體",
-  "type_en": "Fitness Exercise",
-  "district_tc": "西貢區",
-  "district_en": "Sai Kung",
-  "venue_tc": "香港單車館公園",
-  "venue_en": "Hong Kong Velodrome Park",
-  "start": "2026-12-11",
-  "end": "2026-12-11",
-  "time": "08:00–09:30",
-  "fee": 0.0,
-  "quota": 24,
-  "left": 24
  },
  {
   "name_tc": "社交舞訓練班",
@@ -34672,22 +32720,6 @@
   "left": 0
  },
  {
-  "name_tc": "長者八段錦同樂日",
-  "name_en": "Baduanjin Fun Day for Elderly",
-  "type_tc": "長者體趣同樂",
-  "type_en": "Having Fun in Elderly Exercise",
-  "district_tc": "灣仔區",
-  "district_en": "Wan Chai",
-  "venue_tc": "港灣道體育館",
-  "venue_en": "Harbour Road Sports Centre",
-  "start": "2026-12-11",
-  "end": "2026-12-11",
-  "time": "09:15–11:45",
-  "fee": 0.0,
-  "quota": 160,
-  "left": 160
- },
- {
   "name_tc": "社交舞訓練班",
   "name_en": "Social Dance Training Course",
   "type_tc": "社交舞",
@@ -34701,22 +32733,6 @@
   "time": "20:00–22:00",
   "fee": 86.0,
   "quota": 30,
-  "left": 0
- },
- {
-  "name_tc": "長者日營",
-  "name_en": "Day Camp for Elderly",
-  "type_tc": "日營",
-  "type_en": "Day Camp",
-  "district_tc": "油尖旺區",
-  "district_en": "Yau Tsim Mong",
-  "venue_tc": "曹公潭戶外康樂中心",
-  "venue_en": "Tso Kung Tam Outdoor Recreation Centre",
-  "start": "2026-12-11",
-  "end": "2026-12-11",
-  "time": "09:00–17:00",
-  "fee": 0.0,
-  "quota": 96,
   "left": 0
  },
  {
@@ -34749,54 +32765,6 @@
   "time": "07:00–08:00",
   "fee": 60.0,
   "quota": 40,
-  "left": 0
- },
- {
-  "name_tc": "健體指導課",
-  "name_en": "Fitness Instruction Session",
-  "type_tc": "正確使用健身室設施簡介會",
-  "type_en": "Briefing on Proper Ways to Use Fitness Equipment",
-  "district_tc": "南區",
-  "district_en": "Southern",
-  "venue_tc": "香港仔網球及壁球中心",
-  "venue_en": "Aberdeen Tennis & Squash Centre",
-  "start": "2026-12-11",
-  "end": "2026-12-11",
-  "time": "20:00–21:00",
-  "fee": 0.0,
-  "quota": 13,
-  "left": 12
- },
- {
-  "name_tc": "舞蹈同樂",
-  "name_en": "Dance Play-in",
-  "type_tc": "其他舞蹈活動(包括舞蹈比賽、舞蹈晚會等)",
-  "type_en": "Other Dance Activities (including Dance Competition, Dance Night etc.)",
-  "district_tc": "離島區",
-  "district_en": "Islands",
-  "venue_tc": "坪洲體育館",
-  "venue_en": "Peng Chau Sports Centre",
-  "start": "2026-12-11",
-  "end": "2026-12-11",
-  "time": "19:45–21:45",
-  "fee": 0.0,
-  "quota": 30,
-  "left": 12
- },
- {
-  "name_tc": "獨木舟一星章訓練班",
-  "name_en": "Kayak 1 Star Award Training Course",
-  "type_tc": "獨木舟",
-  "type_en": "Canoeing",
-  "district_tc": "創興水上活動中心",
-  "district_en": "Chong Hing Water Sports Centre",
-  "venue_tc": "創興水上活動中心",
-  "venue_en": "Chong Hing Water Sports Centre",
-  "start": "2026-12-11",
-  "end": "2026-12-11",
-  "time": "09:00–17:00",
-  "fee": 30.0,
-  "quota": 8,
   "left": 0
  },
  {
@@ -34925,7 +32893,7 @@
   "time": "19:00–21:00",
   "fee": 170.0,
   "quota": 18,
-  "left": 0
+  "left": 1
  },
  {
   "name_tc": "公園樂繽紛",
@@ -35149,7 +33117,7 @@
   "time": "19:00–22:00",
   "fee": 20.0,
   "quota": 200,
-  "left": 27
+  "left": 23
  },
  {
   "name_tc": "器械健體訓練班",
@@ -35693,7 +33661,7 @@
   "time": "18:00–20:00",
   "fee": 0.0,
   "quota": 25,
-  "left": 22
+  "left": 21
  },
  {
   "name_tc": "香港單車館公園定向同樂日",
@@ -35789,7 +33757,7 @@
   "time": "15:30–17:00",
   "fee": 0.0,
   "quota": 24,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "健體指導課",
@@ -35917,7 +33885,7 @@
   "time": "09:00–17:00",
   "fee": 130.0,
   "quota": 8,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "健步行簡介會",
@@ -35933,7 +33901,7 @@
   "time": "09:00–11:00",
   "fee": 0.0,
   "quota": 40,
-  "left": 9
+  "left": 8
  },
  {
   "name_tc": "正確使用健身室設施簡介會",
@@ -36189,7 +34157,7 @@
   "time": "19:00–22:30",
   "fee": 20.0,
   "quota": 300,
-  "left": 168
+  "left": 162
  },
  {
   "name_tc": "大埔區聖誕舞蹈之夜",
@@ -36205,7 +34173,7 @@
   "time": "19:00–22:00",
   "fee": 20.0,
   "quota": 200,
-  "left": 57
+  "left": 49
  },
  {
   "name_tc": "健體舞訓練班",
@@ -36445,7 +34413,7 @@
   "time": "17:00–18:30",
   "fee": 0.0,
   "quota": 24,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "普及健體運動 - 行山樂",
@@ -36541,7 +34509,7 @@
   "time": "14:00–15:30",
   "fee": 0.0,
   "quota": 30,
-  "left": 29
+  "left": 0
  },
  {
   "name_tc": "青少年五人足球同樂日",
@@ -36557,7 +34525,7 @@
   "time": "15:30–17:00",
   "fee": 0.0,
   "quota": 30,
-  "left": 28
+  "left": 0
  },
  {
   "name_tc": "長者門球訓練班",
@@ -37373,7 +35341,7 @@
   "time": "14:00–17:00",
   "fee": 0.0,
   "quota": 25,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "獨木舟中級銅章訓練班",
@@ -37901,7 +35869,7 @@
   "time": "09:00–17:00",
   "fee": 70.0,
   "quota": 8,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "爵士舞訓練班",
@@ -38989,7 +36957,7 @@
   "time": "13:00–16:00",
   "fee": 0.0,
   "quota": 25,
-  "left": 0
+  "left": 1
  },
  {
   "name_tc": "爵士舞訓練班",
@@ -40429,7 +38397,7 @@
   "time": "07:00–08:00",
   "fee": 60.0,
   "quota": 40,
-  "left": 27
+  "left": 26
  },
  {
   "name_tc": "獨木舟一星章訓練班",
@@ -40605,7 +38573,7 @@
   "time": "13:00–16:00",
   "fee": 0.0,
   "quota": 25,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "器械健體訓練班",
@@ -41437,7 +39405,7 @@
   "time": "09:00–17:00",
   "fee": 30.0,
   "quota": 8,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "太極劍訓練班(楊式)",
@@ -41965,7 +39933,7 @@
   "time": "09:00–17:00",
   "fee": 40.0,
   "quota": 48,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "正確使用健身室設施簡介會 ",
@@ -42029,7 +39997,7 @@
   "time": "19:00–22:00",
   "fee": 20.0,
   "quota": 250,
-  "left": 110
+  "left": 108
  },
  {
   "name_tc": "家庭康樂宿營",
@@ -42189,7 +40157,7 @@
   "time": "19:00–23:00",
   "fee": 20.0,
   "quota": 200,
-  "left": 12
+  "left": 0
  },
  {
   "name_tc": "獨木舟一星章訓練班",
@@ -42381,7 +40349,7 @@
   "time": "19:00–22:00",
   "fee": 20.0,
   "quota": 400,
-  "left": 308
+  "left": 306
  },
  {
   "name_tc": "正確使用健身室設施簡介會",
@@ -42941,7 +40909,7 @@
   "time": "15:00–17:00",
   "fee": 0.0,
   "quota": 24,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "沙田區聖誕社交舞之夜",
@@ -42957,7 +40925,7 @@
   "time": "19:00–22:00",
   "fee": 20.0,
   "quota": 200,
-  "left": 130
+  "left": 129
  },
  {
   "name_tc": "網球同樂日",
@@ -43229,7 +41197,7 @@
   "time": "19:00–23:00",
   "fee": 20.0,
   "quota": 300,
-  "left": 141
+  "left": 139
  },
  {
   "name_tc": "獨木舟二星章訓練班",
@@ -43597,7 +41565,7 @@
   "time": "15:00–17:00",
   "fee": 0.0,
   "quota": 40,
-  "left": 0
+  "left": 1
  },
  {
   "name_tc": "風帆旅程 (2000)",
@@ -44605,7 +42573,7 @@
   "time": "19:00–22:00",
   "fee": 20.0,
   "quota": 200,
-  "left": 85
+  "left": 76
  },
  {
   "name_tc": "長者器械健體訓練班",
@@ -44973,7 +42941,7 @@
   "time": "07:00–08:00",
   "fee": 60.0,
   "quota": 60,
-  "left": 3
+  "left": 2
  },
  {
   "name_tc": "簡易太極班",
@@ -45085,7 +43053,7 @@
   "time": "20:00–22:00",
   "fee": 170.0,
   "quota": 18,
-  "left": 0
+  "left": 1
  },
  {
   "name_tc": "清晨太極訓練班",
@@ -45133,7 +43101,7 @@
   "time": "07:00–08:00",
   "fee": 60.0,
   "quota": 40,
-  "left": 26
+  "left": 25
  },
  {
   "name_tc": "高級滑浪風帆旅程",
@@ -45165,7 +43133,7 @@
   "time": "19:00–22:00",
   "fee": 20.0,
   "quota": 220,
-  "left": 88
+  "left": 84
  },
  {
   "name_tc": "風帆旅程（激光XD）",
@@ -45309,7 +43277,7 @@
   "time": "19:00–22:00",
   "fee": 20.0,
   "quota": 200,
-  "left": 86
+  "left": 85
  },
  {
   "name_tc": "獨木舟一星章訓練班",
@@ -45357,7 +43325,7 @@
   "time": "19:00–22:30",
   "fee": 20.0,
   "quota": 400,
-  "left": 125
+  "left": 124
  },
  {
   "name_tc": "深水埗區分齡網球比賽 2026",
@@ -45741,7 +43709,7 @@
   "time": "09:00–17:00",
   "fee": 30.0,
   "quota": 8,
-  "left": 6
+  "left": 3
  },
  {
   "name_tc": "家庭飛盤共奔FUN同樂日",
@@ -45917,7 +43885,7 @@
   "time": "09:00–17:00",
   "fee": 30.0,
   "quota": 8,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "兒童初級滑浪風帆訓練班",
@@ -45981,7 +43949,7 @@
   "time": "09:00–17:00",
   "fee": 60.0,
   "quota": 8,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "短板入門",
@@ -46045,7 +44013,7 @@
   "time": "16:00–18:00",
   "fee": 0.0,
   "quota": 20,
-  "left": 0
+  "left": 20
  },
  {
   "name_tc": "功夫閣",
@@ -46173,7 +44141,7 @@
   "time": "09:00–17:00",
   "fee": 30.0,
   "quota": 8,
-  "left": 0
+  "left": 1
  },
  {
   "name_tc": "獨木舟海蝕洞之旅(沙塘口山內灣)",
@@ -46989,7 +44957,7 @@
   "time": "18:00–21:00",
   "fee": 0.0,
   "quota": 25,
-  "left": 0
+  "left": 1
  },
  {
   "name_tc": "瑜伽訓練班",
@@ -47101,7 +45069,7 @@
   "time": "09:00–17:00",
   "fee": 0.0,
   "quota": 96,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "水中健體訓練班",
@@ -48077,7 +46045,7 @@
   "time": "08:30–09:30",
   "fee": 60.0,
   "quota": 30,
-  "left": 0
+  "left": 1
  },
  {
   "name_tc": "跳舞強身-深水埗區除夕社交舞之夜",
@@ -48093,7 +46061,7 @@
   "time": "20:00–23:59",
   "fee": 20.0,
   "quota": 600,
-  "left": 223
+  "left": 220
  },
  {
   "name_tc": "長者游泳訓練班(第二階段)",
@@ -48237,7 +46205,7 @@
   "time": "20:30–23:59",
   "fee": 20.0,
   "quota": 300,
-  "left": 114
+  "left": 113
  },
  {
   "name_tc": "獨木舟沿岸地貌之旅（馬屎洲）",
@@ -62541,7 +60509,7 @@
   "time": "19:00–20:00",
   "fee": 0.0,
   "quota": 15,
-  "left": 6
+  "left": 5
  },
  {
   "name_tc": "身心伸展訓練班",
@@ -72880,6 +70848,22 @@
   "left": 32
  },
  {
+  "name_tc": "健身室指導課",
+  "name_en": "Fitness Instruction Session",
+  "type_tc": "正確使用健身室設施簡介會",
+  "type_en": "Briefing on Proper Ways to Use Fitness Equipment",
+  "district_tc": "大埔區",
+  "district_en": "Tai Po",
+  "venue_tc": "大埔墟體育館",
+  "venue_en": "Tai Po Hui Sports Centre",
+  "start": "2027-01-10",
+  "end": "2027-01-10",
+  "time": "15:00–17:00",
+  "fee": 0.0,
+  "quota": 25,
+  "left": 25
+ },
+ {
   "name_tc": "殘疾人士陸上暢遊",
   "name_en": "Excursion for Persons with Disabilities",
   "type_tc": "陸上暢遊",
@@ -72958,6 +70942,22 @@
   "fee": 30.0,
   "quota": 8,
   "left": 8
+ },
+ {
+  "name_tc": "健身室指導課",
+  "name_en": "Fitness Instruction Session",
+  "type_tc": "正確使用健身室設施簡介會",
+  "type_en": "Briefing on Proper Ways to Use Fitness Equipment",
+  "district_tc": "大埔區",
+  "district_en": "Tai Po",
+  "venue_tc": "大埔墟體育館",
+  "venue_en": "Tai Po Hui Sports Centre",
+  "start": "2027-01-10",
+  "end": "2027-01-10",
+  "time": "15:00–17:00",
+  "fee": 0.0,
+  "quota": 25,
+  "left": 25
  },
  {
   "name_tc": "西方土風舞訓練班",
@@ -73165,7 +71165,7 @@
   "time": "09:00–19:00",
   "fee": 20.0,
   "quota": 120,
-  "left": 11
+  "left": 0
  },
  {
   "name_tc": "社交舞訓練班",
@@ -75885,7 +73885,7 @@
   "time": "14:00–16:00",
   "fee": 0.0,
   "quota": 4,
-  "left": 0
+  "left": 1
  },
  {
   "name_tc": "長者陸上暢遊",
@@ -81789,7 +79789,7 @@
   "time": "09:00–22:00",
   "fee": 20.0,
   "quota": 60,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "青少年五人足球同樂日",
@@ -82793,7 +80793,7 @@
   "venue_tc": "九龍仔游泳池",
   "venue_en": "Kowloon Tsai Swimming Pool",
   "start": "2027-01-26",
-  "end": "2027-03-02",
+  "end": "2027-03-04",
   "time": "08:00–09:00",
   "fee": 0.0,
   "quota": 20,
@@ -82825,7 +80825,7 @@
   "venue_tc": "九龍仔游泳池",
   "venue_en": "Kowloon Tsai Swimming Pool",
   "start": "2027-01-26",
-  "end": "2027-03-02",
+  "end": "2027-03-04",
   "time": "10:00–11:00",
   "fee": 100.0,
   "quota": 20,
@@ -82889,7 +80889,7 @@
   "venue_tc": "九龍仔游泳池",
   "venue_en": "Kowloon Tsai Swimming Pool",
   "start": "2027-01-26",
-  "end": "2027-03-02",
+  "end": "2027-03-04",
   "time": "09:00–10:00",
   "fee": 100.0,
   "quota": 20,
@@ -84240,6 +82240,22 @@
   "left": 24
  },
  {
+  "name_tc": "太極訓練班",
+  "name_en": "Tai Chi Training Course",
+  "type_tc": "太極",
+  "type_en": "Tai Chi",
+  "district_tc": "葵青區",
+  "district_en": "Kwai Tsing",
+  "venue_tc": "青綠街花園",
+  "venue_en": "Tsing Luk Street Garden",
+  "start": "2027-02-01",
+  "end": "2027-05-31",
+  "time": "07:00–08:00",
+  "fee": 60.0,
+  "quota": 40,
+  "left": 40
+ },
+ {
   "name_tc": "社交舞訓練班",
   "name_en": "Social Dance Training Course",
   "type_tc": "社交舞",
@@ -84512,6 +82528,102 @@
   "left": 24
  },
  {
+  "name_tc": "器械健體訓練班",
+  "name_en": "Fitness (Multi-gym) Training Course",
+  "type_tc": "器械健體",
+  "type_en": "Fitness (Multi-gym)",
+  "district_tc": "油尖旺區",
+  "district_en": "Yau Tsim Mong",
+  "venue_tc": "花園街體育館",
+  "venue_en": "Fa Yuen Street Sports Centre",
+  "start": "2027-02-12",
+  "end": "2027-03-24",
+  "time": "12:00–13:00",
+  "fee": 75.0,
+  "quota": 30,
+  "left": 30
+ },
+ {
+  "name_tc": "器械健體訓練班",
+  "name_en": "Fitness (Multi-gym) Training Course",
+  "type_tc": "器械健體",
+  "type_en": "Fitness (Multi-gym)",
+  "district_tc": "油尖旺區",
+  "district_en": "Yau Tsim Mong",
+  "venue_tc": "花園街體育館",
+  "venue_en": "Fa Yuen Street Sports Centre",
+  "start": "2027-02-12",
+  "end": "2027-03-24",
+  "time": "13:00–14:00",
+  "fee": 75.0,
+  "quota": 30,
+  "left": 30
+ },
+ {
+  "name_tc": "器械健體訓練班",
+  "name_en": "Fitness (Multi-gym) Training Course",
+  "type_tc": "器械健體",
+  "type_en": "Fitness (Multi-gym)",
+  "district_tc": "油尖旺區",
+  "district_en": "Yau Tsim Mong",
+  "venue_tc": "花園街體育館",
+  "venue_en": "Fa Yuen Street Sports Centre",
+  "start": "2027-02-12",
+  "end": "2027-03-24",
+  "time": "15:00–16:00",
+  "fee": 75.0,
+  "quota": 30,
+  "left": 30
+ },
+ {
+  "name_tc": "器械健體訓練班",
+  "name_en": "Fitness (Multi-gym) Training Course",
+  "type_tc": "器械健體",
+  "type_en": "Fitness (Multi-gym)",
+  "district_tc": "油尖旺區",
+  "district_en": "Yau Tsim Mong",
+  "venue_tc": "花園街體育館",
+  "venue_en": "Fa Yuen Street Sports Centre",
+  "start": "2027-02-12",
+  "end": "2027-03-24",
+  "time": "08:00–09:00",
+  "fee": 75.0,
+  "quota": 30,
+  "left": 30
+ },
+ {
+  "name_tc": "器械健體訓練班",
+  "name_en": "Fitness (Multi-gym) Training Course",
+  "type_tc": "器械健體",
+  "type_en": "Fitness (Multi-gym)",
+  "district_tc": "油尖旺區",
+  "district_en": "Yau Tsim Mong",
+  "venue_tc": "花園街體育館",
+  "venue_en": "Fa Yuen Street Sports Centre",
+  "start": "2027-02-12",
+  "end": "2027-03-24",
+  "time": "09:00–10:00",
+  "fee": 75.0,
+  "quota": 30,
+  "left": 30
+ },
+ {
+  "name_tc": "長者器械健體訓練班",
+  "name_en": "Fitness (Multi-gym) Training Course for Elderly",
+  "type_tc": "器械健體",
+  "type_en": "Fitness (Multi-gym)",
+  "district_tc": "油尖旺區",
+  "district_en": "Yau Tsim Mong",
+  "venue_tc": "花園街體育館",
+  "venue_en": "Fa Yuen Street Sports Centre",
+  "start": "2027-02-12",
+  "end": "2027-03-24",
+  "time": "14:00–15:00",
+  "fee": 0.0,
+  "quota": 30,
+  "left": 30
+ },
+ {
   "name_tc": "自閉症人士親子體操訓練班",
   "name_en": "Parent-child Gymnastics Training Course for Persons with Austism",
   "type_tc": "普及體操",
@@ -84657,6 +82769,22 @@
  },
  {
   "name_tc": "正確使用健身室設施簡介會",
+  "name_en": "Briefing on Proper Ways to Use Fitness Equipment",
+  "type_tc": "正確使用健身室設施簡介會",
+  "type_en": "Briefing on Proper Ways to Use Fitness Equipment",
+  "district_tc": "油尖旺區",
+  "district_en": "Yau Tsim Mong",
+  "venue_tc": "花園街體育館",
+  "venue_en": "Fa Yuen Street Sports Centre",
+  "start": "2027-02-14",
+  "end": "2027-02-14",
+  "time": "10:00–13:00",
+  "fee": 0.0,
+  "quota": 25,
+  "left": 25
+ },
+ {
+  "name_tc": "正確使用健身室設施簡介會",
   "name_en": "Briefing on Proper Ways to use Fitness Equipment",
   "type_tc": "正確使用健身室設施簡介會",
   "type_en": "Briefing on Proper Ways to Use Fitness Equipment",
@@ -84750,6 +82878,22 @@
   "fee": 0.0,
   "quota": 25,
   "left": 25
+ },
+ {
+  "name_tc": "瑜伽訓練班",
+  "name_en": "Yoga Training Course",
+  "type_tc": "瑜伽",
+  "type_en": "Yoga",
+  "district_tc": "油尖旺區",
+  "district_en": "Yau Tsim Mong",
+  "venue_tc": "花園街體育館",
+  "venue_en": "Fa Yuen Street Sports Centre",
+  "start": "2027-02-15",
+  "end": "2027-03-19",
+  "time": "18:00–20:00",
+  "fee": 85.0,
+  "quota": 30,
+  "left": 30
  },
  {
   "name_tc": "成人胸泳訓練班(第三階段)",
@@ -84896,6 +83040,22 @@
   "left": 0
  },
  {
+  "name_tc": "瑜伽訓練班",
+  "name_en": "Yoga Training Course",
+  "type_tc": "瑜伽",
+  "type_en": "Yoga",
+  "district_tc": "油尖旺區",
+  "district_en": "Yau Tsim Mong",
+  "venue_tc": "花園街體育館",
+  "venue_en": "Fa Yuen Street Sports Centre",
+  "start": "2027-02-17",
+  "end": "2027-03-19",
+  "time": "10:00–12:00",
+  "fee": 85.0,
+  "quota": 30,
+  "left": 30
+ },
+ {
   "name_tc": "成人胸泳訓練班(第一階段)",
   "name_en": "Breaststroke Training Course for Adult (Level I)",
   "type_tc": "游泳",
@@ -85040,6 +83200,22 @@
   "left": 0
  },
  {
+  "name_tc": "巧固球同樂日",
+  "name_en": "Tchoukball Fun Day",
+  "type_tc": "巧固球",
+  "type_en": "Tchoukball",
+  "district_tc": "油尖旺區",
+  "district_en": "Yau Tsim Mong",
+  "venue_tc": "花園街體育館",
+  "venue_en": "Fa Yuen Street Sports Centre",
+  "start": "2027-02-20",
+  "end": "2027-02-20",
+  "time": "11:00–13:00",
+  "fee": 0.0,
+  "quota": 30,
+  "left": 30
+ },
+ {
   "name_tc": "荃灣區沙灘排球比賽 2026/27",
   "name_en": "Tsuen Wan District Beach Volleyball Competition 2026/27",
   "type_tc": "沙灘排球",
@@ -85152,6 +83328,22 @@
   "left": 20
  },
  {
+  "name_tc": "長期病患者匹克球同樂日",
+  "name_en": "Pickallball FD for Persons with Chronic Illness",
+  "type_tc": "匹克球",
+  "type_en": "Pickleball",
+  "district_tc": "東區",
+  "district_en": "Eastern",
+  "venue_tc": "鰂魚涌體育館",
+  "venue_en": "Quarry Bay Sports Centre",
+  "start": "2027-02-22",
+  "end": "2027-02-22",
+  "time": "14:00–16:00",
+  "fee": 0.0,
+  "quota": 2,
+  "left": 0
+ },
+ {
   "name_tc": "黃昏太極訓練班",
   "name_en": "Evening Tai Chi Training Course",
   "type_tc": "太極",
@@ -85166,6 +83358,118 @@
   "fee": 60.0,
   "quota": 40,
   "left": 40
+ },
+ {
+  "name_tc": "器械健體訓練班",
+  "name_en": "Fitness (Multi-gym) Training Course",
+  "type_tc": "器械健體",
+  "type_en": "Fitness (Multi-gym)",
+  "district_tc": "油尖旺區",
+  "district_en": "Yau Tsim Mong",
+  "venue_tc": "花園街體育館",
+  "venue_en": "Fa Yuen Street Sports Centre",
+  "start": "2027-02-23",
+  "end": "2027-04-01",
+  "time": "08:00–09:00",
+  "fee": 75.0,
+  "quota": 30,
+  "left": 30
+ },
+ {
+  "name_tc": "器械健體訓練班",
+  "name_en": "Fitness (Multi-gym) Training Course",
+  "type_tc": "器械健體",
+  "type_en": "Fitness (Multi-gym)",
+  "district_tc": "油尖旺區",
+  "district_en": "Yau Tsim Mong",
+  "venue_tc": "花園街體育館",
+  "venue_en": "Fa Yuen Street Sports Centre",
+  "start": "2027-02-23",
+  "end": "2027-04-01",
+  "time": "09:00–10:00",
+  "fee": 75.0,
+  "quota": 30,
+  "left": 30
+ },
+ {
+  "name_tc": "器械健體訓練班",
+  "name_en": "Fitness (Multi-gym) Training Course",
+  "type_tc": "器械健體",
+  "type_en": "Fitness (Multi-gym)",
+  "district_tc": "油尖旺區",
+  "district_en": "Yau Tsim Mong",
+  "venue_tc": "花園街體育館",
+  "venue_en": "Fa Yuen Street Sports Centre",
+  "start": "2027-02-23",
+  "end": "2027-04-01",
+  "time": "18:00–19:00",
+  "fee": 75.0,
+  "quota": 30,
+  "left": 30
+ },
+ {
+  "name_tc": "長者器械健體訓練班",
+  "name_en": "Fitness (Multi-gym) Training Course for Elderly",
+  "type_tc": "器械健體",
+  "type_en": "Fitness (Multi-gym)",
+  "district_tc": "油尖旺區",
+  "district_en": "Yau Tsim Mong",
+  "venue_tc": "花園街體育館",
+  "venue_en": "Fa Yuen Street Sports Centre",
+  "start": "2027-02-23",
+  "end": "2027-04-01",
+  "time": "10:00–11:00",
+  "fee": 0.0,
+  "quota": 30,
+  "left": 30
+ },
+ {
+  "name_tc": "器械健體訓練班",
+  "name_en": "Fitness (Multi-gym) Training Course",
+  "type_tc": "器械健體",
+  "type_en": "Fitness (Multi-gym)",
+  "district_tc": "油尖旺區",
+  "district_en": "Yau Tsim Mong",
+  "venue_tc": "花園街體育館",
+  "venue_en": "Fa Yuen Street Sports Centre",
+  "start": "2027-02-23",
+  "end": "2027-04-01",
+  "time": "19:00–20:00",
+  "fee": 75.0,
+  "quota": 30,
+  "left": 30
+ },
+ {
+  "name_tc": "器械健體訓練班",
+  "name_en": "Fitness (Multi-gym) Training Course",
+  "type_tc": "器械健體",
+  "type_en": "Fitness (Multi-gym)",
+  "district_tc": "油尖旺區",
+  "district_en": "Yau Tsim Mong",
+  "venue_tc": "花園街體育館",
+  "venue_en": "Fa Yuen Street Sports Centre",
+  "start": "2027-02-23",
+  "end": "2027-04-01",
+  "time": "20:00–21:00",
+  "fee": 75.0,
+  "quota": 30,
+  "left": 30
+ },
+ {
+  "name_tc": "器械健體訓練班",
+  "name_en": "Fitness (Multi-gym) Training Course",
+  "type_tc": "器械健體",
+  "type_en": "Fitness (Multi-gym)",
+  "district_tc": "油尖旺區",
+  "district_en": "Yau Tsim Mong",
+  "venue_tc": "花園街體育館",
+  "venue_en": "Fa Yuen Street Sports Centre",
+  "start": "2027-02-23",
+  "end": "2027-04-01",
+  "time": "21:00–22:00",
+  "fee": 75.0,
+  "quota": 30,
+  "left": 30
  },
  {
   "name_tc": "精神病康復者羽毛球同樂日",

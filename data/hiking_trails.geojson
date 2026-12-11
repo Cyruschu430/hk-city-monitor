@@ -1987,7 +1987,7 @@
     "TRAIL_NAME_EN": "YUEN TUN COUNTRY TRAIL",
     "TRAIL_NAME_TC": "圓墩郊遊徑",
     "SECTION_NO": "0",
-    "MEASURE_LEN": "9000",
+    "MEASURE_LEN": "9200",
     "STARTpt_EN": "Tsing Lung Tau",
     "STARTpt_TC": "青龍頭",
     "FINISHpt_EN": "Kat Hing Bridge",
@@ -11157,7 +11157,7 @@
     "TRAIL_NAME_EN": "TAI LAM CHUNG COUNTRY TRAIL",
     "TRAIL_NAME_TC": "大欖涌郊遊徑",
     "SECTION_NO": "0",
-    "MEASURE_LEN": "5500",
+    "MEASURE_LEN": "6300",
     "STARTpt_EN": "Ma On Kong",
     "STARTpt_TC": "馬鞍崗",
     "FINISHpt_EN": "Kat Hing Bridge",
@@ -11320,10 +11320,10 @@
    },
    "properties": {
     "TRAIL_ID": "cty_27",
-    "TRAIL_NAME_EN": "KAP LUNG ANCIENT TRAIL",
-    "TRAIL_NAME_TC": "甲龍古道",
+    "TRAIL_NAME_EN": "KAP LUNG ANCIENT TRAIL COUNTRY TRAIL",
+    "TRAIL_NAME_TC": "甲龍古道郊遊徑",
     "SECTION_NO": "0",
-    "MEASURE_LEN": "2000",
+    "MEASURE_LEN": "1900",
     "STARTpt_EN": "Tsuen Kam Au",
     "STARTpt_TC": "荃錦坳",
     "FINISHpt_EN": "Lui Kung Tin",
@@ -12430,8 +12430,8 @@
    },
    "properties": {
     "TRAIL_ID": "cty_28",
-    "TRAIL_NAME_EN": "YUEN TSUEN ANCIENT TRAIL",
-    "TRAIL_NAME_TC": "元荃古道",
+    "TRAIL_NAME_EN": "YUEN TSUEN ANCIENT TRAIL COUNTRY TRAIL",
+    "TRAIL_NAME_TC": "元荃古道郊遊徑",
     "SECTION_NO": "0",
     "MEASURE_LEN": "12500",
     "STARTpt_EN": "Ha Fa Shan, Tsuen Wan",
@@ -15039,7 +15039,7 @@
     "TRAIL_NAME_EN": "FU TEI COUNTRY TRAIL",
     "TRAIL_NAME_TC": "虎地郊遊徑",
     "SECTION_NO": "0",
-    "MEASURE_LEN": "4000",
+    "MEASURE_LEN": "4200",
     "STARTpt_EN": "Fu Tei barbecue area",
     "STARTpt_TC": "虎地燒烤區",
     "FINISHpt_EN": "End of Lam Tei Irrigation Reservoir",
@@ -18368,7 +18368,7 @@
     "TRAIL_NAME_EN": "TUEN MUN FITNESS TRAIL",
     "TRAIL_NAME_TC": "屯門健身徑",
     "SECTION_NO": "0",
-    "MEASURE_LEN": "3100",
+    "MEASURE_LEN": "3200",
     "STARTpt_EN": "The end of the catchwater road along Stage 10 of MacLehose Trail ",
     "STARTpt_TC": "麥理浩徑十段引水道的盡頭",
     "FINISHpt_EN": "So Kwun Wat",
@@ -38492,7 +38492,7 @@
     "TRAIL_NAME_EN": "EAGLE'S NEST NATURE TRAIL",
     "TRAIL_NAME_TC": "鷹巢山自然教育徑",
     "SECTION_NO": "0",
-    "MEASURE_LEN": "3200",
+    "MEASURE_LEN": "3000",
     "STARTpt_EN": "Tai Po Road",
     "STARTpt_TC": "大埔公路",
     "FINISHpt_EN": "Tai Po Road",
@@ -39648,7 +39648,7 @@
     "TRAIL_NAME_EN": "TAI LAM NATURE TRAIL",
     "TRAIL_NAME_TC": "大欖自然教育徑",
     "SECTION_NO": "0",
-    "MEASURE_LEN": "8000",
+    "MEASURE_LEN": "7800",
     "STARTpt_EN": "Tai Tong  ",
     "STARTpt_TC": "大棠",
     "FINISHpt_EN": "Tsing Lung Tau",
@@ -39822,7 +39822,7 @@
     "TRAIL_NAME_EN": "TWISK NATURE TRAIL",
     "TRAIL_NAME_TC": "荃錦自然教育徑",
     "SECTION_NO": "0",
-    "MEASURE_LEN": "2000",
+    "MEASURE_LEN": "1800",
     "STARTpt_EN": "Tsuen Kam Au  ",
     "STARTpt_TC": "荃錦坳",
     "FINISHpt_EN": "Tsuen Kam Au  ",
@@ -40612,7 +40612,7 @@
     "TRAIL_NAME_EN": "TAI TONG NATURE TRAIL",
     "TRAIL_NAME_TC": "大棠自然教育徑",
     "SECTION_NO": "0",
-    "MEASURE_LEN": "3200",
+    "MEASURE_LEN": "2800",
     "STARTpt_EN": "Tai Tong Barbecue Area ",
     "STARTpt_TC": "大棠燒烤場",
     "FINISHpt_EN": "Tai Tong Management Centre",
@@ -44153,7 +44153,7 @@
     "TRAIL_NAME_EN": "KAP LUNG FOREST TRAIL",
     "TRAIL_NAME_TC": "甲龍林徑",
     "SECTION_NO": "0",
-    "MEASURE_LEN": "3900",
+    "MEASURE_LEN": "4000",
     "TYPE_EN": "Other Route",
     "TYPE_TC": "其他路線",
     "DIFFICULTY_EN": "Moderate",
@@ -44222,7 +44222,7 @@
     "TRAIL_NAME_EN": "WAR RELICS TRAIL (SHING MUN)",
     "TRAIL_NAME_TC": "戰地遺跡徑 (城門)",
     "SECTION_NO": "0",
-    "MEASURE_LEN": "400",
+    "MEASURE_LEN": "250",
     "STARTpt_EN": "Memorial Arch of MacLehose Trail Section 6 at Barbecue Site No.5",
     "STARTpt_TC": "位於5號燒烤場的麥理浩徑第六段的牌坊",
     "FINISHpt_EN": "Located at Observation Post. Take the return route to Shing Mun or go to Kam Shan via MacLehose Trail Section 6",
@@ -45569,64 +45569,72 @@
   {
    "type": "Feature",
    "geometry": {
-    "type": "LineString",
+    "type": "MultiLineString",
     "coordinates": [
      [
-      114.26985456427377,
-      22.55158931238482
+      [
+       114.26979996563979,
+       22.55043236022329
+      ],
+      [
+       114.27018896098767,
+       22.5503947268027
+      ],
+      [
+       114.27031850073253,
+       22.550780665615473
+      ],
+      [
+       114.27015628691012,
+       22.55117797053597
+      ],
+      [
+       114.26924064968067,
+       22.551442554067737
+      ],
+      [
+       114.2691871110896,
+       22.55130684814862
+      ],
+      [
+       114.2688080915737,
+       22.551505692795473
+      ],
+      [
+       114.26813565933446,
+       22.553259543251258
+      ]
      ],
      [
-      114.26977849596217,
-      22.551301166988853
-     ],
-     [
-      114.26904563867303,
-      22.55130497605111
-     ],
-     [
-      114.26876644059907,
-      22.55153875947846
-     ],
-     [
-      114.26860437292292,
-      22.551909310382143
-     ],
-     [
-      114.2685042739874,
-      22.552439547906733
-     ],
-     [
-      114.26836549425758,
-      22.552631963871555
-     ],
-     [
-      114.26838431124501,
-      22.552873155896005
-     ],
-     [
-      114.26816264054504,
-      22.553269962475245
-     ],
-     [
-      114.26795580153409,
-      22.55343237100014
-     ],
-     [
-      114.26800679284491,
-      22.553521223989893
+      [
+       114.2697766543524,
+       22.55128773814913
+      ],
+      [
+       114.26997052960938,
+       22.551635466109932
+      ],
+      [
+       114.27055610915681,
+       22.551113478263208
+      ],
+      [
+       114.27072757898132,
+       22.550737545936787
+      ]
      ]
     ]
    },
    "properties": {
     "TRAIL_ID": "oth_27",
-    "TRAIL_NAME_EN": "AP CHAU GEOSITE\r\n",
-    "TRAIL_NAME_TC": "鴨洲地質景點",
+    "TRAIL_NAME_EN": "AP CHAU VISITING ROUTE",
+    "TRAIL_NAME_TC": "鴨洲遊覽路線",
     "SECTION_NO": "0",
-    "MEASURE_LEN": "500",
-    "STARTpt_EN": "Ap Chau Story Room",
-    "STARTpt_TC": "鴨洲故事館",
-    "FINISHpt_EN": "Wave-cut platform",
-    "FINISHpt_TC": "海蝕平台",
+    "MEASURE_LEN": "700",
+    "STARTpt_EN": "Ap Chau Pier",
+    "STARTpt_TC": "鴨洲碼頭",
+    "FINISHpt_EN": "Ap Chau Pier",
+    "FINISHpt_TC": "鴨洲碼頭",
     "TYPE_EN": "Geo Route",
     "TYPE_TC": "地質路線",
     "DIFFICULTY_EN": "Easy",
@@ -45636,7 +45644,7 @@
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/TmZqUWFZMmJwU1hoKzNwVlA0aXErQT09",
     "OBJECTID": 101,
-    "Shape__Length": 395.0243890321926,
+    "Shape__Length": 678.727161752948,
     "color": "#22c55e"
    }
   },
@@ -45677,8 +45685,8 @@
    },
    "properties": {
     "TRAIL_ID": "oth_29",
-    "TRAIL_NAME_EN": "LAI CHI CHONG GEOSITE",
-    "TRAIL_NAME_TC": "荔枝莊地質景點",
+    "TRAIL_NAME_EN": "LAI CHI CHONG VISITING ROUTE",
+    "TRAIL_NAME_TC": "荔枝莊遊覽路線",
     "SECTION_NO": "0",
     "MEASURE_LEN": "500",
     "STARTpt_EN": "Lai Chi Chong Pier",
@@ -46564,7 +46572,7 @@
     "TRAIL_NAME_EN": "SHING MUN COUNTRY PARK (PAPERBARK TREE FOREST) ACCESSIBLE ROUTE",
     "TRAIL_NAME_TC": "城門郊野公園(白千層林)無障礙路線",
     "SECTION_NO": "0",
-    "MEASURE_LEN": "5700",
+    "MEASURE_LEN": "2800",
     "STARTpt_EN": "The entrance of Shing Mun Country Park near Pineapple Dam",
     "STARTpt_TC": "城門郊野公園菠蘿壩入口",
     "FINISHpt_EN": "Paperbark Tree Forest",
@@ -46678,7 +46686,7 @@
     "TRAIL_NAME_EN": "TAI TAM COUNTRY PARK (TAI TAM TUK RESERVOIR) ACCESSIBLE ROUTE",
     "TRAIL_NAME_TC": "大潭郊野公園(大潭篤水塘)無障礙路線",
     "SECTION_NO": "0",
-    "MEASURE_LEN": "3060",
+    "MEASURE_LEN": "1550",
     "STARTpt_EN": "The entrance of Tai Tam Country Park near Tai Tam Reservoir Road",
     "STARTpt_TC": "大潭道大潭郊野公園大潭水塘道入口",
     "FINISHpt_EN": "Tai Tam Tuk Reservoir Barbecue Area 4",
@@ -46828,7 +46836,7 @@
     "TRAIL_NAME_EN": "ABERDEEN COUNTRY PARK (ABERDEEN UPPER RESERVOIR) ACCESSIBLE ROUTE",
     "TRAIL_NAME_TC": "香港仔郊野公園(香港仔上水塘)無障礙路線",
     "SECTION_NO": "0",
-    "MEASURE_LEN": "2900",
+    "MEASURE_LEN": "1450",
     "STARTpt_EN": "The entrance of Aberdeen Country Park near Yue Kwong Chuen",
     "STARTpt_TC": "香港仔郊野公園近漁光村入口",
     "FINISHpt_EN": "Aberdeen Upper Reservoir",
@@ -47178,7 +47186,7 @@
     "TRAIL_NAME_EN": "TAI LAM COUNTRY PARK (TSING TAM UPPER IRRIGATION RESERVOIR) ACC RT",
     "TRAIL_NAME_TC": "大欖郊野公園(清潭上灌溉水塘)無障礙路線",
     "SECTION_NO": "0",
-    "MEASURE_LEN": "8000",
+    "MEASURE_LEN": "4000",
     "STARTpt_EN": "The entrance of Tai Lam Country Park near Lui Kung Tin",
     "STARTpt_TC": "大欖郊野公園近雷公田村入口",
     "FINISHpt_EN": "Tsing Tam Upper Irrigation Reservoir",
@@ -47456,11 +47464,11 @@
     ]
    },
    "properties": {
-    "TRAIL_ID": "oth_37",
+    "TRAIL_ID": "oth_38",
     "TRAIL_NAME_EN": "NGONG PING TRAIL (VILLAGE SECTION)",
     "TRAIL_NAME_TC": "昂坪自然步道(市集段)",
     "SECTION_NO": "0",
-    "MEASURE_LEN": "2700",
+    "MEASURE_LEN": "3900",
     "STARTpt_EN": "Ngong Ping",
     "STARTpt_TC": "昂坪",
     "FINISHpt_EN": "Ngong Ping",
@@ -47472,7 +47480,7 @@
     "REGION_EN": "Lantau Island",
     "REGION_TC": "大嶼山",
     "TEL": "1823",
-    "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/WWVwemE2SGZGSmlTQWxUc2dQOHBkdz09",
+    "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/eXNxeEpiRVl4cXRidzFFZTg3VHE2dz09",
     "OBJECTID": 108,
     "Shape__Length": 3834.732351825033,
     "color": "#eab308"
@@ -47898,11 +47906,11 @@
     ]
    },
    "properties": {
-    "TRAIL_ID": "oth_38",
+    "TRAIL_ID": "oth_37",
     "TRAIL_NAME_EN": "NGONG PING TRAIL (NEI LAK SHAN SECTION)",
     "TRAIL_NAME_TC": "昂坪自然步道(彌勒山段)",
     "SECTION_NO": "0",
-    "MEASURE_LEN": "5000",
+    "MEASURE_LEN": "6000",
     "STARTpt_EN": "Ngong Ping",
     "STARTpt_TC": "昂坪",
     "FINISHpt_EN": "Ngong Ping",
@@ -47914,7 +47922,7 @@
     "REGION_EN": "Lantau Island",
     "REGION_TC": "大嶼山",
     "TEL": "1823",
-    "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/eXNxeEpiRVl4cXRidzFFZTg3VHE2dz09",
+    "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/WWVwemE2SGZGSmlTQWxUc2dQOHBkdz09",
     "OBJECTID": 109,
     "Shape__Length": 5989.978293666056,
     "color": "#eab308"
@@ -48140,352 +48148,6 @@
     "OBJECTID": 110,
     "Shape__Length": 2580.5010500305534,
     "color": "#ef4444"
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "MultiLineString",
-    "coordinates": [
-     [
-      [
-       114.29109128900512,
-       22.553075147734724
-      ],
-      [
-       114.2909062487904,
-       22.55247187926962
-      ],
-      [
-       114.29032812737275,
-       22.552133344101595
-      ],
-      [
-       114.29026971874828,
-       22.55176006361464
-      ],
-      [
-       114.29041388134294,
-       22.551364433706876
-      ],
-      [
-       114.29011923973975,
-       22.551360045054157
-      ],
-      [
-       114.29016176831277,
-       22.550929335458523
-      ],
-      [
-       114.29009462974703,
-       22.550821073937723
-      ]
-     ],
-     [
-      [
-       114.29144853554443,
-       22.54817291196695
-      ],
-      [
-       114.29110569107677,
-       22.54767399729006
-      ],
-      [
-       114.29131138780699,
-       22.547406457617498
-      ],
-      [
-       114.29127302955378,
-       22.546973923151377
-      ],
-      [
-       114.29145481877356,
-       22.546779000512952
-      ],
-      [
-       114.29150932090712,
-       22.54651527335947
-      ],
-      [
-       114.29126581622077,
-       22.546221846362414
-      ],
-      [
-       114.29131398738221,
-       22.546033159477656
-      ]
-     ],
-     [
-      [
-       114.29028699533384,
-       22.550509458997627
-      ],
-      [
-       114.29037277913251,
-       22.550656099708068
-      ]
-     ],
-     [
-      [
-       114.28947252368062,
-       22.551400882836703
-      ],
-      [
-       114.28996009436231,
-       22.550913497357506
-      ],
-      [
-       114.29037277913251,
-       22.550656099708068
-      ]
-     ],
-     [
-      [
-       114.29037277913251,
-       22.550656099708068
-      ],
-      [
-       114.29110540007856,
-       22.55017336428838
-      ],
-      [
-       114.29128079107512,
-       22.550369009816034
-      ],
-      [
-       114.2915933490384,
-       22.551047952406503
-      ],
-      [
-       114.29177836913094,
-       22.551231268617453
-      ],
-      [
-       114.29226188982308,
-       22.551153214625938
-      ],
-      [
-       114.29311806157249,
-       22.55137492541913
-      ],
-      [
-       114.29318427695725,
-       22.551456206432878
-      ]
-     ],
-     [
-      [
-       114.29341100294627,
-       22.54674617204344
-      ],
-      [
-       114.2934769780778,
-       22.547109709614304
-      ],
-      [
-       114.29387184406879,
-       22.547283103122105
-      ],
-      [
-       114.29419344485295,
-       22.547222428847547
-      ],
-      [
-       114.29436595297778,
-       22.547451405927905
-      ],
-      [
-       114.29429519940656,
-       22.547686837598988
-      ],
-      [
-       114.29399702644953,
-       22.54799188185175
-      ],
-      [
-       114.29371264531291,
-       22.54808301056488
-      ],
-      [
-       114.29361280710627,
-       22.548226943400273
-      ],
-      [
-       114.29347064418678,
-       22.54820629936235
-      ],
-      [
-       114.29334017453026,
-       22.5480046753679
-      ],
-      [
-       114.29309755173337,
-       22.54833889894377
-      ],
-      [
-       114.29317410552572,
-       22.54845342038121
-      ],
-      [
-       114.29304198384486,
-       22.548778389093098
-      ],
-      [
-       114.29286629724344,
-       22.54885300616988
-      ],
-      [
-       114.29293212870913,
-       22.54911849360051
-      ],
-      [
-       114.29319240255127,
-       22.549329427333777
-      ],
-      [
-       114.29337307340035,
-       22.549618773556276
-      ],
-      [
-       114.29359627717454,
-       22.550330332222075
-      ],
-      [
-       114.29465062134159,
-       22.550696666873385
-      ],
-      [
-       114.29359869057808,
-       22.550702875587753
-      ],
-      [
-       114.29311836088725,
-       22.550803931522672
-      ],
-      [
-       114.29246584043055,
-       22.550451602503617
-      ],
-      [
-       114.29209587161185,
-       22.55041462697369
-      ],
-      [
-       114.29173717203732,
-       22.550177149465643
-      ],
-      [
-       114.29136895408041,
-       22.550548918726488
-      ]
-     ],
-     [
-      [
-       114.29110540007856,
-       22.55017336428838
-      ],
-      [
-       114.2915364202825,
-       22.54995735917416
-      ],
-      [
-       114.29182759910238,
-       22.549526705471703
-      ],
-      [
-       114.29178741359902,
-       22.54867369256778
-      ],
-      [
-       114.29163653292593,
-       22.548344023617858
-      ],
-      [
-       114.29144853554443,
-       22.54817291196695
-      ],
-      [
-       114.29153701464487,
-       22.54811326499854
-      ],
-      [
-       114.29150777569714,
-       22.547785642988895
-      ],
-      [
-       114.2917185219602,
-       22.547601078884302
-      ],
-      [
-       114.2917946373894,
-       22.54717646002649
-      ],
-      [
-       114.29193637645247,
-       22.546904424787222
-      ],
-      [
-       114.29216712034255,
-       22.546850776506425
-      ],
-      [
-       114.29304177349269,
-       22.5469316972668
-      ],
-      [
-       114.29345925011299,
-       22.546710218040275
-      ],
-      [
-       114.29367234367037,
-       22.54637415235592
-      ]
-     ],
-     [
-      [
-       114.29127444146407,
-       22.54696839829501
-      ],
-      [
-       114.29077531893084,
-       22.54685849045785
-      ],
-      [
-       114.2905741004921,
-       22.546469555700153
-      ],
-      [
-       114.29077570050785,
-       22.546251516613715
-      ],
-      [
-       114.29127662021543,
-       22.546246879780686
-      ]
-     ]
-    ]
-   },
-   "properties": {
-    "TRAIL_ID": "oth_40",
-    "TRAIL_NAME_EN": "KAT O HERITAGE TRAIL",
-    "TRAIL_NAME_TC": "吉澳文化徑",
-    "SECTION_NO": "0",
-    "MEASURE_LEN": "1000",
-    "STARTpt_EN": "Kat O Pier",
-    "STARTpt_TC": "吉澳碼頭",
-    "FINISHpt_EN": "Kat O Pier",
-    "FINISHpt_TC": "吉澳碼頭",
-    "TYPE_EN": "Recommended Route",
-    "TYPE_TC": "特色路線",
-    "DIFFICULTY_EN": "Moderate",
-    "DIFFICULTY_TC": "普通",
-    "REGION_EN": "North New Territories",
-    "REGION_TC": "新界北區",
-    "TEL": "1823",
-    "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/R2FLU0hMdUpwY29KUVpmZXJEbTE5UT09",
-    "OBJECTID": 111,
-    "Shape__Length": 3098.8756006164517,
-    "color": "#eab308"
    }
   },
   {
@@ -48899,7 +48561,7 @@
     "REGION_TC": "香港島",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/dDI5eDQrbTBHemxIaTEvKzh6N3hwdz09",
-    "OBJECTID": 112,
+    "OBJECTID": 111,
     "Shape__Length": 4847.3681787869,
     "color": "#eab308"
    }
@@ -49665,7 +49327,7 @@
     "REGION_TC": "西貢",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/V2tHckpJZ2crK0NGSzIrU2I3MnpYZz09",
-    "OBJECTID": 113,
+    "OBJECTID": 112,
     "Shape__Length": 8649.108014921718,
     "color": "#ef4444"
    }
@@ -50155,7 +49817,7 @@
     "REGION_TC": "香港島",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/UWgvZytZSlRrcnBJSU5DWVZUa2pyUT09",
-    "OBJECTID": 114,
+    "OBJECTID": 113,
     "Shape__Length": 4747.416978242279,
     "color": "#f97316"
    }
@@ -50624,7 +50286,7 @@
     "TRAIL_NAME_EN": "TAI TAM TO TAI KOO (JARDINE'S LOOKOUT SECTION)",
     "TRAIL_NAME_TC": "大潭至太古(渣甸山段)",
     "SECTION_NO": "0",
-    "MEASURE_LEN": "6200",
+    "MEASURE_LEN": "6000",
     "STARTpt_EN": "Wong Nai Chung Gap",
     "STARTpt_TC": "黃泥涌峽",
     "FINISHpt_EN": "Tai Koo",
@@ -50637,7 +50299,7 @@
     "REGION_TC": "香港島",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/TXpWQlRML0VFTUtiTmpqSDhhMkYwQT09",
-    "OBJECTID": 115,
+    "OBJECTID": 114,
     "Shape__Length": 5918.805862217939,
     "color": "#f97316"
    }
@@ -51190,7 +50852,7 @@
     "TRAIL_NAME_EN": "TAI TAM TO TAI KOO (TAI TAM RESERVOIR SECTION)",
     "TRAIL_NAME_TC": "大潭至太古(大潭水塘段)",
     "SECTION_NO": "0",
-    "MEASURE_LEN": "6000",
+    "MEASURE_LEN": "6200",
     "STARTpt_EN": "Wong Nai Chung Gap",
     "STARTpt_TC": "黃泥涌峽",
     "FINISHpt_EN": "Woodside Biodiversity Education Centre",
@@ -51203,7 +50865,7 @@
     "REGION_TC": "香港島",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/dmpYRDNZMzFZUXczNGFDN0VlZnRxdz09",
-    "OBJECTID": 116,
+    "OBJECTID": 115,
     "Shape__Length": 6235.223885483537,
     "color": "#eab308"
    }
@@ -51905,7 +51567,7 @@
     "REGION_TC": "新界中區",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/NlRMUDdJZmdSaTRPeDVGZXlMQ0VEZz09",
-    "OBJECTID": 117,
+    "OBJECTID": 116,
     "Shape__Length": 8516.548216621199,
     "color": "#f97316"
    }
@@ -52883,7 +52545,7 @@
     "REGION_TC": "西貢",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/ckZZcXRjeHpwZzROc0FUN0xFTTJPdz09",
-    "OBJECTID": 118,
+    "OBJECTID": 117,
     "Shape__Length": 11230.702447645524,
     "color": "#ef4444"
    }
@@ -53460,7 +53122,7 @@
     "TRAIL_NAME_EN": "TAI TONG TO WONG NAI TUN RESERVOIR",
     "TRAIL_NAME_TC": "大棠至黃泥墩水塘",
     "SECTION_NO": "0",
-    "MEASURE_LEN": "7100",
+    "MEASURE_LEN": "7200",
     "STARTpt_EN": "Tai Tong Shan Road",
     "STARTpt_TC": "大棠山路",
     "FINISHpt_EN": "Yeung Ka Tsuen",
@@ -53473,7 +53135,7 @@
     "REGION_TC": "新界西區",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/Z1U3TDhQNmtyWmhnS0VFV2w1RFBYUT09",
-    "OBJECTID": 119,
+    "OBJECTID": 118,
     "Shape__Length": 7088.819829788326,
     "color": "#f97316"
    }
@@ -53759,7 +53421,7 @@
     "REGION_TC": "香港島",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/VGpKUGVSdGQ2Q2I2WWIyK0ZvN0RjUT09",
-    "OBJECTID": 120,
+    "OBJECTID": 119,
     "Shape__Length": 2512.643764876199,
     "color": "#22c55e"
    }
@@ -53937,7 +53599,7 @@
     "REGION_TC": "香港島",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/ekRuYUFhUi9zdnczTk1vTzRvUGZ0Zz09",
-    "OBJECTID": 121,
+    "OBJECTID": 120,
     "Shape__Length": 1939.0088754780647,
     "color": "#22c55e"
    }
@@ -54547,7 +54209,7 @@
     "REGION_TC": "新界中區",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/Ymh6YmlmYzl3WkRUdmdzeGx0QVMvQT09",
-    "OBJECTID": 122,
+    "OBJECTID": 121,
     "Shape__Length": 7083.756912638517,
     "color": "#ef4444"
    }
@@ -55120,163 +54782,9 @@
     "REGION_EN": "West New Territories",
     "REGION_TC": "新界西區",
     "TEL": "1823",
-    "OBJECTID": 123,
+    "OBJECTID": 122,
     "Shape__Length": 7051.037790341614,
     "color": "#eab308"
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "MultiLineString",
-    "coordinates": [
-     [
-      [
-       114.3738850644798,
-       22.3654023013685
-      ],
-      [
-       114.3740545908609,
-       22.365625268519477
-      ],
-      [
-       114.37382230930376,
-       22.365741669199558
-      ],
-      [
-       114.37357489977337,
-       22.366000601049663
-      ],
-      [
-       114.37359545410341,
-       22.366442190344763
-      ],
-      [
-       114.37419881754491,
-       22.36708882016569
-      ],
-      [
-       114.37467494124502,
-       22.36848693471763
-      ],
-      [
-       114.37499736871644,
-       22.368394409313435
-      ],
-      [
-       114.37493373691444,
-       22.368226393432913
-      ]
-     ],
-     [
-      [
-       114.37493373691444,
-       22.368226393432913
-      ],
-      [
-       114.37509005986604,
-       22.3682073066169
-      ],
-      [
-       114.37510000079062,
-       22.368014999824307
-      ],
-      [
-       114.37520880670623,
-       22.36786879542492
-      ],
-      [
-       114.37542900050222,
-       22.36766399988321
-      ],
-      [
-       114.37574410567781,
-       22.36752288703815
-      ],
-      [
-       114.37585819378518,
-       22.36718093774806
-      ],
-      [
-       114.37608930682094,
-       22.367043929799063
-      ],
-      [
-       114.37634875759001,
-       22.367071759201938
-      ],
-      [
-       114.37676137690006,
-       22.366878228516033
-      ],
-      [
-       114.37773823147147,
-       22.36669807242244
-      ],
-      [
-       114.37752626470767,
-       22.36661790969902
-      ],
-      [
-       114.37698368923026,
-       22.36663466661144
-      ],
-      [
-       114.37631370835663,
-       22.36674808955767
-      ],
-      [
-       114.37589633844777,
-       22.366642038894604
-      ],
-      [
-       114.37580727867734,
-       22.366340553036572
-      ],
-      [
-       114.37559540200813,
-       22.366322717104197
-      ],
-      [
-       114.37513900085416,
-       22.367102999473392
-      ],
-      [
-       114.37485100095674,
-       22.367339999997792
-      ],
-      [
-       114.37482570939149,
-       22.36777333163598
-      ],
-      [
-       114.37493373691444,
-       22.368226393432913
-      ]
-     ]
-    ]
-   },
-   "properties": {
-    "TRAIL_ID": "oth_54",
-    "TRAIL_NAME_EN": "HIGH ISLAND GEO TRAIL - BIU TSIM KOK SECTION",
-    "TRAIL_NAME_TC": "萬宜地質步道 - 標尖角段",
-    "SECTION_NO": "0",
-    "MEASURE_LEN": "1400",
-    "STARTpt_EN": "East Dam",
-    "STARTpt_TC": "東壩",
-    "FINISHpt_EN": "Biu Tsim Kok",
-    "FINISHpt_TC": "標尖角",
-    "TYPE_EN": "Geo Route",
-    "TYPE_TC": "地質路線",
-    "DIFFICULTY_EN": "Easy",
-    "DIFFICULTY_TC": "易行",
-    "REGION_EN": "Sai Kung",
-    "REGION_TC": "西貢",
-    "TEL": "1823",
-    "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/MUNrNUw1WEdwS2RTa0IzMVJwSkY5QT09",
-    "OBJECTID": 124,
-    "Shape__Length": 1333.1575445188323,
-    "color": "#22c55e"
    }
   },
   {
@@ -55388,7 +54896,7 @@
     "REGION_TC": "西貢",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/ZFNQcUI3R0toMzhFWHAwbUdQNXBwZz09",
-    "OBJECTID": 125,
+    "OBJECTID": 123,
     "Shape__Length": 1401.9588256914901,
     "color": "#22c55e"
    }
@@ -55504,8 +55012,8 @@
     "MEASURE_LEN": "1000",
     "STARTpt_EN": "East Dam",
     "STARTpt_TC": "東壩",
-    "FINISHpt_EN": "Po Pin Chau",
-    "FINISHpt_TC": "破邊洲",
+    "FINISHpt_EN": "East Dam",
+    "FINISHpt_TC": "東壩",
     "TYPE_EN": "Geo Route",
     "TYPE_TC": "地質路線",
     "DIFFICULTY_EN": "Moderate",
@@ -55514,7 +55022,7 @@
     "REGION_TC": "西貢",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/c2ZrZUpiUGRBck1TanVNQ1J6Qkg5Zz09",
-    "OBJECTID": 126,
+    "OBJECTID": 124,
     "Shape__Length": 965.5308961072176,
     "color": "#eab308"
    }
@@ -55596,7 +55104,7 @@
     "REGION_TC": "香港島",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/Njk2MDlSS01XZkpMVXNzd1ltQTFUZz09",
-    "OBJECTID": 127,
+    "OBJECTID": 125,
     "Shape__Length": 361.42847910430925,
     "color": "#22c55e"
    }
@@ -55990,7 +55498,7 @@
     "REGION_TC": "香港島",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/cFpocmtHWk1VY1NrRGNtNldQcHh5UT09",
-    "OBJECTID": 128,
+    "OBJECTID": 126,
     "Shape__Length": 4167.702009366106,
     "color": "#eab308"
    }
@@ -56021,28 +55529,28 @@
       22.364509107103043
      ],
      [
-      114.28686369877826,
-      22.364164152918104
+      114.28686335406401,
+      22.364162862689195
      ],
      [
-      114.2867749167513,
-      22.36342886681091
+      114.28676858373383,
+      22.363408051215142
      ],
      [
-      114.28657803171482,
-      22.36313519467164
+      114.28658421186672,
+      22.363128249613325
      ],
      [
       114.28674594631681,
       22.362847725535808
      ],
      [
-      114.28651281563496,
-      22.362861372552352
+      114.28651821124852,
+      22.36285932889908
      ],
      [
-      114.28609020377321,
-      22.36310531477751
+      114.28608102131093,
+      22.36309199912952
      ]
     ]
    },
@@ -56064,8 +55572,8 @@
     "REGION_TC": "西貢",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/Y056R09YSEJvYjZIQStpRXFhVzVqZz09",
-    "OBJECTID": 129,
-    "Shape__Length": 674.0184575068173,
+    "OBJECTID": 127,
+    "Shape__Length": 676.986776885005,
     "color": "#22c55e"
    }
   },
@@ -56637,9 +56145,615 @@
     "REGION_EN": "Lantau Island",
     "REGION_TC": "大嶼山",
     "TEL": "1823",
-    "OBJECTID": 130,
+    "OBJECTID": 128,
     "Shape__Length": 6337.806061829979,
     "color": "#ef4444"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "MultiLineString",
+    "coordinates": [
+     [
+      [
+       114.37412878356582,
+       22.365526998454694
+      ],
+      [
+       114.37357489977337,
+       22.366000601049663
+      ],
+      [
+       114.37359545410341,
+       22.366442190344763
+      ],
+      [
+       114.37419881754491,
+       22.36708882016569
+      ],
+      [
+       114.37467032781443,
+       22.368487247393528
+      ],
+      [
+       114.3750056153032,
+       22.368400222988125
+      ],
+      [
+       114.3749209242927,
+       22.36819398238518
+      ]
+     ],
+     [
+      [
+       114.3749209242927,
+       22.36819398238518
+      ],
+      [
+       114.3750953482857,
+       22.368188622351376
+      ],
+      [
+       114.3750847478668,
+       22.36797343484823
+      ],
+      [
+       114.375239584873,
+       22.367747321822428
+      ],
+      [
+       114.37545118523899,
+       22.367756426950702
+      ],
+      [
+       114.375489543561,
+       22.36756745634199
+      ],
+      [
+       114.37571384045457,
+       22.367627818934867
+      ],
+      [
+       114.37558233123221,
+       22.36748135308834
+      ],
+      [
+       114.37574665483554,
+       22.367547145254584
+      ],
+      [
+       114.37575958573888,
+       22.36733740044813
+      ],
+      [
+       114.3760360410147,
+       22.367063028046484
+      ],
+      [
+       114.37636612188042,
+       22.3670624345743
+      ],
+      [
+       114.37677923547348,
+       22.36686423897876
+      ],
+      [
+       114.37728492232668,
+       22.366841125804328
+      ],
+      [
+       114.37770117517532,
+       22.36667291969387
+      ],
+      [
+       114.37695613832672,
+       22.36663936402652
+      ],
+      [
+       114.37626393684123,
+       22.366745915834947
+      ],
+      [
+       114.37586795063744,
+       22.366628338405437
+      ],
+      [
+       114.37578701656456,
+       22.366299528881182
+      ],
+      [
+       114.37559124386723,
+       22.3663174556197
+      ],
+      [
+       114.37518591495079,
+       22.367029700996742
+      ],
+      [
+       114.37483745995432,
+       22.367354076152854
+      ],
+      [
+       114.37482165579853,
+       22.367859188682157
+      ],
+      [
+       114.3749209242927,
+       22.36819398238518
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "TRAIL_ID": "oth_54",
+    "TRAIL_NAME_EN": "HIGH ISLAND GEO TRAIL - BIU TSIM KOK SECTION",
+    "TRAIL_NAME_TC": "萬宜地質步道 - 標尖角段",
+    "SECTION_NO": "0",
+    "MEASURE_LEN": "1400",
+    "STARTpt_EN": "East Dam",
+    "STARTpt_TC": "東壩",
+    "FINISHpt_EN": "East Dam",
+    "FINISHpt_TC": "東壩",
+    "TYPE_EN": "Geo Route",
+    "TYPE_TC": "地質路線",
+    "DIFFICULTY_EN": "Easy",
+    "DIFFICULTY_TC": "易行",
+    "REGION_EN": "Sai Kung",
+    "REGION_TC": "西貢",
+    "TEL": "1823",
+    "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/MUNrNUw1WEdwS2RTa0IzMVJwSkY5QT09",
+    "OBJECTID": 129,
+    "Shape__Length": 1395.398422916339,
+    "color": "#22c55e"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "MultiLineString",
+    "coordinates": [
+     [
+      [
+       114.29070306916243,
+       22.546285642180386
+      ],
+      [
+       114.29064692168468,
+       22.54592931710829
+      ],
+      [
+       114.29071536959943,
+       22.54534297538651
+      ],
+      [
+       114.29057946005753,
+       22.544724278944265
+      ]
+     ],
+     [
+      [
+       114.29109408516102,
+       22.55312125005615
+      ],
+      [
+       114.2909062487904,
+       22.55247187926962
+      ],
+      [
+       114.29032349055701,
+       22.55212582059905
+      ],
+      [
+       114.29026971874828,
+       22.55176006361464
+      ],
+      [
+       114.29041388134294,
+       22.551364433706876
+      ],
+      [
+       114.29011923973975,
+       22.551360045054157
+      ],
+      [
+       114.29016963325233,
+       22.550912404380128
+      ],
+      [
+       114.29009318955715,
+       22.550827789901106
+      ]
+     ],
+     [
+      [
+       114.29144853554443,
+       22.54817291196695
+      ],
+      [
+       114.2911091593057,
+       22.54770406130286
+      ],
+      [
+       114.29131138780699,
+       22.547406457617498
+      ],
+      [
+       114.2912739675964,
+       22.54697025165554
+      ]
+     ],
+     [
+      [
+       114.29028699533384,
+       22.550509458997627
+      ],
+      [
+       114.29037277913251,
+       22.550656099708068
+      ]
+     ],
+     [
+      [
+       114.28947252368062,
+       22.551400882836703
+      ],
+      [
+       114.28981332008689,
+       22.551042251934753
+      ],
+      [
+       114.29037277913251,
+       22.550656099708068
+      ]
+     ],
+     [
+      [
+       114.29341100294627,
+       22.54674617204344
+      ],
+      [
+       114.2934769780778,
+       22.547109709614304
+      ],
+      [
+       114.29387184406879,
+       22.547283103122105
+      ],
+      [
+       114.29416045632664,
+       22.547188509714175
+      ],
+      [
+       114.29436868472224,
+       22.547451300986346
+      ],
+      [
+       114.29429519940656,
+       22.547686837598988
+      ],
+      [
+       114.29407831818412,
+       22.547909512099036
+      ],
+      [
+       114.29371264531291,
+       22.54808301056488
+      ],
+      [
+       114.29361280710627,
+       22.548226943400273
+      ],
+      [
+       114.29347064418678,
+       22.54820629936235
+      ],
+      [
+       114.29334017453026,
+       22.5480046753679
+      ],
+      [
+       114.29308456130514,
+       22.548338851440757
+      ],
+      [
+       114.29317526687949,
+       22.548524835878094
+      ],
+      [
+       114.2930362072088,
+       22.548812217255612
+      ],
+      [
+       114.29285885062302,
+       22.54886740949298
+      ],
+      [
+       114.29289389401309,
+       22.549074034193545
+      ],
+      [
+       114.29322128202055,
+       22.549333371657323
+      ],
+      [
+       114.29362935283773,
+       22.55034692039427
+      ],
+      [
+       114.29465062134159,
+       22.550696666873385
+      ],
+      [
+       114.29363648238277,
+       22.550699687536714
+      ],
+      [
+       114.29311836088725,
+       22.550803931522672
+      ],
+      [
+       114.29246584043055,
+       22.550451602503617
+      ],
+      [
+       114.29209587161185,
+       22.55041462697369
+      ],
+      [
+       114.29173717203732,
+       22.550177149465643
+      ],
+      [
+       114.29137410725674,
+       22.550543625996063
+      ]
+     ],
+     [
+      [
+       114.29110540007856,
+       22.55017336428838
+      ],
+      [
+       114.2915364202825,
+       22.54995735917416
+      ],
+      [
+       114.29182759910238,
+       22.549526705471703
+      ],
+      [
+       114.29178741359902,
+       22.54867369256778
+      ],
+      [
+       114.29163653292593,
+       22.548344023617858
+      ],
+      [
+       114.29144853554443,
+       22.54817291196695
+      ],
+      [
+       114.29153701464487,
+       22.54811326499854
+      ],
+      [
+       114.29149556673401,
+       22.547807684787713
+      ],
+      [
+       114.29172994175782,
+       22.547574703074467
+      ],
+      [
+       114.29179280226877,
+       22.547181586049142
+      ],
+      [
+       114.29193637645247,
+       22.546904424787222
+      ],
+      [
+       114.2921473106753,
+       22.546850105305012
+      ],
+      [
+       114.29300156088522,
+       22.546939393057993
+      ],
+      [
+       114.29341100294627,
+       22.54674617204344
+      ]
+     ],
+     [
+      [
+       114.2912739675964,
+       22.54697025165554
+      ],
+      [
+       114.29076340708394,
+       22.54685643546394
+      ],
+      [
+       114.29056628428019,
+       22.546470842629738
+      ],
+      [
+       114.29078857192934,
+       22.546248944689573
+      ],
+      [
+       114.29127662021543,
+       22.546246879780686
+      ]
+     ],
+     [
+      [
+       114.2912739675964,
+       22.54697025165554
+      ],
+      [
+       114.29145481877356,
+       22.546779000512952
+      ],
+      [
+       114.29150932090712,
+       22.54651527335947
+      ],
+      [
+       114.29127662021543,
+       22.546246879780686
+      ]
+     ],
+     [
+      [
+       114.29127662021543,
+       22.546246879780686
+      ],
+      [
+       114.29131398738221,
+       22.546033159477656
+      ]
+     ],
+     [
+      [
+       114.29037277913251,
+       22.550656099708068
+      ],
+      [
+       114.29110540007856,
+       22.55017336428838
+      ],
+      [
+       114.29131476885428,
+       22.550417633803217
+      ],
+      [
+       114.2915933490384,
+       22.551047952406503
+      ],
+      [
+       114.29177836913094,
+       22.551231268617453
+      ],
+      [
+       114.29226188982308,
+       22.551153214625938
+      ],
+      [
+       114.29311806157249,
+       22.55137492541913
+      ],
+      [
+       114.29318427695725,
+       22.551456206432878
+      ]
+     ],
+     [
+      [
+       114.29341100294627,
+       22.54674617204344
+      ],
+      [
+       114.29364955602718,
+       22.546374321516517
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "TRAIL_ID": "oth_40",
+    "TRAIL_NAME_EN": "KAT O HERITAGE TRAIL",
+    "TRAIL_NAME_TC": "吉澳文化徑",
+    "SECTION_NO": "0",
+    "MEASURE_LEN": "3300",
+    "STARTpt_EN": "Kat O Pier",
+    "STARTpt_TC": "吉澳碼頭",
+    "FINISHpt_EN": "Kat O Pier",
+    "FINISHpt_TC": "吉澳碼頭",
+    "TYPE_EN": "Recommended Route",
+    "TYPE_TC": "特色路線",
+    "DIFFICULTY_EN": "Moderate",
+    "DIFFICULTY_TC": "普通",
+    "REGION_EN": "North New Territories",
+    "REGION_TC": "新界北區",
+    "TEL": "1823",
+    "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/R2FLU0hMdUpwY29KUVpmZXJEbTE5UT09",
+    "OBJECTID": 130,
+    "Shape__Length": 3288.823727970031,
+    "color": "#eab308"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      114.21400647791627,
+      22.519182915514723
+     ],
+     [
+      114.21391145328745,
+      22.519250837679518
+     ],
+     [
+      114.21406579985482,
+      22.51930512607377
+     ],
+     [
+      114.2141045676945,
+      22.519544926723466
+     ],
+     [
+      114.21342678977634,
+      22.520100495962367
+     ],
+     [
+      114.2130891138491,
+      22.521066146374313
+     ],
+     [
+      114.21356689646085,
+      22.521688738897666
+     ],
+     [
+      114.21368641906302,
+      22.522499628665
+     ],
+     [
+      114.21381743382996,
+      22.52262955464213
+     ],
+     [
+      114.21375637427248,
+      22.52274366372679
+     ],
+     [
+      114.21383334537356,
+      22.522811140828168
+     ]
+    ]
+   },
+   "properties": {
+    "TRAIL_ID": "oth_59",
+    "TRAIL_NAME_EN": "Luk Keng War Relics Trail",
+    "TRAIL_NAME_TC": "鹿頸戰地遺跡徑",
+    "SECTION_NO": "0",
+    "MEASURE_LEN": "530",
+    "TYPE_EN": "Recommended Route",
+    "TYPE_TC": "特色路線",
+    "DIFFICULTY_EN": "Easy",
+    "DIFFICULTY_TC": "易行",
+    "REGION_EN": "North New Territories",
+    "REGION_TC": "新界北區",
+    "TEL": "1823",
+    "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/TEZyOEI1QXBwZFhvOVVLampzdGtwQT09",
+    "OBJECTID": 131,
+    "Shape__Length": 504.2759189883759,
+    "color": "#22c55e"
    }
   },
   {
@@ -57035,7 +57149,7 @@
     "REGION_TC": "香港島",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/TCtocVVTL1JuMXpaQVBSOFBYYzRSUT09",
-    "OBJECTID": 131,
+    "OBJECTID": 132,
     "Shape__Length": 4822.561516427725,
     "color": "#ef4444"
    }
@@ -57669,7 +57783,7 @@
     "REGION_TC": "新界北區",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/azJKaHRIeUFIbXZWN0UyVU1ZS1hFdz09",
-    "OBJECTID": 132,
+    "OBJECTID": 133,
     "Shape__Length": 6911.803393542158,
     "color": "#f97316"
    }
@@ -58323,7 +58437,7 @@
     "REGION_TC": "香港島",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/cktQWGdYRkF1MEsvNXFHQVk2Sm5FQT09",
-    "OBJECTID": 133,
+    "OBJECTID": 134,
     "Shape__Length": 6998.177868740762,
     "color": "#f97316"
    }
@@ -59085,7 +59199,7 @@
     "REGION_TC": "西貢",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/Z05QUVAxMnphOXBCSGlwSkhKVE1Zdz09",
-    "OBJECTID": 134,
+    "OBJECTID": 135,
     "Shape__Length": 9531.478997764825,
     "color": "#ef4444"
    }
@@ -59803,7 +59917,7 @@
     "REGION_TC": "新界中區",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/Q3hxOUd0N3FPcVZMeXdBZi93U0t0dz09",
-    "OBJECTID": 135,
+    "OBJECTID": 136,
     "Shape__Length": 7940.250663297167,
     "color": "#ef4444"
    }
@@ -60633,7 +60747,7 @@
     "REGION_TC": "新界中區",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/Sk1oNnZ1NlE3VksxUU1CekZYYkZuUT09",
-    "OBJECTID": 136,
+    "OBJECTID": 137,
     "Shape__Length": 8196.362565001698,
     "color": "#eab308"
    }
@@ -61163,7 +61277,7 @@
     "REGION_TC": "新界中區",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/M3ArN2RxYmROLzBKNlhxRndlRUdzZz09",
-    "OBJECTID": 137,
+    "OBJECTID": 138,
     "Shape__Length": 5472.6610367792855,
     "color": "#eab308"
    }
@@ -62109,7 +62223,7 @@
     "REGION_TC": "新界中區",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/anRlQ0Q2VTA5SUhNQjBTSm9tRGJhUT09",
-    "OBJECTID": 138,
+    "OBJECTID": 139,
     "Shape__Length": 10359.212141071383,
     "color": "#f97316"
    }
@@ -62751,7 +62865,7 @@
     "REGION_TC": "新界北區",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/dGljejY4cWNjZ3E5Z2wwK1V3cWtJZz09",
-    "OBJECTID": 139,
+    "OBJECTID": 140,
     "Shape__Length": 8945.41392724915,
     "color": "#ef4444"
    }
@@ -63601,7 +63715,7 @@
     "REGION_TC": "新界北區",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/TjFJNDlpb0FhSmdCS25nYTg5K0pmQT09",
-    "OBJECTID": 140,
+    "OBJECTID": 141,
     "Shape__Length": 10255.307106520193,
     "color": "#ef4444"
    }
@@ -63771,7 +63885,7 @@
     "REGION_TC": "新界北區",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/RDBrZUgxZm82eGlYWW5saS9zSDBWQT09",
-    "OBJECTID": 141,
+    "OBJECTID": 142,
     "Shape__Length": 1693.699735584103,
     "color": "#22c55e"
    }
@@ -64137,7 +64251,7 @@
     "REGION_TC": "香港島",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/TWprMlNsc2tlb3p2VFBNMGJnRzNSQT09",
-    "OBJECTID": 142,
+    "OBJECTID": 143,
     "Shape__Length": 3256.101133987019,
     "color": "#22c55e"
    }
@@ -64275,7 +64389,7 @@
     "REGION_TC": "新界北區",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/ZHIxalZwQUVXdytUUE9uRU94OTVTdz09",
-    "OBJECTID": 143,
+    "OBJECTID": 144,
     "Shape__Length": 1001.92759190355,
     "color": "#22c55e"
    }
@@ -64369,7 +64483,7 @@
     "REGION_TC": "新界中區",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/S25mS2F6QmlEQlg2VTRtOVN4M29nZz09",
-    "OBJECTID": 144,
+    "OBJECTID": 145,
     "Shape__Length": 541.045368540294,
     "color": "#22c55e"
    }
@@ -64563,7 +64677,7 @@
     "REGION_TC": "香港島",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/VXUrUWZ6Y3hSVmdqdmVDNXA5QU5mUT09",
-    "OBJECTID": 145,
+    "OBJECTID": 146,
     "Shape__Length": 1610.6856833485149,
     "color": "#22c55e"
    }
@@ -64809,7 +64923,7 @@
     "REGION_TC": "新界北區",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/UHkzMDc1SzQzSHoyK09neFRTNTRTUT09",
-    "OBJECTID": 146,
+    "OBJECTID": 147,
     "Shape__Length": 2155.9150323213,
     "color": "#22c55e"
    }
@@ -65018,7 +65132,7 @@
     "TRAIL_NAME_EN": "HO PUI RESERVOIR FAMILY WALK",
     "TRAIL_NAME_TC": "河背水塘家樂徑",
     "SECTION_NO": "0",
-    "MEASURE_LEN": "2100",
+    "MEASURE_LEN": "2200",
     "STARTpt_EN": "Ho Pui village",
     "STARTpt_TC": "河背村",
     "FINISHpt_EN": "Ho Pui village",
@@ -65031,7 +65145,7 @@
     "REGION_TC": "新界西區",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/SnNRa3lmM0U4NTVScG5uMG45Qktsdz09",
-    "OBJECTID": 147,
+    "OBJECTID": 148,
     "Shape__Length": 2120.492950787456,
     "color": "#22c55e"
    }
@@ -65181,7 +65295,7 @@
     "REGION_TC": "新界中區",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/VGZRNVlyYTdoR2l4cXB2TTRSRWpsQT09",
-    "OBJECTID": 148,
+    "OBJECTID": 149,
     "Shape__Length": 1265.7978686071158,
     "color": "#22c55e"
    }
@@ -65271,7 +65385,7 @@
     "REGION_TC": "新界西區",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/RVJobWpURjlCUGU4VFB6bDdhYXl5UT09",
-    "OBJECTID": 149,
+    "OBJECTID": 150,
     "Shape__Length": 463.4936101954316,
     "color": "#22c55e"
    }
@@ -65360,7 +65474,7 @@
     "TRAIL_NAME_EN": "TAI MO SHAN FAMILY WALK",
     "TRAIL_NAME_TC": "大帽山家樂徑",
     "SECTION_NO": "0",
-    "MEASURE_LEN": "500",
+    "MEASURE_LEN": "600",
     "STARTpt_EN": "Rotary Park",
     "STARTpt_TC": "扶輪公園",
     "FINISHpt_EN": "Rotary Park",
@@ -65373,7 +65487,7 @@
     "REGION_TC": "新界西區",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/OUpMbkhjSTJxM05tM3VZcGFXZTZwdz09",
-    "OBJECTID": 150,
+    "OBJECTID": 151,
     "Shape__Length": 566.6988398851679,
     "color": "#22c55e"
    }
@@ -65535,7 +65649,7 @@
     "REGION_TC": "西貢",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/dDFXTTZ2TTBxWGVpd3ZKajdFRUNzZz09",
-    "OBJECTID": 151,
+    "OBJECTID": 152,
     "Shape__Length": 1400.413615749147,
     "color": "#22c55e"
    }
@@ -65773,7 +65887,7 @@
     "REGION_TC": "西貢",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/LzJZUFdmR0thSHgwV0xPSElFbjVBQT09",
-    "OBJECTID": 152,
+    "OBJECTID": 153,
     "Shape__Length": 1765.175805559994,
     "color": "#eab308"
    }
@@ -65979,7 +66093,7 @@
     "REGION_TC": "西貢",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/dVVzSndDcTNlMlpYcFgveHArcGxlZz09",
-    "OBJECTID": 153,
+    "OBJECTID": 154,
     "Shape__Length": 1910.019983435922,
     "color": "#22c55e"
    }
@@ -66241,7 +66355,7 @@
     "REGION_TC": "香港島",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/UFBsNE9YZFZiVjcxbEppTE5waXo3UT09",
-    "OBJECTID": 154,
+    "OBJECTID": 155,
     "Shape__Length": 3422.5980440054955,
     "color": "#22c55e"
    }
@@ -66331,7 +66445,7 @@
     "REGION_TC": "西貢",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/RVlYeCtCQWFVQWcyanhnWGU0d1ZCUT09",
-    "OBJECTID": 155,
+    "OBJECTID": 156,
     "Shape__Length": 616.7861931985882,
     "color": "#22c55e"
    }
@@ -66401,7 +66515,7 @@
     "REGION_TC": "新界中區",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/V3JLaVN0VWZ2T1lteUZmQlp2L1ZoQT09",
-    "OBJECTID": 156,
+    "OBJECTID": 157,
     "Shape__Length": 250.6840544016267,
     "color": "#22c55e"
    }
@@ -66467,7 +66581,7 @@
     "REGION_TC": "新界北區",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/RURvbVRIM0FiZXc0U0dlcWtTVnNBdz09",
-    "OBJECTID": 157,
+    "OBJECTID": 158,
     "Shape__Length": 295.1400541321293,
     "color": "#22c55e"
    }
@@ -66597,7 +66711,7 @@
     "REGION_TC": "新界中區",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/c0RsOFZwREtEUGlqK050bVY0dys1dz09",
-    "OBJECTID": 158,
+    "OBJECTID": 159,
     "Shape__Length": 861.8452889726619,
     "color": "#22c55e"
    }
@@ -66678,7 +66792,7 @@
     "TRAIL_NAME_EN": "TAI TONG TREE WALK",
     "TRAIL_NAME_TC": "大棠樹木研習徑",
     "SECTION_NO": "0",
-    "MEASURE_LEN": "650",
+    "MEASURE_LEN": "640",
     "STARTpt_EN": "Tai Tong Barbecue Area ",
     "STARTpt_TC": "大棠燒烤場",
     "FINISHpt_EN": "Tai Tong Barbecue Area ",
@@ -66691,7 +66805,7 @@
     "REGION_TC": "新界西區",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/VUYwYmN4Y1Q4R0FHSldVNkRCTXVuUT09",
-    "OBJECTID": 159,
+    "OBJECTID": 160,
     "Shape__Length": 635.6069546345592,
     "color": "#22c55e"
    }
@@ -66773,7 +66887,7 @@
     "REGION_TC": "大嶼山",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/bUhFSUx4VzgzMFBPWFhuaVRqRE9mUT09",
-    "OBJECTID": 160,
+    "OBJECTID": 161,
     "Shape__Length": 409.3541639664497,
     "color": "#22c55e"
    }
@@ -67091,7 +67205,7 @@
     "REGION_TC": "香港島",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/WmppU2ZSVEUwdFF4VWFaTFkrdmZBUT09",
-    "OBJECTID": 161,
+    "OBJECTID": 162,
     "Shape__Length": 2607.7188494716434,
     "color": "#22c55e"
    }
@@ -67157,7 +67271,7 @@
     "REGION_TC": "香港島",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/MzdJN3lQcHFvVXp0R1BOWTRBZ2liUT09",
-    "OBJECTID": 162,
+    "OBJECTID": 163,
     "Shape__Length": 141.2299832621632,
     "color": "#22c55e"
    }
@@ -67319,7 +67433,7 @@
     "REGION_TC": "香港島",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/bjVaMklDRFFFWnEzMmgxT2cvY2t4dz09",
-    "OBJECTID": 163,
+    "OBJECTID": 164,
     "Shape__Length": 1092.729441476668,
     "color": "#22c55e"
    }
@@ -67421,7 +67535,7 @@
     "REGION_TC": "西貢",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/Wk12WTM4TlZlRFhhMlAyU0dCVkRldz09",
-    "OBJECTID": 164,
+    "OBJECTID": 165,
     "Shape__Length": 932.9623341135476,
     "color": "#22c55e"
    }
@@ -67495,7 +67609,7 @@
     "REGION_TC": "西貢",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/UzEydzFOQTc2YjFneklVdFV6cTVJZz09",
-    "OBJECTID": 165,
+    "OBJECTID": 166,
     "Shape__Length": 221.2021217507821,
     "color": "#22c55e"
    }
@@ -67565,7 +67679,7 @@
     "REGION_TC": "西貢",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/VWlnL0szQnNOWG5OVEZLRXhCbnA1UT09",
-    "OBJECTID": 166,
+    "OBJECTID": 167,
     "Shape__Length": 379.1174500769019,
     "color": "#22c55e"
    }
@@ -67671,7 +67785,7 @@
     "REGION_TC": "西貢",
     "TEL": "1823",
     "WEBSITE": "https://www.hiking.gov.hk/trail/info/id/ak8zampXZjZLK1d4ZmU5THVMMGVMUT09",
-    "OBJECTID": 167,
+    "OBJECTID": 168,
     "Shape__Length": 548.6568013564132,
     "color": "#22c55e"
    }

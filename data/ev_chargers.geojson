@@ -941,10 +941,10 @@
     "location_en": "Rumsey Street Car Park",
     "address_en": "2 Rumsey Street, Sheung Wan, Hong Kong",
     "std": 0,
-    "medium": 35,
+    "medium": 110,
     "quick": 0,
-    "fast": 0,
-    "total": 35
+    "fast": 4,
+    "total": 114
    }
   },
   {
@@ -11094,6 +11094,28 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
+     113.950594,
+     22.296382
+    ]
+   },
+   "properties": {
+    "district_tc": "離島區",
+    "district_en": "Islands",
+    "location_tc": "東環 (一期 & 二期)",
+    "location_en": "Century Link (Phase 1 & 2)",
+    "address_en": "YING HONG STREET, ISLANDS",
+    "std": 0,
+    "medium": 0,
+    "quick": 2,
+    "fast": 0,
+    "total": 2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
      113.969516,
      22.373987
     ]
@@ -18212,9 +18234,9 @@
     "address_en": "98 HOW MING STREET,KWUN TONG,KOWLOON",
     "std": 0,
     "medium": 12,
-    "quick": 0,
+    "quick": 4,
     "fast": 0,
-    "total": 12
+    "total": 16
    }
   },
   {
@@ -18960,9 +18982,9 @@
     "address_en": "10 Concorde Road",
     "std": 0,
     "medium": 0,
-    "quick": 2,
+    "quick": 6,
     "fast": 2,
-    "total": 4
+    "total": 8
    }
   },
   {
@@ -22020,6 +22042,28 @@
     "medium": 0,
     "quick": 0,
     "fast": 3,
+    "total": 3
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.150359,
+     22.339516
+    ]
+   },
+   "properties": {
+    "district_tc": "深水埗區",
+    "district_en": "Sham Shui Po",
+    "location_tc": "江博士中心",
+    "location_en": "Dr Kong Centre",
+    "address_en": "550-556 Castle Peak Road",
+    "std": 0,
+    "medium": 0,
+    "quick": 3,
+    "fast": 0,
     "total": 3
    }
   }

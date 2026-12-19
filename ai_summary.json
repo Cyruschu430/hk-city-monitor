@@ -1,0 +1,87 @@
+{
+ "generated": "2026-12-19T12:26:27+08:00",
+ "model": "ca/gpt-4o-mini",
+ "provenance": {
+  "generator": "LLM summary of published open data",
+  "inputs": [
+   {
+    "file": "aircraft.json",
+    "from": "live-data",
+    "observed": 1797644670501
+   },
+   {
+    "file": "berth_vacancy.json",
+    "from": "live-data",
+    "observed": "2026-12-19 09:44"
+   },
+   {
+    "file": "water_suspension.json",
+    "from": "live-data",
+    "observed": "2026-12-19T09:49:57+08:00"
+   },
+   {
+    "file": "carpark_info.json",
+    "from": "bundle",
+    "observed": null
+   },
+   {
+    "file": "baselines.json",
+    "from": "bundle",
+    "observed": null
+   },
+   {
+    "file": "ae_waiting",
+    "from": "live-api",
+    "observed": "2026年12月19日 下午12時15分"
+   },
+   {
+    "file": "cp_queue",
+    "from": "live-api",
+    "observed": null
+   },
+   {
+    "file": "aqhi",
+    "from": "live-api",
+    "observed": "2026-12-19T11:30:00"
+   },
+   {
+    "file": "wind_10min",
+    "from": "live-api",
+    "observed": "202612191210"
+   },
+   {
+    "file": "warnsum",
+    "from": "live-api",
+    "observed": null
+   },
+   {
+    "file": "special_traffic",
+    "from": "live-api",
+    "observed": null
+   },
+   {
+    "file": "beach_grading",
+    "from": "live-api",
+    "observed": "Fri, 18 Dec 2026 15:32:39"
+   },
+   {
+    "file": "journey_time",
+    "from": "live-api",
+    "observed": "2026-12-19T12:25:00"
+   },
+   {
+    "file": "sensor_parking",
+    "from": "live-api",
+    "observed": "2026-12-19 12:25"
+   }
+  ],
+  "frequency": "2x daily (08:00, 20:00 HKT)",
+  "disclaimer": "AI-generated from the figures above. It is not analysis, not advice, and not an official notice."
+ },
+ "brief": {
+  "tc": "目前有一個寒冷天氣警告。醫院的等待時間中，廣華醫院的等待時間為四個半鐘，北區醫院和東區尤德夫人那打素醫院的等待時間各為兩個半鐘。海灘水質方面，有四個海灘的水質為一級，兩個海灘的水質為二級。",
+  "en": "There is currently one cold weather warning. The waiting time at hospitals shows that the longest wait is four and a half hours at Kwong Wah Hospital, while both North District Hospital and Eastern District Hospital have a wait of two and a half hours. In terms of beach water quality, four beaches are rated level one and two beaches are rated level two.",
+  "spoken_tc": "目前有一個寒冷天氣警告。醫院的等待時間中，廣華醫院的等待時間為四個半鐘，北區醫院和東區尤德夫人那打素醫院的等待時間各為兩個半鐘。海灘水質方面，有四個海灘的水質為一級，兩個海灘的水質為二級。",
+  "spoken_en": "There is currently one cold weather warning. The waiting time at hospitals shows that the longest wait is four and a half hours at Kwong Wah Hospital, while both North District Hospital and Eastern District Hospital have a wait of two and a half hours. In terms of beach water quality, four beaches are rated level one and two beaches are rated level two."
+ }
+}

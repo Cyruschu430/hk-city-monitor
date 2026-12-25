@@ -26608,6 +26608,22 @@
   "left": 0
  },
  {
+  "name_tc": "獨木舟珊瑚之旅(獅地)",
+  "name_en": "Kayak Corals Tour (Sze Tei)",
+  "type_tc": "獨木舟",
+  "type_en": "Canoeing",
+  "district_tc": "賽馬會黃石水上活動中心",
+  "district_en": "The Jockey Club Wong Shek Water Sports Centre",
+  "venue_tc": "賽馬會黃石水上活動中心",
+  "venue_en": "The Jockey Club Wong Shek Water Sports Centre",
+  "start": "2026-12-21",
+  "end": "2027-01-14",
+  "time": "09:00–17:00",
+  "fee": 30.0,
+  "quota": 8,
+  "left": 0
+ },
+ {
   "name_tc": "網球訓練班",
   "name_en": "Tennis Training Course",
   "type_tc": "網球",
@@ -27312,38 +27328,6 @@
   "left": 0
  },
  {
-  "name_tc": "獨木舟海洋生態之旅(海下灣) ",
-  "name_en": "Kayak Eco-touring (Hoi Ha Wan)",
-  "type_tc": "獨木舟",
-  "type_en": "Canoeing",
-  "district_tc": "賽馬會黃石水上活動中心",
-  "district_en": "The Jockey Club Wong Shek Water Sports Centre",
-  "venue_tc": "賽馬會黃石水上活動中心",
-  "venue_en": "The Jockey Club Wong Shek Water Sports Centre",
-  "start": "2026-12-25",
-  "end": "2026-12-25",
-  "time": "09:00–17:00",
-  "fee": 30.0,
-  "quota": 8,
-  "left": 0
- },
- {
-  "name_tc": "獨木舟二星章訓練班",
-  "name_en": "Kayak 2 Star Award Training Course",
-  "type_tc": "獨木舟",
-  "type_en": "Canoeing",
-  "district_tc": "大美督水上活動中心",
-  "district_en": "Tai Mei Tuk Water Sports Centre",
-  "venue_tc": "大美督水上活動中心",
-  "venue_en": "Tai Mei Tuk Water Sports Centre",
-  "start": "2026-12-25",
-  "end": "2026-12-25",
-  "time": "09:00–17:00",
-  "fee": 30.0,
-  "quota": 8,
-  "left": 0
- },
- {
   "name_tc": "兒童初級滑浪風帆訓練班",
   "name_en": "Basic (Junior) Windsurfing Training Course",
   "type_tc": "滑浪風帆",
@@ -27472,54 +27456,6 @@
   "left": 0
  },
  {
-  "name_tc": "風帆旅程（2000）",
-  "name_en": "Sailing Trip (2000)",
-  "type_tc": "風帆",
-  "type_en": "Sailing",
-  "district_tc": "大美督水上活動中心",
-  "district_en": "Tai Mei Tuk Water Sports Centre",
-  "venue_tc": "大美督水上活動中心",
-  "venue_en": "Tai Mei Tuk Water Sports Centre",
-  "start": "2026-12-25",
-  "end": "2026-12-25",
-  "time": "09:00–17:00",
-  "fee": 40.0,
-  "quota": 8,
-  "left": 0
- },
- {
-  "name_tc": "少年獨木舟海豹章訓練班",
-  "name_en": "Junior Kayak Seal Award Training Course",
-  "type_tc": "獨木舟",
-  "type_en": "Canoeing",
-  "district_tc": "賽馬會黃石水上活動中心",
-  "district_en": "The Jockey Club Wong Shek Water Sports Centre",
-  "venue_tc": "賽馬會黃石水上活動中心",
-  "venue_en": "The Jockey Club Wong Shek Water Sports Centre",
-  "start": "2026-12-25",
-  "end": "2026-12-25",
-  "time": "09:00–17:00",
-  "fee": 30.0,
-  "quota": 6,
-  "left": 2
- },
- {
-  "name_tc": "獨木舟二星章訓練班",
-  "name_en": "Kayak 2 Star Award Training Course",
-  "type_tc": "獨木舟",
-  "type_en": "Canoeing",
-  "district_tc": "賽馬會黃石水上活動中心",
-  "district_en": "The Jockey Club Wong Shek Water Sports Centre",
-  "venue_tc": "賽馬會黃石水上活動中心",
-  "venue_en": "The Jockey Club Wong Shek Water Sports Centre",
-  "start": "2026-12-25",
-  "end": "2026-12-25",
-  "time": "09:00–17:00",
-  "fee": 30.0,
-  "quota": 8,
-  "left": 0
- },
- {
   "name_tc": "少年帆船第一級:入門訓練",
   "name_en": "Junior Sail 1: Introduction to Sailing ",
   "type_tc": "風帆",
@@ -27536,54 +27472,6 @@
   "left": 0
  },
  {
-  "name_tc": "獨木舟三星章訓練班",
-  "name_en": "Kayak 3 Star Award Training Course",
-  "type_tc": "獨木舟",
-  "type_en": "Canoeing",
-  "district_tc": "創興水上活動中心",
-  "district_en": "Chong Hing Water Sports Centre",
-  "venue_tc": "創興水上活動中心",
-  "venue_en": "Chong Hing Water Sports Centre",
-  "start": "2026-12-25",
-  "end": "2026-12-25",
-  "time": "09:00–17:00",
-  "fee": 30.0,
-  "quota": 8,
-  "left": 0
- },
- {
-  "name_tc": "風帆旅程(激光XD)",
-  "name_en": "Sailing Trip (Laser XD)",
-  "type_tc": "風帆",
-  "type_en": "Sailing",
-  "district_tc": "赤柱正灘水上活動中心",
-  "district_en": "Stanley Main Beach Water Sports Centre",
-  "venue_tc": "赤柱正灘水上活動中心",
-  "venue_en": "Stanley Main Beach Water Sports Centre",
-  "start": "2026-12-25",
-  "end": "2026-12-25",
-  "time": "09:00–17:00",
-  "fee": 40.0,
-  "quota": 6,
-  "left": 0
- },
- {
-  "name_tc": "少年獨木舟海獅章訓練班",
-  "name_en": "Junior Kayak Sea Lion Award Training Course",
-  "type_tc": "獨木舟",
-  "type_en": "Canoeing",
-  "district_tc": "創興水上活動中心",
-  "district_en": "Chong Hing Water Sports Centre",
-  "venue_tc": "創興水上活動中心",
-  "venue_en": "Chong Hing Water Sports Centre",
-  "start": "2026-12-25",
-  "end": "2026-12-25",
-  "time": "09:00–17:00",
-  "fee": 30.0,
-  "quota": 6,
-  "left": 1
- },
- {
   "name_tc": "獨木舟二星章訓練班",
   "name_en": "Kayak 2 Star Award Training Course",
   "type_tc": "獨木舟",
@@ -27597,7 +27485,7 @@
   "time": "09:00–17:00",
   "fee": 30.0,
   "quota": 8,
-  "left": 2
+  "left": 0
  },
  {
   "name_tc": "家庭飛盤共奔FUN同樂日",
@@ -28141,7 +28029,7 @@
   "time": "16:00–18:00",
   "fee": 60.0,
   "quota": 20,
-  "left": 11
+  "left": 10
  },
  {
   "name_tc": "高爾夫球挑戰日(目標果嶺龍虎榜)",
@@ -28301,7 +28189,7 @@
   "time": "14:00–17:00",
   "fee": 0.0,
   "quota": 25,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "兒童舞訓練班",
@@ -29917,7 +29805,7 @@
   "time": "20:00–23:59",
   "fee": 20.0,
   "quota": 600,
-  "left": 167
+  "left": 163
  },
  {
   "name_tc": "長者游泳訓練班(第二階段)",
@@ -29997,7 +29885,7 @@
   "time": "19:00–23:00",
   "fee": 20.0,
   "quota": 400,
-  "left": 211
+  "left": 210
  },
  {
   "name_tc": "健體舞訓練班",
@@ -30061,7 +29949,7 @@
   "time": "20:30–23:59",
   "fee": 20.0,
   "quota": 300,
-  "left": 14
+  "left": 2
  },
  {
   "name_tc": "獨木舟沿岸地貌之旅（馬屎洲）",
@@ -30781,7 +30669,7 @@
   "time": "14:00–16:00",
   "fee": 86.0,
   "quota": 24,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "簡易太極班 (吳家)",
@@ -30989,7 +30877,7 @@
   "time": "09:00–11:00",
   "fee": 60.0,
   "quota": 20,
-  "left": 7
+  "left": 6
  },
  {
   "name_tc": "爵士舞訓練班",
@@ -31277,7 +31165,7 @@
   "time": "15:00–17:00",
   "fee": 86.0,
   "quota": 18,
-  "left": 2
+  "left": 1
  },
  {
   "name_tc": "清晨太極劍訓練班",
@@ -31613,7 +31501,7 @@
   "time": "09:00–17:00",
   "fee": 30.0,
   "quota": 8,
-  "left": 2
+  "left": 1
  },
  {
   "name_tc": "羽毛球訓練班",
@@ -32685,7 +32573,7 @@
   "time": "09:00–17:00",
   "fee": 30.0,
   "quota": 8,
-  "left": 0
+  "left": 1
  },
  {
   "name_tc": "瑜伽訓練班",
@@ -32957,7 +32845,7 @@
   "time": "14:00–17:00",
   "fee": 20.0,
   "quota": 25,
-  "left": 11
+  "left": 10
  },
  {
   "name_tc": "羽毛球訓練班",
@@ -33261,7 +33149,7 @@
   "time": "14:00–16:00",
   "fee": 0.0,
   "quota": 30,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "沙田區草地滾球比賽 2026/27 (單人賽)",
@@ -33533,7 +33421,7 @@
   "time": "16:00–18:00",
   "fee": 86.0,
   "quota": 20,
-  "left": 8
+  "left": 7
  },
  {
   "name_tc": "社交舞訓練班",
@@ -33661,7 +33549,7 @@
   "time": "14:00–16:00",
   "fee": 118.0,
   "quota": 24,
-  "left": 4
+  "left": 3
  },
  {
   "name_tc": "兒童舞訓練班",
@@ -34541,7 +34429,7 @@
   "time": "13:00–15:00",
   "fee": 75.0,
   "quota": 30,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "草地滾球同樂日",
@@ -34733,7 +34621,7 @@
   "time": "10:00–12:00",
   "fee": 60.0,
   "quota": 20,
-  "left": 2
+  "left": 1
  },
  {
   "name_tc": "高爾夫球訓練班(第二階段)",
@@ -35197,7 +35085,7 @@
   "time": "16:00–18:00",
   "fee": 86.0,
   "quota": 18,
-  "left": 0
+  "left": 1
  },
  {
   "name_tc": "乒乓球訓練班",
@@ -35357,7 +35245,7 @@
   "time": "09:00–17:00",
   "fee": 30.0,
   "quota": 8,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "風帆旅程(碧高)",
@@ -35437,7 +35325,7 @@
   "time": "09:00–11:00",
   "fee": 0.0,
   "quota": 30,
-  "left": 0
+  "left": 1
  },
  {
   "name_tc": "社區園圃計劃 - 花墟公園 (園圃編號: 1-50)",
@@ -35949,7 +35837,7 @@
   "time": "19:00–21:00",
   "fee": 75.0,
   "quota": 30,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "自閉症人士現代舞訓練班",
@@ -36669,7 +36557,7 @@
   "time": "19:00–21:00",
   "fee": 86.0,
   "quota": 24,
-  "left": 4
+  "left": 3
  },
  {
   "name_tc": "羽毛球訓練班",
@@ -36909,7 +36797,7 @@
   "time": "09:00–17:00",
   "fee": 130.0,
   "quota": 8,
-  "left": 0
+  "left": 1
  },
  {
   "name_tc": "健體舞訓練班",
@@ -37693,7 +37581,7 @@
   "time": "10:00–12:00",
   "fee": 0.0,
   "quota": 30,
-  "left": 2
+  "left": 0
  },
  {
   "name_tc": "太極訓練班 (吳式)",
@@ -38573,7 +38461,7 @@
   "time": "07:00–08:00",
   "fee": 0.0,
   "quota": 20,
-  "left": 4
+  "left": 3
  },
  {
   "name_tc": "長者體趣同樂-門球",
@@ -38589,7 +38477,7 @@
   "time": "08:00–09:00",
   "fee": 0.0,
   "quota": 20,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "器械健體訓練班",
@@ -39197,7 +39085,7 @@
   "time": "18:00–19:00",
   "fee": 60.0,
   "quota": 40,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "太極訓練班 (吳式)",
@@ -39341,7 +39229,7 @@
   "time": "20:00–22:00",
   "fee": 130.0,
   "quota": 40,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "活力長者計劃 - 乒乓球同樂",
@@ -39709,7 +39597,7 @@
   "time": "09:00–10:00",
   "fee": 0.0,
   "quota": 20,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "成人胸泳訓練班(第二階段)",
@@ -41453,7 +41341,7 @@
   "time": "18:00–20:00",
   "fee": 65.0,
   "quota": 30,
-  "left": 10
+  "left": 9
  },
  {
   "name_tc": "長者健體訓練班",
@@ -42301,7 +42189,7 @@
   "time": "15:00–16:00",
   "fee": 0.0,
   "quota": 30,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "長者八段錦訓練班",
@@ -42909,7 +42797,7 @@
   "time": "20:00–22:00",
   "fee": 86.0,
   "quota": 30,
-  "left": 7
+  "left": 6
  },
  {
   "name_tc": "活力長者計劃-草地滾球自習",
@@ -43101,7 +42989,7 @@
   "time": "19:00–22:00",
   "fee": 20.0,
   "quota": 20,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "身心伸展訓練班",
@@ -43437,7 +43325,7 @@
   "time": "10:00–11:00",
   "fee": 0.0,
   "quota": 30,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "乒乓球訓練班",
@@ -46221,7 +46109,7 @@
   "time": "07:00–08:00",
   "fee": 60.0,
   "quota": 60,
-  "left": 26
+  "left": 25
  },
  {
   "name_tc": "社交舞訓練班",
@@ -48653,7 +48541,7 @@
   "time": "08:00–10:00",
   "fee": 85.0,
   "quota": 18,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "長者體趣同樂-健體",
@@ -49005,7 +48893,7 @@
   "time": "20:00–22:00",
   "fee": 86.0,
   "quota": 30,
-  "left": 20
+  "left": 19
  },
  {
   "name_tc": "長者康體匯聚-太極",
@@ -49325,7 +49213,7 @@
   "time": "15:00–17:00",
   "fee": 0.0,
   "quota": 15,
-  "left": 11
+  "left": 10
  },
  {
   "name_tc": "智障人士武術同樂日",
@@ -49501,7 +49389,7 @@
   "time": "09:00–17:00",
   "fee": 0.0,
   "quota": 48,
-  "left": 0
+  "left": 1
  },
  {
   "name_tc": "高爾夫球訓練班(斜坡擊球技巧改良班)",
@@ -49821,7 +49709,7 @@
   "time": "09:00–17:00",
   "fee": 0.0,
   "quota": 96,
-  "left": 2
+  "left": 0
  },
  {
   "name_tc": "活力長者計劃 - 門球自習",
@@ -50701,7 +50589,7 @@
   "time": "08:00–09:00",
   "fee": 0.0,
   "quota": 20,
-  "left": 0
+  "left": 1
  },
  {
   "name_tc": "長者體趣同樂 - 徒手健體操",
@@ -51661,7 +51549,7 @@
   "time": "20:00–22:00",
   "fee": 86.0,
   "quota": 30,
-  "left": 5
+  "left": 4
  },
  {
   "name_tc": "器械健體訓練班",
@@ -52141,7 +52029,7 @@
   "time": "09:00–11:00",
   "fee": 60.0,
   "quota": 20,
-  "left": 15
+  "left": 14
  },
  {
   "name_tc": "壁球訓練班",
@@ -52813,7 +52701,7 @@
   "time": "14:00–17:00",
   "fee": 0.0,
   "quota": 25,
-  "left": 0
+  "left": 1
  },
  {
   "name_tc": "兒童及青年網球訓練班",
@@ -53021,7 +52909,7 @@
   "time": "13:00–15:00",
   "fee": 45.0,
   "quota": 30,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "羽毛球訓練班",
@@ -53181,7 +53069,7 @@
   "time": "19:00–23:00",
   "fee": 20.0,
   "quota": 200,
-  "left": 165
+  "left": 163
  },
  {
   "name_tc": "運動攀登同樂日",
@@ -53309,7 +53197,7 @@
   "time": "14:00–16:00",
   "fee": 130.0,
   "quota": 40,
-  "left": 17
+  "left": 15
  },
  {
   "name_tc": "少年帆船第一級：入門訓練",
@@ -53405,7 +53293,7 @@
   "time": "14:00–17:00",
   "fee": 0.0,
   "quota": 25,
-  "left": 2
+  "left": 0
  },
  {
   "name_tc": "獨木舟海蝕洞之旅(沙塘口山內灣)",
@@ -53469,7 +53357,7 @@
   "time": "15:00–16:00",
   "fee": 0.0,
   "quota": 24,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "肢體傷殘人士高爾夫球同樂日",
@@ -53645,7 +53533,7 @@
   "time": "14:00–15:30",
   "fee": 0.0,
   "quota": 40,
-  "left": 4
+  "left": 3
  },
  {
   "name_tc": "飛盤同樂日",
@@ -53661,7 +53549,7 @@
   "time": "15:30–17:00",
   "fee": 0.0,
   "quota": 40,
-  "left": 0
+  "left": 1
  },
  {
   "name_tc": "網球訓練班",
@@ -54493,7 +54381,7 @@
   "time": "11:00–13:00",
   "fee": 60.0,
   "quota": 20,
-  "left": 9
+  "left": 8
  },
  {
   "name_tc": "兒童舞訓練班",
@@ -54653,7 +54541,7 @@
   "time": "20:00–22:00",
   "fee": 86.0,
   "quota": 30,
-  "left": 13
+  "left": 11
  },
  {
   "name_tc": "兒童舞訓練班",
@@ -54909,7 +54797,7 @@
   "time": "14:00–16:00",
   "fee": 65.0,
   "quota": 30,
-  "left": 7
+  "left": 5
  },
  {
   "name_tc": "全民定向同樂日",
@@ -54957,7 +54845,7 @@
   "time": "10:00–13:00",
   "fee": 0.0,
   "quota": 25,
-  "left": 2
+  "left": 0
  },
  {
   "name_tc": "網球訓練班",
@@ -55197,7 +55085,7 @@
   "time": "12:00–14:00",
   "fee": 60.0,
   "quota": 20,
-  "left": 13
+  "left": 12
  },
  {
   "name_tc": "中國舞訓練班",
@@ -55453,7 +55341,7 @@
   "time": "10:00–13:00",
   "fee": 0.0,
   "quota": 30,
-  "left": 3
+  "left": 1
  },
  {
   "name_tc": "第十六屆東區射箭比賽",
@@ -55549,7 +55437,7 @@
   "time": "20:00–22:00",
   "fee": 130.0,
   "quota": 40,
-  "left": 18
+  "left": 17
  },
  {
   "name_tc": "草地滾球訓練班",
@@ -57949,7 +57837,7 @@
   "time": "09:00–17:00",
   "fee": 0.0,
   "quota": 96,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "精神病康復者箭藝同樂日",
@@ -58061,7 +57949,7 @@
   "time": "20:00–23:00",
   "fee": 0.0,
   "quota": 25,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "獨木舟沿岸地貌之旅（馬屎洲）",
@@ -58141,7 +58029,7 @@
   "time": "09:00–17:00",
   "fee": 0.0,
   "quota": 48,
-  "left": 2
+  "left": 0
  },
  {
   "name_tc": "長者門球同樂日",
@@ -58157,7 +58045,7 @@
   "time": "15:00–17:00",
   "fee": 0.0,
   "quota": 20,
-  "left": 0
+  "left": 2
  },
  {
   "name_tc": "健體舞訓練班",
@@ -58285,7 +58173,7 @@
   "time": "19:00–21:00",
   "fee": 86.0,
   "quota": 18,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "正確使用健身室設施簡介會",
@@ -58781,7 +58669,7 @@
   "time": "09:00–17:00",
   "fee": 0.0,
   "quota": 48,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "長者日營",
@@ -58845,7 +58733,7 @@
   "time": "19:00–21:00",
   "fee": 170.0,
   "quota": 12,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "器械健體訓練班",
@@ -59165,7 +59053,7 @@
   "time": "09:00–11:00",
   "fee": 0.0,
   "quota": 40,
-  "left": 5
+  "left": 0
  },
  {
   "name_tc": "長者嘉年華暨長者健體同樂",
@@ -59501,7 +59389,7 @@
   "time": "07:00–08:00",
   "fee": 65.0,
   "quota": 25,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "指導課",
@@ -59565,7 +59453,7 @@
   "time": "14:00–18:00",
   "fee": 140.0,
   "quota": 20,
-  "left": 14
+  "left": 13
  },
  {
   "name_tc": "獨木舟中級金章訓練班(技術及旅程)",
@@ -60317,7 +60205,7 @@
   "time": "14:00–15:30",
   "fee": 0.0,
   "quota": 40,
-  "left": 10
+  "left": 6
  },
  {
   "name_tc": "家庭飛盤同樂日",
@@ -60509,7 +60397,7 @@
   "time": "11:00–13:00",
   "fee": 0.0,
   "quota": 30,
-  "left": 0
+  "left": 1
  },
  {
   "name_tc": "園藝講座 - 蘭花",
@@ -60541,7 +60429,7 @@
   "time": "20:00–22:00",
   "fee": 0.0,
   "quota": 30,
-  "left": 27
+  "left": 25
  },
  {
   "name_tc": "少年獨木舟海豹章訓練班",
@@ -61357,7 +61245,7 @@
   "time": "07:15–08:15",
   "fee": 60.0,
   "quota": 40,
-  "left": 3
+  "left": 2
  },
  {
   "name_tc": "雙體船入門訓練班",
@@ -61709,7 +61597,7 @@
   "time": "19:00–20:00",
   "fee": 65.0,
   "quota": 30,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "康體匯敍 - 青年田徑同樂   ",
@@ -61789,7 +61677,7 @@
   "time": "19:00–20:00",
   "fee": 65.0,
   "quota": 25,
-  "left": 0
+  "left": 1
  },
  {
   "name_tc": "長者徒手健體訓練班",
@@ -61853,7 +61741,7 @@
   "time": "20:00–22:00",
   "fee": 130.0,
   "quota": 40,
-  "left": 13
+  "left": 12
  },
  {
   "name_tc": "長者徒手健體訓練班",
@@ -62157,7 +62045,7 @@
   "time": "09:00–17:00",
   "fee": 30.0,
   "quota": 8,
-  "left": 3
+  "left": 1
  },
  {
   "name_tc": "獨木舟一星章訓練班",
@@ -63357,7 +63245,7 @@
   "time": "09:00–17:00",
   "fee": 130.0,
   "quota": 8,
-  "left": 4
+  "left": 2
  },
  {
   "name_tc": "器械健體訓練班",
@@ -63517,7 +63405,7 @@
   "time": "20:00–21:00",
   "fee": 60.0,
   "quota": 40,
-  "left": 12
+  "left": 11
  },
  {
   "name_tc": "風帆旅程(420)",
@@ -63981,7 +63869,7 @@
   "time": "09:00–17:00",
   "fee": 70.0,
   "quota": 6,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "健體指導課",
@@ -64013,7 +63901,7 @@
   "time": "14:00–15:00",
   "fee": 0.0,
   "quota": 25,
-  "left": 17
+  "left": 16
  },
  {
   "name_tc": "親子匹克球同樂日",
@@ -64285,7 +64173,7 @@
   "time": "14:00–14:00",
   "fee": 86.0,
   "quota": 46,
-  "left": 21
+  "left": 20
  },
  {
   "name_tc": "獨木舟三星章訓練班",
@@ -65677,7 +65565,7 @@
   "time": "10:00–12:00",
   "fee": 0.0,
   "quota": 3,
-  "left": 0
+  "left": 3
  },
  {
   "name_tc": "獨木舟中級銅章訓練班",
@@ -66237,7 +66125,7 @@
   "time": "09:00–17:00",
   "fee": 30.0,
   "quota": 8,
-  "left": 5
+  "left": 4
  },
  {
   "name_tc": "器械健體訓練班",
@@ -66509,7 +66397,7 @@
   "time": "15:00–18:00",
   "fee": 0.0,
   "quota": 20,
-  "left": 1
+  "left": 0
  },
  {
   "name_tc": "園藝講座 - 新年花藝工作坊",
@@ -66861,7 +66749,7 @@
   "time": "15:45–17:30",
   "fee": 132.0,
   "quota": 30,
-  "left": 8
+  "left": 7
  },
  {
   "name_tc": "獨木舟一星章訓練班",
@@ -67085,7 +66973,7 @@
   "time": "09:00–17:00",
   "fee": 30.0,
   "quota": 8,
-  "left": 2
+  "left": 1
  },
  {
   "name_tc": "滑浪風帆旅程",

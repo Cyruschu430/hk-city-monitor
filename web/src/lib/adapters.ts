@@ -177,20 +177,25 @@ async function liveWall(src: SourceDef, panel: PanelDefRaw): Promise<AdapterResu
   }
   // An unlabelled region falls back to its raw id: ugly, but honest. A silent drop would
   // hide real streams — the same reasoning as the main tab strip in ui/grouptabs.ts.
-  const regions = order.map((id) => ({ id, label: labels[id] ?? { tc: id, en: id }, count: counts.get(id) ?? 0 }));
+  const max = Number(panel.params?.["max"] ?? 8);
+  // A TAB'S COUNT MUST BE A PROMISE THE WALL CAN KEEP. It counted the pool while the wall
+  // drew only `max`, so the 全部 tab read 27 and showed 6 — and every region was truncated
+  // too (香港 11 drew 6). Capping the reported count makes the number honest whatever `max`
+  // is, and the panel's own `max` (30) now clears the whole catalogue, so nothing is hidden.
+  const regions = order.map((id) => ({ id, label: labels[id] ?? { tc: id, en: id }, count: Math.min(counts.get(id) ?? 0, max) }));
   const active = panel.params?.["region"] ? String(panel.params["region"]) : null;
   const pool = active ? j.streams.filter((s) => (s.region ?? "") === active) : j.streams;
-  const max = Number(panel.params?.["max"] ?? 8);
-  const images = [];
-  for (const s of pool.slice(0, max)) {
-    const live = await probeLive(s.id);
-    images.push({
-      id: s.id,
-      name: s.title,
-      src: liveThumb(s.id),
-      video: { id: s.id, live: live, channel: s.channel },
-    });
-  }
+  const drawn = pool.slice(0, max);
+  // Probes in PARALLEL. Sequentially, the wall paid one round trip per tile before it could
+  // paint its first one — tolerable at 6 tiles and not at 27. probeLive caches per id, so a
+  // poll that finds the same catalogue costs nothing.
+  const liveState = await Promise.all(drawn.map((s) => probeLive(s.id)));
+  const images = drawn.map((s, i) => ({
+    id: s.id,
+    name: s.title,
+    src: liveThumb(s.id),
+    video: { id: s.id, live: liveState[i] === true, channel: s.channel },
+  }));
   return {
     data: {
       kind: "image_wall",
@@ -1566,7 +1571,11 @@ const ADAPTERS: Record<string, Adapter> = {
   },
 
   async td_carpark_vacancy(src, panel, ctx) {
-    const max = Number(panel.params?.["max_rows"] ?? 10);
+    // `max_rows: 0` means EVERY row. The feed carries 560 car parks and all 560 join to a
+    // name and report a vacancy, so a fixed cap hides the tail of a list that is complete
+    // upstream — this panel asked for 60 and read as "not complete" for the other 500. Zero
+    // opts out explicitly instead of a big number that goes stale when TD adds car parks.
+    const cap = Number(panel.params?.["max_rows"] ?? 10);
     const infoSrc = ctx.registry.byId.get("td_carpark_info");
     if (!infoSrc) throw new Error("sources.json 冇 td_carpark_info");
     const [v, info] = await Promise.all([json(await get(src)), json(await get(infoSrc))]);
@@ -1576,7 +1585,7 @@ const ADAPTERS: Record<string, Adapter> = {
     // the layer shows all 556 spaces, not the panel's window into them.
     const q = searchQuery(panel.id);
     const filtered = q ? rowsAll.filter((r) => r.name.toLowerCase().includes(q.toLowerCase())) : rowsAll;
-    const rows = filtered.slice(0, max);
+    const rows = cap > 0 ? filtered.slice(0, cap) : filtered;
     const tc = lang() === "tc";
     // THREE columns, not four. The 總數 column this panel used to show read "—"
     // for all 12 rows because `basic_info_all.json` has NO capacity field at all

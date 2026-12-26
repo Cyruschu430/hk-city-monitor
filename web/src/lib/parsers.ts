@@ -813,11 +813,18 @@ export function aqhiStationKey(name: unknown): string {
 
 /** Parse TD's occupancystatus.csv (on-street sensor parking) into city-wide
  *  counts. Column 3 is OccupancyStatus: O = occupied, V = vacant; the date
- *  (MM/DD/YYYY) is column 4. The columns were misread once (N/NU in column 2
- *  are ParkingMeterStatus, NOT occupancy) — the test pins the indices. */
+ *  (MM/DD/YYYY hh:mm:ss AM/PM) is column 4. The columns were misread once (N/NU in
+ *  column 2 are ParkingMeterStatus, NOT occupancy) — the test pins the indices. */
 export function parseSensorOccupancy(csv: string): { total: number; occupied: number; vacant: number; updated: string } {
   let occupied = 0;
   let vacant = 0;
+  // THE LATEST ROW IS THE LATEST INSTANT, NOT THE LARGEST STRING. This compared the raw date
+  // text, and the column is written MM/DD/YYYY: measured on the live feed 2026-10-19, ten rows
+  // still said 12/29/2025 and two said 07/03/2023, and "12/29/2025" sorts AFTER "10/19/2026"
+  // because "12" > "10". Those ten stale rows therefore outvoted the 20,693 rows written that
+  // same afternoon, and the panel reported 2025 as the feed's update date. Parse, then compare.
+  // `updated` still returns the publisher's own text, because that is what the cell shows.
+  let latestMs = Number.NEGATIVE_INFINITY;
   let updated = "";
   for (const line of csv.split(/\r?\n/).slice(1)) {
     if (!line.trim()) continue;
@@ -826,7 +833,14 @@ export function parseSensorOccupancy(csv: string): { total: number; occupied: nu
     if (status === "O") occupied++;
     else if (status === "V") vacant++;
     const d = (cols[3] ?? "").trim();
-    if (d && d > updated) updated = d;
+    if (!d) continue;
+    const t = Date.parse(d);
+    // An unparseable date is skipped rather than winning by accident: a malformed cell must
+    // not be able to name the feed's update time.
+    if (Number.isFinite(t) && t > latestMs) {
+      latestMs = t;
+      updated = d;
+    }
   }
   return { total: occupied + vacant, occupied, vacant, updated };
 }

@@ -859,7 +859,12 @@ const ADAPTERS: Record<string, Adapter> = {
     };
   },
 
-  async sb_bwt_status(src, _panel) {
+  // KEYED BY SOURCE ID, NOT BY PANEL NAME. This was registered as `sb_bwt_status` — the name
+  // of the human page it replaced, and of the PANEL that draws it — while that panel's
+  // `source` is `sb_bwt_json`. adaptPanel looks an adapter up by PANEL SOURCE, so the panel
+  // had no adapter at all and rendered 「未能讀取數據」 over a feed that answers 200 in 7 KB.
+  // A panel and its source sharing a name is a coincidence, not a contract.
+  async sb_bwt_json(src, _panel) {
     const payload = (await json(await get(src))) as {
       updateDate: string;
       cpInfoList: Array<{

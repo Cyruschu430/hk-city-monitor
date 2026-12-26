@@ -388,6 +388,28 @@ const jx = (name: string) => JSON.parse(fx(name).toString("utf8").replace(/^\uFE
   console.log("✓ 感應車位: O/V 計數（欄位索引釘死）");
 }
 
+// 17d-2. The update date is the latest INSTANT, not the largest string. The column is written
+// MM/DD/YYYY, so "12/29/2025" sorts ABOVE "10/19/2026" ("12" > "10"). Measured on the live feed
+// 2026-10-19: ten rows still carried 2025 dates and they outvoted the 20,693 rows written that
+// afternoon, so the panel reported 2025 as the feed's update date.
+{
+  const s = P.parseSensorOccupancy(
+    "ParkingSpaceId,ParkingMeterStatus,OccupancyStatus,OccupancyDateChanged\n" +
+      "10006A,N,O,12/29/2025 09:58:14 AM\n" + // sorts above the 2026 row as a STRING
+      "10007B,N,V,10/19/2026 07:02:47 PM\n" + // ... and is the older INSTANT
+      "10008C,N,O,10/19/2026 06:45:59 PM\n",
+  );
+  assert.equal(s.updated, "10/19/2026 07:02:47 PM", "the latest instant wins, not the largest string");
+  assert.equal(s.total, 3, "counts still come from column 3");
+  // A date that does not parse must not be able to name the feed's update time.
+  const junk = P.parseSensorOccupancy(
+    "ParkingSpaceId,ParkingMeterStatus,OccupancyStatus,OccupancyDateChanged\n" +
+      "10009D,N,O,not a date\n",
+  );
+  assert.equal(junk.updated, "", "an unparseable date never wins");
+  console.log("✓ 感應車位: 更新日期用時間比較（12/29/2025 字面上大過 10/19/2026）");
+}
+
 // 17e. Beach RSS: html-escaped DMS cells + grade mapping.
 {
   const xml =

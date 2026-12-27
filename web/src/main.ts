@@ -311,10 +311,12 @@ async function boot(): Promise<void> {
   // GEV grammar: clicking a camera tethers a compact HUD label to the point
   // (name + coords + thumbnail) while the full drawer opens beneath.
   const focusHud = createFocusHud(map, mapEl.parentElement ?? mapEl);
+  let v2Highlight: ((cam: Camera | null) => void) | null = null;
   addCameraLayers(map, cameras, {
     onSelect: (cam: Camera) => {
       focusHud.show(cam);
       drawer.openCamera(cam);
+      v2Highlight?.(cam);
     },
   });
   hudEl.append(landsdBadge());
@@ -1109,6 +1111,7 @@ async function boot(): Promise<void> {
       v2.highlightCamera(cam);
     },
   });
+  v2Highlight = v2.highlightCamera;
 
   // ⌘K command palette — jump to any mode / panel / camera / LandsD ALS address.
   createPalette({

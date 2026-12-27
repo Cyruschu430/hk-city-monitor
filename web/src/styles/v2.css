@@ -357,6 +357,55 @@ body[data-layout="kiosk"] .app-foot {
   border: 1px solid var(--hairline-hi);
   color: var(--txt);
 }
+.dos-civic {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0 8px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--hairline);
+}
+.dos-c-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+}
+.dos-c-row.is-warn .dos-c-v {
+  color: var(--alert);
+}
+.dos-c-k {
+  color: var(--dim);
+  flex: 0 0 auto;
+}
+.dos-c-v {
+  color: var(--txt);
+  font-weight: 500;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.v2-notice {
+  position: absolute;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--hairline-hi);
+  background: var(--shade);
+  color: var(--txt);
+  font-size: 11px;
+  backdrop-filter: var(--glass);
+  box-shadow: var(--shadow);
+}
+.v2-notice[hidden] {
+  display: none;
+}
 .dos-actions {
   display: flex;
   gap: 6px;

@@ -1,4 +1,5 @@
-// presets.ts — Iconic 3D viewpoint pills, Tri-Layout switcher, Mesh switcher & Viral Share Card.
+// presets.ts — Iconic 3D viewpoint pills, Tri-Layout switcher, Mesh switcher,
+// live road-speed pill, Near Me GPS button & 16:9 / 9:16 Viral Share Card exporter.
 import { clear, h } from "../lib/dom.ts";
 import { lang, onLangChange } from "../lib/i18n.ts";
 import { VIEWPOINTS, type Viewpoint } from "../data/viewpoints.ts";
@@ -11,33 +12,53 @@ export interface PresetsBarDeps {
   onToggleEngine(next: "maplibre" | "cesium"): void;
   onLayout(layout: LayoutMode): void;
   onMesh(mode: MeshMode): void;
+  onNearMe(): void;
   getCanvas(): HTMLCanvasElement | null;
 }
 
-/** Export a watermarked PNG snapshot carrying mandatory LandsD & open-data attribution. */
-function exportSnapshotPng(canvas: HTMLCanvasElement | null, label: string): boolean {
+/** Export a watermarked PNG snapshot (16:9 landscape or 9:16 vertical for Threads/Reels/Stories). */
+function exportSnapshotPng(canvas: HTMLCanvasElement | null, label: string, portrait = false): boolean {
   if (!canvas) return false;
   try {
+    const srcW = Math.max(1, canvas.width);
+    const srcH = Math.max(1, canvas.height);
     const out = document.createElement("canvas");
-    out.width = Math.max(1, canvas.width);
-    out.height = Math.max(1, canvas.height);
+    if (portrait) {
+      out.width = 1080;
+      out.height = 1920;
+    } else {
+      out.width = srcW;
+      out.height = srcH;
+    }
     const ctx = out.getContext("2d");
     if (!ctx) return false;
-    ctx.drawImage(canvas, 0, 0);
-    // Clean bottom attribution strip so shared images stay strictly honest & credited.
-    const barH = Math.max(40, Math.round(out.height * 0.055));
-    ctx.fillStyle = "rgba(5, 7, 13, 0.84)";
+
+    ctx.fillStyle = "#05070d";
+    ctx.fillRect(0, 0, out.width, out.height);
+
+    if (portrait) {
+      // Center-crop canvas into a crisp 9:16 frame
+      const scale = Math.max(out.width / srcW, out.height / srcH);
+      const dw = srcW * scale;
+      const dh = srcH * scale;
+      ctx.drawImage(canvas, (out.width - dw) / 2, (out.height - dh) / 2, dw, dh);
+    } else {
+      ctx.drawImage(canvas, 0, 0);
+    }
+
+    const barH = Math.max(54, Math.round(out.height * (portrait ? 0.08 : 0.06)));
+    ctx.fillStyle = "rgba(5, 7, 13, 0.86)";
     ctx.fillRect(0, out.height - barH, out.width, barH);
     ctx.fillStyle = "#e9f2ff";
-    ctx.font = `600 ${Math.max(13, Math.round(barH * 0.36))}px sans-serif`;
-    ctx.fillText(`HK City Monitor 2.0 · ${label}`, 16, out.height - Math.round(barH * 0.48));
+    ctx.font = `700 ${Math.max(15, Math.round(barH * 0.34))}px sans-serif`;
+    ctx.fillText(`HK City Monitor 2.0 · ${label}`, 20, out.height - Math.round(barH * 0.52));
     ctx.fillStyle = "#8ea6c4";
-    ctx.font = `${Math.max(11, Math.round(barH * 0.25))}px monospace`;
+    ctx.font = `${Math.max(11, Math.round(barH * 0.22))}px monospace`;
     const ts = new Date().toLocaleString("zh-HK", { timeZone: "Asia/Hong_Kong", hour12: false });
-    ctx.fillText(`HKT ${ts} · Data: HKSAR Open Data / LandsD / Esri (AGPL-3.0)`, 16, out.height - Math.round(barH * 0.16));
+    ctx.fillText(`HKT ${ts} · HKSAR Open Data / LandsD / Esri (AGPL-3.0)`, 20, out.height - Math.round(barH * 0.18));
 
     const a = document.createElement("a");
-    a.download = `hk-city-monitor-${Date.now()}.png`;
+    a.download = `hk-city-monitor-${portrait ? "9x16" : "16x9"}-${Date.now()}.png`;
     a.href = out.toDataURL("image/png");
     a.click();
     return true;
@@ -53,19 +74,18 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
     const tc = lang() === "tc";
     clear(root);
 
-    // 3D Engine Toggle
     const engineBtn = h(
       "button",
       {
         class: `v2-pill v2-pill-accent${st.engine === "cesium" ? " is-on" : ""}`,
         type: "button",
         "aria-pressed": String(st.engine === "cesium"),
+        title: tc ? "快捷鍵 3" : "Shortcut: 3",
         onclick: () => deps.onToggleEngine(st.engine === "cesium" ? "maplibre" : "cesium"),
       },
       st.engine === "cesium" ? (tc ? "3D 實景中" : "3D Twin ON") : tc ? "3D 實景模式" : "3D Twin",
     );
 
-    // Mesh mode switch (visible only in 3D Cesium Twin)
     const meshBtn =
       st.engine === "cesium"
         ? h(
@@ -80,7 +100,6 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
           )
         : null;
 
-    // Tri-Layout switcher
     const layoutWrap = h(
       "div",
       { class: "v2-seg", role: "group", "aria-label": tc ? "版面模式" : "Workspace layout" },
@@ -104,7 +123,30 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
       ),
     );
 
-    // Iconic HK Viewpoints
+    const nearBtn = h(
+      "button",
+      {
+        class: "v2-pill",
+        type: "button",
+        title: tc ? "定位至我附近 500 米社區簡報" : "Open 500m dossier near my location",
+        onclick: () => deps.onNearMe(),
+      },
+      tc ? "附近簡報" : "Near Me",
+    );
+
+    const speedChip = st.atmosphere.roadSpeed
+      ? h(
+          "span",
+          {
+            class: "v2-pill",
+            title: tc
+              ? `運輸署實時路網車速：${st.atmosphere.roadSpeed.slow} 緩慢 / ${st.atmosphere.roadSpeed.busy} 繁忙 / ${st.atmosphere.roadSpeed.smooth} 暢順`
+              : `TD road segments: ${st.atmosphere.roadSpeed.slow} slow / ${st.atmosphere.roadSpeed.busy} busy / ${st.atmosphere.roadSpeed.smooth} smooth`,
+          },
+          `${st.atmosphere.roadSpeed.avgKmh} km/h (${st.atmosphere.roadSpeed.validSegments})`,
+        )
+      : null;
+
     const vps = h(
       "div",
       { class: "v2-vp-list" },
@@ -117,37 +159,46 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
       ),
     );
 
-    // Share Snapshot + Deep-Link
-    const shareBtn = h(
+    const share16 = h(
       "button",
       {
         class: "v2-pill",
         type: "button",
-        title: tc ? "複製 3D 連結並匯出標註截圖" : "Copy deep-link URL & export attributed PNG",
+        title: tc ? "複製連結並匯出 16:9 截圖" : "Copy deep-link URL & export 16:9 PNG",
         onclick: async () => {
-          const link = encodeTwinUrl(store.get());
           try {
-            await navigator.clipboard.writeText(link);
+            await navigator.clipboard.writeText(encodeTwinUrl(store.get()));
           } catch {
-            /* clipboard optional */
+            /* optional */
           }
-          const ok = exportSnapshotPng(deps.getCanvas(), tc ? "香港城市數碼分身" : "Hong Kong Digital Twin");
-          shareBtn.textContent = ok
-            ? tc
-              ? "已複製及匯出"
-              : "Copied + PNG"
-            : tc
-              ? "已複製連結"
-              : "Link Copied";
-          window.setTimeout(() => (shareBtn.textContent = tc ? "分享視角" : "Share"), 2200);
+          const ok = exportSnapshotPng(deps.getCanvas(), tc ? "香港城市數碼分身" : "Hong Kong Digital Twin", false);
+          share16.textContent = ok ? (tc ? "已匯出 16:9" : "Saved 16:9") : tc ? "已複製連結" : "Copied";
+          window.setTimeout(() => (share16.textContent = tc ? "分享" : "Share"), 2000);
         },
       },
-      tc ? "分享視角" : "Share",
+      tc ? "分享" : "Share",
+    );
+
+    const share916 = h(
+      "button",
+      {
+        class: "v2-pill",
+        type: "button",
+        title: tc ? "匯出 9:16 直度分享圖（Threads / Reels）" : "Export 9:16 vertical PNG (Threads / Reels)",
+        onclick: () => {
+          const ok = exportSnapshotPng(deps.getCanvas(), tc ? "香港城市數碼分身" : "Hong Kong Digital Twin", true);
+          share916.textContent = ok ? "✓ 9:16" : "9:16";
+          window.setTimeout(() => (share916.textContent = "9:16"), 1800);
+        },
+      },
+      "9:16",
     );
 
     root.append(engineBtn);
     if (meshBtn) root.append(meshBtn);
-    root.append(layoutWrap, vps, shareBtn);
+    root.append(layoutWrap, nearBtn);
+    if (speedChip) root.append(speedChip);
+    root.append(vps, share16, share916);
   };
 
   render();

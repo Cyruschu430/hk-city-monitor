@@ -107,7 +107,7 @@ export function createStatusBar(root: HTMLElement): StatusBar {
     const name = THEME_LABELS[theme()][tc ? "tc" : "en"];
     themeBtn.textContent = lang() === "tc" ? `主題：${name}` : `Theme: ${name}`;
     themeBtn.title = tc
-      ? `而家係「${name}」— 撳一下換下一個`
+      ? `現為「${name}」— 點擊切換下一個`
       : `Currently ${name} — click for the next theme`;
   };
   syncTheme();
@@ -232,8 +232,8 @@ export function createStatusBar(root: HTMLElement): StatusBar {
       // A health sentence, not a fragment: the old line read "4/18 個面板來源正常", which looks
       // like a failure rather than a page that has only loaded four panels so far.
       parts.push(tc ? `已載入面板來源 ${s.live}/${s.total} 個正常` : `Panel sources ${s.live}/${s.total} ok`);
-      if (s.error > 0) parts.push(tc ? `${s.error} 個出錯` : `${s.error} failed`);
-      if (s.stale > 0) parts.push(tc ? `${s.stale} 個過期` : `${s.stale} stale`);
+      if (s.error > 0) parts.push(tc ? `${s.error} 個異常` : `${s.error} failed`);
+      if (s.stale > 0) parts.push(tc ? `${s.stale} 個逾期` : `${s.stale} stale`);
       parts.push(tc ? `目錄 ${s.catalog} 個公開資料源` : `${s.catalog} public sources in catalog`);
       coverEl.textContent = (tc ? "覆蓋：" : "Coverage: ") + parts.join(" · ");
       coverWrap.setAttribute("data-health", s.error > 0 ? "bad" : s.stale > 0 ? "warn" : "ok");

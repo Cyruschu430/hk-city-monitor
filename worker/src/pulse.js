@@ -92,11 +92,11 @@ export const PULSE_FEEDS = [
     url: "https://resource.data.one.gov.hk/td/jss/Journeytimev2.xml",
   },
   {
-    id: "td_traffic_speed_city",
+    id: "td_detector_avg_speed",
     group: "transport",
-    format: "json",
+    format: "text",
     publisher: { tc: "運輸署", en: "Transport Department" },
-    url: "https://static.data.gov.hk/opendata/dataset/traffic-speed/traffic-speed-info.json",
+    url: "https://resource.data.one.gov.hk/td/traffic-detectors/irnAvgSpeed-all.xml",
   },
 ];
 
@@ -170,14 +170,17 @@ export function historyKeyFor(date = new Date()) {
   return `history/${y}-${m}-${d}/${hh}${mm}.json`;
 }
 
-/** Parse a compact live atmosphere summary (visibility, lightning, rain) for 3D scene rendering. */
+/** Parse live atmosphere summary (visibility, per-region lightning, rain, speed stats) for 3D rendering.
+ *  HKO LHL CSV real schema (probed 2026-12-27): 日期時間,類別,區域,閃電次數 (4 columns). */
 export function extractAtmosphere(pulse) {
   const out = {
     visibilityKm: null,
     lightningPastHour: 0,
+    lightningByRegion: {},
     maxDistrictRainMm: 0,
     tempC: null,
     warnings: [],
+    roadSpeed: null,
   };
   if (!pulse || !pulse.feeds) return out;
 
@@ -208,13 +211,39 @@ export function extractAtmosphere(pulse) {
 
   const lhlCsv = pulse.feeds.hko_lightning?.data;
   if (typeof lhlCsv === "string") {
-    let total = 0;
     for (const line of lhlCsv.split(/\r?\n/).slice(1)) {
-      const cols = line.split(",");
-      const num = parseInt((cols[2] || "").trim(), 10);
-      if (Number.isFinite(num) && num > 0) total += num;
+      const cols = line.split(",").map((c) => c.trim().replace(/^"|"$/g, ""));
+      if (cols.length < 4) continue;
+      const kind = cols[1];
+      const region = cols[2];
+      const count = parseInt(cols[3], 10);
+      if (kind !== "雲對地" || !Number.isFinite(count)) continue;
+      if (region === "香港境內") {
+        out.lightningPastHour = count;
+      } else if (region) {
+        out.lightningByRegion[region] = count;
+      }
     }
-    out.lightningPastHour = total;
+    if (out.lightningPastHour === 0) {
+      out.lightningPastHour = Object.values(out.lightningByRegion).reduce((a, b) => a + b, 0);
+    }
+  }
+
+  const spdXml = pulse.feeds.td_detector_avg_speed?.data;
+  if (typeof spdXml === "string") {
+    let valid = 0, slow = 0, busy = 0, smooth = 0, sum = 0;
+    for (const m of spdXml.matchAll(/<speed>([\d.]+)<\/speed>\s*<valid>Y<\/valid>/g)) {
+      const v = parseFloat(m[1]);
+      if (!Number.isFinite(v)) continue;
+      valid++;
+      sum += v;
+      if (v < 20) slow++;
+      else if (v < 50) busy++;
+      else smooth++;
+    }
+    if (valid > 0) {
+      out.roadSpeed = { validSegments: valid, avgKmh: Math.round((sum / valid) * 10) / 10, slow, busy, smooth };
+    }
   }
 
   return out;

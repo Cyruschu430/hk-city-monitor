@@ -191,7 +191,7 @@ export function createLayerControl(el: HTMLElement, onToggle: (row: LayerRow, on
           h(
             "span",
             { class: "lyr-key-t" },
-            lang() === "tc" ? "圓圈數字＝該區鏡頭數目，撳一下會展開" : "Circle number = cameras in that area; click to expand",
+            lang() === "tc" ? "圓圈數字＝該區鏡頭數目，點擊展開" : "Circle number = cameras in that area; click to expand",
           ),
         ),
       );
@@ -210,8 +210,8 @@ export function createLayerControl(el: HTMLElement, onToggle: (row: LayerRow, on
       class: "lyr-q",
       type: "search",
       value: query,
-      placeholder: lang() === "tc" ? "搵圖層…" : "Search layers…",
-      "aria-label": lang() === "tc" ? "搵圖層" : "Search layers",
+      placeholder: lang() === "tc" ? "搜尋圖層…" : "Search layers…",
+      "aria-label": lang() === "tc" ? "搜尋圖層" : "Search layers",
     }) as HTMLInputElement;
     // One filter, not three tabs: with the ✕ per row already handling "I do not want
     // this", the only remaining question is "what is on right now" — which is the one
@@ -222,14 +222,14 @@ export function createLayerControl(el: HTMLElement, onToggle: (row: LayerRow, on
         class: "lyr-f",
         type: "button",
         "aria-pressed": String(onOnly),
-        title: lang() === "tc" ? "只顯示已開嘅圖層" : "Only layers that are on",
+        title: lang() === "tc" ? "僅顯示已開啟的圖層" : "Only layers that are on",
       },
-      lang() === "tc" ? "只顯示已開" : "On only",
+      lang() === "tc" ? "僅已開啟" : "On only",
     ) as HTMLButtonElement;
     const shownCount = h("span", { class: "lyr-shown" });
     const controls = h("div", { class: "lyr-filter" }, search, onOnlyBtn, shownCount);
     const empty = h("div", { class: "lyr-empty", hidden: "true" },
-      lang() === "tc" ? "冇符合嘅圖層" : "No layer matches");
+      lang() === "tc" ? "無符合的圖層" : "No layer matches");
     body.append(controls, empty);
 
     /** Row elements in paint order, with the text the search reads and the state the

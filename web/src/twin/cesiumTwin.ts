@@ -4,19 +4,21 @@
 // hit the 2D MapLibre first paint. Powers HK City Monitor 2.0's Authoritative
 // Civic Realism mode:
 //   - Switchable LandsD Visualised 3D Mesh (`3dtiles/f2`) vs Clean Massing (`3dsd`)
-//   - Real HKT astronomical sun/sky lighting & live HKO weather atmosphere (fog/rain/lightning)
+//   - Real HKT astronomical sun/sky lighting & live HKO weather atmosphere (fog/rain/regional lightning)
 //   - 3D aircraft at barometric altitude with translucent drop-curtains + HKIA runways
-//   - Honest 3D camera viewing cones ONLY where publisher orientation is known
+//   - 3D Victoria Harbour & Outlying Island [推算] ferry fairways & vessels
+//   - Honest 3D camera viewing cones ONLY where publisher orientation is known + billboard preview
 //   - Lossless camera pose sync with TwinStore <-> MapLibre v5
 
 import "cesium/Build/Cesium/Widgets/widgets.css";
 import * as Cesium from "cesium";
-import { WORKER_BASE, hasWorker } from "../config.ts";
+import { WORKER_BASE, hasWorker, proxied } from "../config.ts";
 import { cameraFovPolygon, cameraOrientation } from "../core/cameraMeta.ts";
 import { deadReckonGps, type GpsTrack } from "../core/kinetics.ts";
 import type { CameraPose, MeshMode, TwinAtmosphere } from "../core/twinStore.ts";
+import { HARBOUR_FAIRWAYS, estimateHarbourFerries } from "../data/harbour_fairways.ts";
 import { HKIA_RUNWAYS } from "../data/viewpoints.ts";
-import type { Camera } from "../map/cameras.ts";
+import { hkoStandardUrl, type Camera } from "../map/cameras.ts";
 
 export interface CesiumTwinHandle {
   flyToPose(pose: CameraPose, durationS?: number): void;
@@ -31,6 +33,14 @@ export interface CesiumTwinHandle {
 const DEFAULT_URLS: Record<MeshMode, string> = {
   tilemodel: "https://data.map.gov.hk/api/3d-data/3dtiles/f2/tileset.json",
   building: "https://data.map.gov.hk/api/3d-data/3dsd/WGS84/building/tileset.json",
+};
+
+/** Official HKO LHL regional centroids for lightning pulse rings. */
+const LIGHTNING_REGIONS: Record<string, [number, number]> = {
+  "新界西": [22.43, 113.99],
+  "新界東": [22.43, 114.23],
+  "港島及九龍": [22.295, 114.175],
+  "大嶼山": [22.265, 113.94],
 };
 
 async function resolve3dUrls(): Promise<Record<MeshMode, string>> {
@@ -53,6 +63,7 @@ export async function mountCesiumTwin(
   initialPose: CameraPose,
   initialMesh: MeshMode,
   onCameraChange?: (pose: CameraPose) => void,
+  onNotice?: (message: string) => void,
 ): Promise<CesiumTwinHandle> {
   // Ensure Cesium locates its copied static Workers / Assets / ThirdParty folder.
   (window as unknown as Record<string, unknown>)["CESIUM_BASE_URL"] = "./cesium/";
@@ -74,7 +85,7 @@ export async function mountCesiumTwin(
     sceneModePicker: false,
     selectionIndicator: false,
     navigationHelpButton: false,
-    creditContainer: document.createElement("div"), // Attribution rendered in HKCM's unified footer/badge
+    creditContainer: document.createElement("div"),
     shadows: false,
     requestRenderMode: false,
   });
@@ -84,11 +95,9 @@ export async function mountCesiumTwin(
   viewer.scene.highDynamicRange = false;
   viewer.clock.currentTime = Cesium.JulianDate.fromDate(new Date());
   viewer.clock.shouldAnimate = true;
-
-  // Slightly soften base globe tint so LandsD 3D mesh pops crisply.
   viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#0b1220");
 
-  // Draw HKIA runway approach ribbons for immediate spatial clarity.
+  // HKIA runway approach ribbons.
   const runwaySource = new Cesium.CustomDataSource("hkia-runways");
   for (const rwy of HKIA_RUNWAYS) {
     runwaySource.entities.add({
@@ -110,6 +119,46 @@ export async function mountCesiumTwin(
   }
   await viewer.dataSources.add(runwaySource);
 
+  // Harbour & Outlying Island ferry fairways + [推算] vessel markers.
+  const ferrySource = new Cesium.CustomDataSource("ferries-3d");
+  for (const fw of HARBOUR_FAIRWAYS) {
+    ferrySource.entities.add({
+      id: `fw-${fw.id}`,
+      name: fw.name.tc,
+      polyline: {
+        positions: Cesium.Cartesian3.fromDegreesArray(fw.coords.flat()),
+        width: 1.5,
+        material: new Cesium.PolylineDashMaterialProperty({
+          color: Cesium.Color.fromCssColorString(fw.color).withAlpha(0.5),
+          dashLength: 12,
+        }),
+        clampToGround: true,
+      },
+    });
+  }
+  await viewer.dataSources.add(ferrySource);
+
+  const ferryDots = new Cesium.CustomDataSource("ferry-dots-3d");
+  await viewer.dataSources.add(ferryDots);
+  const paintFerries = () => {
+    ferryDots.entities.removeAll();
+    for (const f of estimateHarbourFerries()) {
+      ferryDots.entities.add({
+        id: f.id,
+        name: `${f.operator.tc} · ${f.name.tc} [推算]`,
+        position: Cesium.Cartesian3.fromDegrees(f.lon, f.lat, 8),
+        point: {
+          pixelSize: 6,
+          color: Cesium.Color.fromCssColorString(f.color),
+          outlineColor: Cesium.Color.BLACK,
+          outlineWidth: 1.2,
+        },
+      });
+    }
+  };
+  paintFerries();
+  const ferryTimer = window.setInterval(paintFerries, 4000);
+
   const urls = await resolve3dUrls();
   let activeTileset: Cesium.Cesium3DTileset | null = null;
   let currentMesh: MeshMode = initialMesh;
@@ -126,7 +175,6 @@ export async function mountCesiumTwin(
       dynamicScreenSpaceError: true,
     });
     if (mode === "building") {
-      // Clean Architectural Massing aesthetic for 3dsd individual buildings.
       tileset.style = new Cesium.Cesium3DTileStyle({
         color: "color('#cbd5e1', 0.92)",
       });
@@ -138,14 +186,18 @@ export async function mountCesiumTwin(
   try {
     await setMeshMode(initialMesh);
   } catch (err) {
-    console.warn("[hkcm] LandsD 3D tileset failed on initial mount:", err);
+    const msg = err instanceof Error ? err.message : String(err);
+    console.warn("[hkcm] LandsD 3D tileset failed on initial mount:", msg);
+    onNotice?.(`LandsD 3D 圖磚暫時未能載入（保留底圖與實時圖層）：${msg}`);
   }
 
-  // Dedicated data sources for live 3D aircraft & selected camera frustum.
+  // Dedicated data sources for live 3D aircraft, selected camera frustum, and regional lightning.
   const aircraftSource = new Cesium.CustomDataSource("aircraft-3d");
   const frustumSource = new Cesium.CustomDataSource("camera-frustum-3d");
+  const lightningSource = new Cesium.CustomDataSource("lightning-3d");
   await viewer.dataSources.add(aircraftSource);
   await viewer.dataSources.add(frustumSource);
+  await viewer.dataSources.add(lightningSource);
 
   // Rain overlay canvas (live HKO-driven precipitation atmosphere).
   const rainCanvas = document.createElement("canvas");
@@ -192,7 +244,6 @@ export async function mountCesiumTwin(
   };
   rainRaf = requestAnimationFrame(drawRain);
 
-  // Sync camera pose helpers.
   const flyToPose = (pose: CameraPose, durationS = 1.1) => {
     const pitchRad = Cesium.Math.toRadians(Math.max(-89, Math.min(-10, -90 + pose.pitch)));
     const headingRad = Cesium.Math.toRadians(pose.bearing);
@@ -220,7 +271,6 @@ export async function mountCesiumTwin(
     viewer.camera.moveEnd.addEventListener(() => onCameraChange(getPose()));
   }
 
-  // Live 60fps Tier-1 GPS Dead-Reckoning for 3D aircraft w/ altitude drop-curtains.
   let latestTracks: GpsTrack[] = [];
   const updateAircraft = (tracks: GpsTrack[]) => {
     latestTracks = tracks;
@@ -261,7 +311,7 @@ export async function mountCesiumTwin(
     }
   };
 
-  // Honest 3D Camera Frustum: directional cone ONLY if orientation is verified; 360° ring otherwise.
+  // Honest 3D Camera Frustum + floating live billboard thumbnail above the pole.
   const highlightCamera = (cam: Camera | null) => {
     frustumSource.entities.removeAll();
     if (!cam) return;
@@ -292,20 +342,64 @@ export async function mountCesiumTwin(
         },
       });
     }
+    const thumbUrl = cam.kind === "hko" && hasWorker() ? proxied(hkoStandardUrl(cam.img)) : cam.img;
+    frustumSource.entities.add({
+      name: `${cam.name} (Preview)`,
+      position: Cesium.Cartesian3.fromDegrees(cam.lon, cam.lat, 95),
+      billboard: {
+        image: thumbUrl,
+        width: 120,
+        height: 90,
+        verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
+        disableDepthTestDistance: Number.POSITIVE_INFINITY,
+      },
+      polyline: {
+        positions: Cesium.Cartesian3.fromDegreesArrayHeights([cam.lon, cam.lat, 0, cam.lon, cam.lat, 95]),
+        width: 1.5,
+        material: Cesium.Color.fromCssColorString("#e9f2ff").withAlpha(0.6),
+      },
+    });
   };
 
-  // HKO-driven weather atmosphere: fog density from visibility, rain streaks from rainfall.
+  // HKO-driven weather atmosphere: fog from visibility, rain streaks from rainfall, regional lightning rings.
   const setAtmosphere = (atmo: TwinAtmosphere) => {
+    viewer.scene.fog.enabled = true;
     if (atmo.visibilityKm !== null && atmo.visibilityKm < 12) {
-      viewer.scene.fog.enabled = true;
-      const haze = Math.max(0.00015, (12 - atmo.visibilityKm) * 0.00009);
-      viewer.scene.fog.density = haze;
+      viewer.scene.fog.density = Math.max(0.00015, (12 - atmo.visibilityKm) * 0.00009);
     } else {
-      viewer.scene.fog.enabled = true;
       viewer.scene.fog.density = 0.0001;
     }
     rainIntensity = atmo.maxDistrictRainMm > 0 ? Math.min(1, atmo.maxDistrictRainMm / 30) : 0;
     rainCanvas.style.opacity = rainIntensity > 0 ? "1" : "0";
+
+    lightningSource.entities.removeAll();
+    const byRegion = atmo.lightningByRegion ?? {};
+    for (const [region, count] of Object.entries(byRegion)) {
+      if (count <= 0) continue;
+      const coords = LIGHTNING_REGIONS[region];
+      if (!coords) continue;
+      lightningSource.entities.add({
+        name: `${region} 閃電 (${count}/h)`,
+        position: Cesium.Cartesian3.fromDegrees(coords[1], coords[0], 50),
+        ellipse: {
+          semiMajorAxis: 3500 + Math.min(4500, count * 220),
+          semiMinorAxis: 3500 + Math.min(4500, count * 220),
+          material: Cesium.Color.fromCssColorString("#fbbf24").withAlpha(0.18),
+          outline: true,
+          outlineColor: Cesium.Color.fromCssColorString("#fef08a"),
+          height: 50,
+        },
+        label: {
+          text: `⚡ ${region} ${count} 次/小時`,
+          font: "12px sans-serif",
+          fillColor: Cesium.Color.fromCssColorString("#fef08a"),
+          outlineColor: Cesium.Color.BLACK,
+          outlineWidth: 2,
+          style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+          verticalOrigin: Cesium.VerticalOrigin.CENTER,
+        },
+      });
+    }
   };
 
   const handle: CesiumTwinHandle = {
@@ -316,6 +410,7 @@ export async function mountCesiumTwin(
     updateAircraft,
     highlightCamera,
     dispose() {
+      window.clearInterval(ferryTimer);
       cancelAnimationFrame(rainRaf);
       rainCanvas.remove();
       if (!viewer.isDestroyed()) viewer.destroy();
@@ -325,6 +420,8 @@ export async function mountCesiumTwin(
     mesh: () => currentMesh,
     hasTileset: () => Boolean(activeTileset),
     aircraftCount: () => aircraftSource.entities.values.length,
+    ferryCount: () => ferryDots.entities.values.length,
+    lightningRegions: () => lightningSource.entities.values.length,
   };
   return handle;
 }

@@ -42,12 +42,22 @@ export interface PinnedCamera {
   lon: number;
 }
 
+export interface RoadSpeedStats {
+  validSegments: number;
+  avgKmh: number;
+  slow: number;
+  busy: number;
+  smooth: number;
+}
+
 export interface TwinAtmosphere {
   visibilityKm: number | null;
   lightningPastHour: number;
+  lightningByRegion?: Record<string, number>;
   maxDistrictRainMm: number;
   tempC: number | null;
   warnings: string[];
+  roadSpeed?: RoadSpeedStats | null;
 }
 
 export interface TwinState {

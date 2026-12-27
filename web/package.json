@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.2.0",
   "type": "module",
-  "description": "HK City Monitor v0.2 front end \u2014 Vite + TypeScript (strict), MapLibre + deck.gl, config-driven panels.",
+  "description": "HK City Monitor v0.2 front end — Vite + TypeScript (strict), MapLibre + deck.gl, config-driven panels.",
   "scripts": {
     "sync:data": "node scripts/sync-data.mjs",
     "predev": "node scripts/sync-data.mjs",
@@ -27,8 +27,7 @@
     "check:mobile": "node scripts/measure-mobile.mjs"
   },
   "dependencies": {
-    "maplibre-gl": "^4.7.1",
-    "maplibre-gl-wind": "^0.2.1"
+    "maplibre-gl": "^4.7.1"
   },
   "devDependencies": {
     "@deck.gl/core": "^9.1.0",

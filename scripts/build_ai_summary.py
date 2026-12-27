@@ -80,11 +80,56 @@ LIVE_API = {
     "sensor_parking": "https://resource.data.one.gov.hk/td/psiparkingspaces/occupancystatus/occupancystatus.csv",
 }
 
-# Land control-point codes → names, so the brief says 香園圍 rather than HYW. Same map as
-# web/src/lib/parsers.ts CP_STATIONS.
+# Official Hospital Authority bilingual A&E names (source: aedwtdata2-tc.json / aedwtdata2-en.json).
+# Used so the LLM never guesses an English hospital name (e.g. translating 基督教聯合醫院 as
+# "Christian Alliance Hospital" or 瑪嘉烈醫院 as "Margaret Hospital", observed 2026-10-14).
+HOSP_NAMES_EN = {
+    "雅麗氏何妙齡那打素醫院": "Alice Ho Miu Ling Nethersole Hospital",
+    "明愛醫院": "Caritas Medical Centre",
+    "廣華醫院": "Kwong Wah Hospital",
+    "北區醫院": "North District Hospital",
+    "北大嶼山醫院": "North Lantau Hospital",
+    "東區尤德夫人那打素醫院": "Pamela Youde Nethersole Eastern Hospital",
+    "博愛醫院": "Pok Oi Hospital",
+    "威爾斯親王醫院": "Prince of Wales Hospital",
+    "瑪嘉烈醫院": "Princess Margaret Hospital",
+    "伊利沙伯醫院": "Queen Elizabeth Hospital",
+    "瑪麗醫院": "Queen Mary Hospital",
+    "律敦治醫院": "Ruttonjee Hospital",
+    "長洲醫院": "St. John Hospital",
+    "天水圍醫院": "Tin Shui Wai Hospital",
+    "將軍澳醫院": "Tseung Kwan O Hospital",
+    "屯門醫院": "Tuen Mun Hospital",
+    "基督教聯合醫院": "United Christian Hospital",
+    "仁濟醫院": "Yan Chai Hospital",
+}
+
+# Known mistranslations caught in production briefs — rejected via _Busy so the chain retries.
+WRONG_EN_TERMS = (
+    "Christian Alliance Hospital",
+    "Margaret Hospital",
+)
+
+def _check_en_hospital_names(en_text: str) -> str | None:
+    """Return the first offending mistranslated hospital name, or None."""
+    for bad in WRONG_EN_TERMS:
+        if bad == "Margaret Hospital":
+            # Only flag bare "Margaret Hospital" (without "Princess " right before it).
+            if re.search(r"(?<!Princess\s)Margaret Hospital", en_text):
+                return bad
+        elif bad in en_text:
+            return bad
+    return None
+
+# Land control-point codes → names (TC and EN), so the brief never prints bare codes like HYW.
 CP_NAMES = {
     "HYW": "香園圍", "HZM": "港珠澳大橋", "LMC": "落馬洲", "LSC": "落馬洲支線",
     "LWS": "羅湖", "MKT": "文錦渡", "SBC": "深圳灣", "STK": "沙頭角",
+}
+CP_NAMES_EN = {
+    "HYW": "Heung Yuen Wai", "HZM": "Hong Kong-Zhuhai-Macao Bridge", "LMC": "Lok Ma Chau",
+    "LSC": "Lok Ma Chau Spur Line", "LWS": "Lo Wu", "MKT": "Man Kam To",
+    "SBC": "Shenzhen Bay", "STK": "Sha Tau Kok",
 }
 
 def _minutes(s: str) -> float:
@@ -159,17 +204,17 @@ RULES, in order of importance:
 5. Plain language a resident understands. No jargon, no "insights", no "leverage", no emoji.
 6. Three or four sentences per language, under 80 words each. Never pad: a level with no data is
    left out rather than filled with filler.
-7. The "en" field must contain NO Chinese characters. Use the official English name for a Hong
-   Kong district or place (中西區 → Central and Western District, 九龍城區 → Kowloon City
-   District). If you do not know a value's English name, describe it in English rather than
-   copying the Chinese text across.
+7. The "en" field must contain NO Chinese characters. Copy official English names verbatim from
+   DATA whenever provided (`hosp_en`, `point_en`, district names). Never invent or literally
+   translate a Hong Kong hospital name (e.g. always United Christian Hospital, Princess Margaret
+   Hospital, Caritas Medical Centre).
 8. The data is public open data from Hong Kong government departments and public bodies.
 9. "spoken_tc" and "spoken_en" are the SAME brief written to be READ ALOUD by a speech engine,
    and they are the fields a listener hears instead of the prose. Write every number as words
    (7.5 hours → 七個半鐘; 30 km/h → 時速三十公里), never as digits, and never as a symbol a voice
-   would spell out — no "%", "/", "km/h", "AQHI" or department initials. Spell a name as a
-   Cantonese speaker says it, keep the sentences short, and do not add anything that is not in
-   "tc"/"en": the listener must hear the same brief, not a longer one.
+   would spell out — no "%", "/", "km/h", "AQHI" or department initials. For "spoken_tc", use
+   natural Hong Kong Cantonese broadcast register (e.g. 而家、暫時、大約、要等), NOT copied
+   written Mandarin prose, keep sentences short, and do not add facts missing from "tc"/"en".
 
 Return ONLY JSON, no prose around it: {"tc": "<three or four sentences, Traditional Chinese, Cantonese register>", "en": "<the same brief in English, no Chinese characters>", "spoken_tc": "<the same brief, written for a Cantonese voice: numbers as words, no symbols or abbreviations>", "spoken_en": "<the same brief, written for an English voice>"}
 
@@ -274,7 +319,14 @@ def slim_api(key: str, payload) -> dict:
         return {
             "observed": payload.get("updateTime"),
             "hospitals": len(rows),
-            "longest": [{"hosp": r.get("hospName"), "t45p50": r.get("t45p50")} for r in by_wait[:3]],
+            "longest": [
+                {
+                    "hosp": r.get("hospName"),
+                    "hosp_en": HOSP_NAMES_EN.get(str(r.get("hospName") or ""), ""),
+                    "t45p50": r.get("t45p50"),
+                }
+                for r in by_wait[:3]
+            ],
         }
     if key == "cp_queue":
         open_pts = {c: v for c, v in (payload or {}).items()
@@ -284,8 +336,12 @@ def slim_api(key: str, payload) -> dict:
         busiest = max(open_pts.items(), key=lambda kv: max(kv[1].get("arrQueue", 0), kv[1].get("depQueue", 0)))
         return {
             "open": len(open_pts),
-            "busiest": {"point": CP_NAMES.get(busiest[0], busiest[0]),
-                        "arr_min": busiest[1].get("arrQueue"), "dep_min": busiest[1].get("depQueue")},
+            "busiest": {
+                "point": CP_NAMES.get(busiest[0], busiest[0]),
+                "point_en": CP_NAMES_EN.get(busiest[0], busiest[0]),
+                "arr_min": busiest[1].get("arrQueue"),
+                "dep_min": busiest[1].get("depQueue"),
+            },
         }
     if key == "aqhi":
         rows = payload if isinstance(payload, list) else []
@@ -598,6 +654,10 @@ def call_model(model: str, context: str, key: str) -> dict:
         unbacked = figures(str(out.get(field) or "")) - known
         if unbacked:
             raise _Busy(f"{field} quotes figures the data does not carry: {sorted(unbacked)}")
+    for field in ("en", "spoken_en"):
+        bad_hosp = _check_en_hospital_names(str(out.get(field) or ""))
+        if bad_hosp:
+            raise _Busy(f"{field} mistranslated official hospital name: {bad_hosp}")
     return out
 
 

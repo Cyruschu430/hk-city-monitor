@@ -1,13 +1,26 @@
 import { defineConfig } from "vite";
+import { viteStaticCopy } from "vite-plugin-static-copy";
 
 // base "./" — the bundle deploys by copying dist/* under an existing site root
 // (e.g. /hkmonitor/), so asset URLs must stay relative.
 export default defineConfig({
   base: "./",
+  plugins: [
+    // Copy CesiumJS runtime workers/assets into dist/cesium/ so the lazy 3D Digital
+    // Twin loads completely self-hosted with zero external CDN or API key required.
+    viteStaticCopy({
+      targets: [
+        { src: "node_modules/cesium/Build/Cesium/Workers", dest: "cesium" },
+        { src: "node_modules/cesium/Build/Cesium/ThirdParty", dest: "cesium" },
+        { src: "node_modules/cesium/Build/Cesium/Assets", dest: "cesium" },
+        { src: "node_modules/cesium/Build/Cesium/Widgets", dest: "cesium" },
+      ],
+    }),
+  ],
   build: {
     target: "es2022",
-    // deck.gl is only reachable through a dynamic import behind the 3D toggle;
-    // it lands in its own chunk and never ships on first paint.
+    // CesiumJS and deck.gl are only reachable through dynamic imports behind the
+    // 3D Twin toggle; they never ship on first paint.
     chunkSizeWarningLimit: 1200,
   },
 });

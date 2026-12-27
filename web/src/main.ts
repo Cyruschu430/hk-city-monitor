@@ -8,6 +8,7 @@
 
 import "./styles/tokens.css";
 import "./styles/app.css";
+import "./styles/v2.css";
 
 import { MIN_REFRESH_MS, WORKER_BASE, hasWorker } from "./config.ts";
 import { browserRasterizer } from "./map/raster.ts";
@@ -32,6 +33,7 @@ import { createTicker } from "./ui/ticker.ts";
 import { createPalette } from "./ui/palette.ts";
 import { createFocusHud } from "./ui/focushud.ts";
 import { createGroupTabs, labelFor, type GroupTab } from "./ui/grouptabs.ts";
+import { mountV2 } from "./ui/v2mount.ts";
 
 /** The vertical-free default view. Ordered as a World-Monitor-style dense
     wall: imagery heads the column, then life-safety and civic reads. */
@@ -129,14 +131,14 @@ const RAIL_LAYERS: { id: string; label: { tc: string; en: string }; on?: boolean
   // RESTORED 2026-09-27. The withdrawal note named its own restore condition — a PC-side collector
   // publishing static JSON — and scripts/collect_aircraft.py is that collector. The layer reads
   // data/aircraft.json, so api.adsb.lol's block on cloud egress is no longer in the path.
-  { id: "aircraft", label: { tc: "航機（社群 ADS-B）", en: "Aircraft (community ADS-B)" }, on: false },
+  { id: "aircraft", label: { tc: "航機（社群 ADS-B）", en: "Aircraft (community ADS-B)" }, on: true },
   // Estimated, not GPS: MTR publishes no vehicle positions, so these dots are
   // interpolated from next-train ETAs. OFF by default so a reader turns it on
   // deliberately rather than mistaking an estimate for a fix.
-  { id: "mtr_trains", label: { tc: "港鐵列車（推算）", en: "MTR trains (estimated)" }, on: false },
+  { id: "mtr_trains", label: { tc: "港鐵列車（推算）", en: "MTR trains (estimated)" }, on: true },
   // Reference network under the train layer — the reader turns this on to read the
-  // moving trains against the lines they run on. OFF by default.
-  { id: "mtr_lines", label: { tc: "港鐵路線", en: "MTR lines" }, on: false },
+  // moving trains against the lines they run on. ON by default in v2.0 Living Overview.
+  { id: "mtr_lines", label: { tc: "港鐵路線", en: "MTR lines" }, on: true },
   // 「（模式格網）」 is not decoration. This layer is Open-Meteo MODEL output, and
   // `weather_stations` one row below is the OBSERVED counterpart — two layers with
   // the same subject and different epistemics, one click apart. The rail label is
@@ -695,7 +697,7 @@ async function boot(): Promise<void> {
   const LAYER_VERSION_KEY = "hkcm.layers.version";
   /** Bump this whenever the default layer set changes — stale localStorage state
       gets wiped instead of overriding the new defaults. */
-  const LAYER_VERSION = "2026-10-13-all-off-replay";
+  const LAYER_VERSION = "2026-12-27-v2-living-overview";
   const DEFAULT_ON = RAIL_LAYERS.filter((l) => l.on).map((l) => l.id).sort().join(",");
   const isRailLayer = (id: string): boolean => RAIL_LAYERS.some((l) => l.id === id);
 
@@ -1095,7 +1097,20 @@ async function boot(): Promise<void> {
   if (map.getStyle()) replayLayerState();
   else map.once("load", replayLayerState);
   drawer.close();
-  // ⌘K command palette — jump to any mode / panel / camera.
+  // Mount HK City Monitor 2.0 Digital Twin chrome (Tri-Layout, Viewpoints, 4D Timeline, PiP Wall, 500m Dossier, Correlation, lazy CesiumJS).
+  const v2 = mountV2({
+    map,
+    mapWrap: mapEl.parentElement ?? mapEl,
+    panelCol: document.getElementById("panelCol")!,
+    cameras,
+    onOpenCamera: (cam) => {
+      focusHud.show(cam);
+      drawer.openCamera(cam);
+      v2.highlightCamera(cam);
+    },
+  });
+
+  // ⌘K command palette — jump to any mode / panel / camera / LandsD ALS address.
   createPalette({
     registry,
     cameras,
@@ -1103,6 +1118,11 @@ async function boot(): Promise<void> {
     onCamera: (cam) => {
       map.flyTo({ center: [cam.lon, cam.lat], zoom: 15, duration: 600 });
       drawer.openCamera(cam);
+      v2.highlightCamera(cam);
+    },
+    onPlace: (place) => {
+      v2.flyTo(place.lat, place.lon, 15.2);
+      v2.dossier.open(place);
     },
     currentMode: () => currentMode,
   });

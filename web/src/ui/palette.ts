@@ -12,12 +12,13 @@ import type { Camera } from "../map/cameras.ts";
 import type { Registry } from "../lib/sources.ts";
 
 interface Entry {
-  kind: "mode" | "panel" | "camera";
+  kind: "mode" | "panel" | "camera" | "place";
   label: string;
   hint: string;
   modeId?: string;
   panelId?: string;
   cam?: Camera;
+  place?: { name: string; district?: string; lat: number; lon: number };
 }
 
 export interface PaletteDeps {
@@ -25,6 +26,7 @@ export interface PaletteDeps {
   cameras: { td: Camera[]; hko: Camera[] };
   onMode(id: string): void;
   onCamera(cam: Camera): void;
+  onPlace?(place: { name: string; district?: string; lat: number; lon: number }): void;
   currentMode(): string;
 }
 
@@ -70,10 +72,18 @@ export function createPalette(deps: PaletteDeps): void {
     clear(list);
     sel = Math.min(sel, Math.max(0, results.length - 1));
     results.forEach((e, i) => {
+      const tag =
+        e.kind === "mode"
+          ? lang() === "tc" ? "模式" : "Mode"
+          : e.kind === "panel"
+            ? lang() === "tc" ? "面板" : "Panel"
+            : e.kind === "place"
+              ? lang() === "tc" ? "地點" : "Place"
+              : lang() === "tc" ? "鏡頭" : "Cam";
       const li = h(
         "li",
         { class: "palette-item", role: "option", onclick: () => run(e) },
-        h("span", { class: `palette-kind k-${e.kind}` }, e.kind === "mode" ? "模式" : e.kind === "panel" ? "面板" : "相機"),
+        h("span", { class: `palette-kind k-${e.kind}` }, tag),
         h("span", { class: "palette-label" }, e.label),
         h("span", { class: "palette-hint" }, e.hint),
       );
@@ -86,6 +96,7 @@ export function createPalette(deps: PaletteDeps): void {
     close();
     if (e.kind === "mode" && e.modeId) deps.onMode(e.modeId);
     else if (e.kind === "camera" && e.cam) deps.onCamera(e.cam);
+    else if (e.kind === "place" && e.place && deps.onPlace) deps.onPlace(e.place);
     else if (e.kind === "panel" && e.panelId && e.modeId) {
       if (deps.currentMode() !== e.modeId) deps.onMode(e.modeId);
       // The panel mounts after its mode's setPanels; give it a beat, then
@@ -101,6 +112,7 @@ export function createPalette(deps: PaletteDeps): void {
 
   function openIt(): void {
     open = true;
+    lastAlsResults = [];
     buildIndex();
     root.hidden = false;
     input.value = "";
@@ -112,11 +124,64 @@ export function createPalette(deps: PaletteDeps): void {
     root.hidden = true;
   }
 
-  input.addEventListener("input", () => paint(filter(input.value)));
+  let alsTimer: number | null = null;
+  let lastAlsResults: Entry[] = [];
+  const searchAls = (q: string) => {
+    if (alsTimer !== null) window.clearTimeout(alsTimer);
+    if (q.trim().length < 2) {
+      lastAlsResults = [];
+      return;
+    }
+    alsTimer = window.setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `https://www.als.gov.hk/lookup?q=${encodeURIComponent(q.trim())}`,
+          { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(4000) },
+        );
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          SuggestedAddress?: {
+            Address?: {
+              PremisesAddress?: {
+                ChiPremisesAddress?: { BuildingName?: string; ChiDistrict?: { DcDistrict?: string } };
+                EngPremisesAddress?: { BuildingName?: string; EngDistrict?: { DcDistrict?: string } };
+              };
+            };
+            GeospatialInformation?: { Latitude?: string; Longitude?: string }[];
+          }[];
+        };
+        const items: Entry[] = [];
+        for (const s of (data.SuggestedAddress ?? []).slice(0, 5)) {
+          const geo = s.GeospatialInformation?.[0];
+          const lat = Number(geo?.Latitude);
+          const lon = Number(geo?.Longitude);
+          if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+          const pa = s.Address?.PremisesAddress;
+          const tcName = pa?.ChiPremisesAddress?.BuildingName;
+          const enName = pa?.EngPremisesAddress?.BuildingName;
+          const name = (lang() === "tc" ? tcName || enName : enName || tcName) || q.trim();
+          const district = lang() === "tc" ? pa?.ChiPremisesAddress?.ChiDistrict?.DcDistrict : pa?.EngPremisesAddress?.EngDistrict?.DcDistrict;
+          items.push({ kind: "place", label: name, hint: district ?? "LandsD ALS", place: { name, district, lat, lon } });
+        }
+        lastAlsResults = items;
+        if (open && input.value.trim() === q.trim()) {
+          paint([...items, ...filter(input.value)]);
+        }
+      } catch {
+        /* ALS optional; local palette index still responds immediately */
+      }
+    }, 280);
+  };
+
+  input.addEventListener("input", () => {
+    paint(filter(input.value));
+    searchAls(input.value);
+  });
   input.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowDown") { e.preventDefault(); sel++; paint(filter(input.value)); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); sel--; paint(filter(input.value)); }
-    else if (e.key === "Enter") { const r = filter(input.value)[sel]; if (r) run(r); }
+    const shown = [...lastAlsResults, ...filter(input.value)];
+    if (e.key === "ArrowDown") { e.preventDefault(); sel++; paint(shown); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); sel--; paint(shown); }
+    else if (e.key === "Enter") { const r = shown[sel]; if (r) run(r); }
     else if (e.key === "Escape") close();
   });
   document.addEventListener("keydown", (e) => {

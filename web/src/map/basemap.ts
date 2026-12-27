@@ -12,7 +12,7 @@
 
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { HK_CENTER, HK_ZOOM } from "../config.ts";
+import { HK_CENTER } from "../config.ts";
 import { h } from "../lib/dom.ts";
 import { lang, onLangChange } from "../lib/i18n.ts";
 
@@ -24,7 +24,9 @@ export function createMap(container: HTMLElement): maplibregl.Map {
     container,
     style: STYLE_URL,
     center: HK_CENTER,
-    zoom: HK_ZOOM,
+    zoom: 11.4,
+    pitch: 38,
+    bearing: -12,
     minZoom: 8,
     maxZoom: 18,
     attributionControl: false,
@@ -35,7 +37,7 @@ export function createMap(container: HTMLElement): maplibregl.Map {
     // The dark treatment is a paint property in style.json, not a CSS filter:
     // filters would also darken the camera layers drawn above the basemap.
   });
-  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+  map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }), "top-right");
   map.addControl(
     new maplibregl.ScaleControl({ maxWidth: 120, unit: "metric" }),
     "bottom-left",

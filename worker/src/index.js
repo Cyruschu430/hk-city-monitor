@@ -11,6 +11,8 @@
 // GET only. Never forwards client cookies or credentials upstream.
 
 import WHITELIST from "./whitelist.generated.js";
+import { buildPulse, historyKeyFor } from "./pulse.js";
+import { handleMcpRequest } from "./mcp.js";
 
 const ALLOWED_HOSTS = new Set(WHITELIST);
 
@@ -135,7 +137,7 @@ function isLimited(key, limit, now) {
 function corsHeaders(extra = {}) {
   return {
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "*",
     "Access-Control-Max-Age": "86400",
     ...extra,
@@ -409,6 +411,62 @@ function handleConfig3d(env) {
   return json({ wgs84 }, DATA_CACHE_SECONDS);
 }
 
+async function readOrBuildPulse(env, ctx) {
+  // 1) R2 CDN object written by the 1-min Cron (zero upstream calls)
+  if (env && env.PULSE_BUCKET) {
+    try {
+      const obj = await env.PULSE_BUCKET.get("pulse.json");
+      if (obj) return await obj.json();
+    } catch {
+      /* fall through to edge cache / live build */
+    }
+  }
+  // 2) Cloudflare Cache API (60s TTL) when R2 is not bound (forks)
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  const cacheKey = new Request("https://hkcm-internal.invalid/pulse.json", { method: "GET" });
+  if (cache) {
+    const hit = await cache.match(cacheKey);
+    if (hit) return await hit.json();
+  }
+  const pulse = await buildPulse();
+  if (cache) {
+    const res = new Response(JSON.stringify(pulse), {
+      headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=60" },
+    });
+    if (ctx && ctx.waitUntil) ctx.waitUntil(cache.put(cacheKey, res).catch(() => {}));
+  }
+  return pulse;
+}
+
+async function handlePulse(env, ctx) {
+  const pulse = await readOrBuildPulse(env, ctx);
+  return json(pulse, 60);
+}
+
+async function handleHistory(pathname, env) {
+  if (!env || !env.PULSE_BUCKET) {
+    return jsonError(503, "history_unconfigured", "R2 PULSE_BUCKET is not bound — 24h replay unavailable");
+  }
+  const key = pathname.replace(/^\/+/, "");
+  if (key === "history/index.json") {
+    const listed = await env.PULSE_BUCKET.list({ prefix: "history/" });
+    const keys = (listed.objects || []).map((o) => o.key).sort().slice(-96);
+    return json({ v: 2, count: keys.length, keys }, 60);
+  }
+  if (!/^history\/\d{4}-\d{2}-\d{2}\/\d{4}\.json$/.test(key)) {
+    return jsonError(400, "bad_history_key", "expected /history/YYYY-MM-DD/HHmm.json or /history/index.json");
+  }
+  const obj = await env.PULSE_BUCKET.get(key);
+  if (!obj) return jsonError(404, "not_found", `history snapshot missing: ${key}`);
+  return new Response(obj.body, {
+    status: 200,
+    headers: corsHeaders({
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "public, max-age=86400, immutable",
+    }),
+  });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -416,20 +474,54 @@ export default {
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders() });
     }
+    if (url.pathname === "/mcp") {
+      if (request.method !== "POST") {
+        return jsonError(405, "method_not_allowed", "POST JSON-RPC 2.0 to /mcp");
+      }
+      return handleMcpRequest(request, () => readOrBuildPulse(env, ctx), corsHeaders);
+    }
     if (request.method !== "GET") {
       return jsonError(405, "method_not_allowed", "GET only — this is not a general-purpose proxy");
     }
 
+    if (url.pathname.startsWith("/history/")) {
+      return handleHistory(url.pathname, env);
+    }
+
     switch (url.pathname) {
       case "/health":
-        return json({ ok: true, version: env.WORKER_VERSION || "dev", whitelistHosts: ALLOWED_HOSTS.size }, 0);
+        return json({ ok: true, version: env.WORKER_VERSION || "dev", whitelistHosts: ALLOWED_HOSTS.size, hasR2: Boolean(env.PULSE_BUCKET) }, 0);
+      case "/pulse.json":
+        return handlePulse(env, ctx);
       case "/config/3d":
         return handleConfig3d(env);
       case "/proxy":
         return handleProxy(request, ctx);
       default:
-        return jsonError(404, "not_found", "routes: /proxy?url=…, /config/3d, /health");
+        return jsonError(404, "not_found", "routes: /pulse.json, /history/index.json, /mcp, /proxy?url=…, /config/3d, /health");
     }
+  },
+
+  // 1-minute Cron Trigger: consolidates core HKSAR feeds into R2 `pulse.json`
+  // and writes a 15-minute ring-buffer snapshot for the 4D Time-Machine scrubber.
+  async scheduled(controller, env, ctx) {
+    if (!env || !env.PULSE_BUCKET) return;
+    const job = (async () => {
+      const pulse = await buildPulse();
+      const body = JSON.stringify(pulse);
+      await env.PULSE_BUCKET.put("pulse.json", body, {
+        httpMetadata: { contentType: "application/json; charset=utf-8", cacheControl: "public, max-age=45, s-maxage=45" },
+      });
+      const when = new Date(controller?.scheduledTime || Date.now());
+      if (when.getUTCMinutes() % 15 === 0) {
+        const hKey = historyKeyFor(when);
+        await env.PULSE_BUCKET.put(hKey, body, {
+          httpMetadata: { contentType: "application/json; charset=utf-8", cacheControl: "public, max-age=86400, immutable" },
+        });
+      }
+    })();
+    if (ctx && ctx.waitUntil) ctx.waitUntil(job);
+    else await job;
   },
 };
 

@@ -16,7 +16,7 @@
     "check:encoding": "node scripts/check-encoding.mjs src scripts ../data ../sources.json",
     "check:basemap": "node scripts/check-basemap.mjs",
     "check:static": "npm run check:css && npm run check:encoding && npm run check:basemap",
-    "test": "node src/lib/trigger.test.ts && node src/lib/context.test.ts && node src/lib/honesty.test.ts && node src/lib/render.test.ts && node src/lib/parsers.test.ts && node src/lib/sources.test.ts && node src/lib/bus.test.ts",
+    "test": "node src/lib/trigger.test.ts && node src/lib/context.test.ts && node src/lib/honesty.test.ts && node src/lib/render.test.ts && node src/lib/parsers.test.ts && node src/lib/sources.test.ts && node src/lib/bus.test.ts && node src/core/kinetics.test.ts",
     "check:contrast": "node scripts/check-contrast.mjs",
     "check:all": "node scripts/check-all.mjs",
     "check:layout": "node scripts/check-layout.mjs",
@@ -27,15 +27,17 @@
     "check:mobile": "node scripts/measure-mobile.mjs"
   },
   "dependencies": {
-    "maplibre-gl": "^4.7.1"
+    "maplibre-gl": "^5.24.2"
   },
   "devDependencies": {
     "@deck.gl/core": "^9.1.0",
     "@deck.gl/geo-layers": "^9.1.0",
     "@deck.gl/mapbox": "^9.1.0",
     "@loaders.gl/3d-tiles": "^4.3.0",
+    "cesium": "^1.148.1",
     "playwright-core": "^1.63.0",
     "typescript": "^5.9.0",
-    "vite": "^7.0.0"
+    "vite": "^7.0.0",
+    "vite-plugin-static-copy": "^4.1.1"
   }
 }

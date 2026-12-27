@@ -1,0 +1,428 @@
+/* v2.css — HK City Monitor 2.0 Digital Twin chrome (Tri-Layout, Viewpoints, 4D Timeline, PiP, Dossier, Correlation).
+   Reuses tokens from tokens.css so dark, light, and command themes remain harmonious. */
+
+/* ---------- Tri-layout workspace modes ---------- */
+body[data-layout="cinema"] #layout {
+  grid-template-columns: 1fr;
+}
+body[data-layout="cinema"] #panelCol {
+  display: none;
+}
+body[data-layout="kiosk"] #layout {
+  grid-template-columns: 1fr;
+}
+body[data-layout="kiosk"] #panelCol {
+  display: none;
+}
+body[data-layout="kiosk"] #statusbar,
+body[data-layout="kiosk"] .app-foot {
+  display: none;
+}
+
+/* ---------- Cesium 3D Twin mount surface ---------- */
+#cesiumWrap {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: #05070d;
+}
+#cesiumWrap[hidden] {
+  display: none;
+}
+
+/* ---------- Top floating 3D presets & workspace bar ---------- */
+#v2Presets {
+  position: absolute;
+  top: 34px;
+  left: 10px;
+  right: 54px;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  pointer-events: none;
+}
+#v2Presets::-webkit-scrollbar {
+  display: none;
+}
+#v2Presets > * {
+  pointer-events: auto;
+  flex: 0 0 auto;
+}
+
+.v2-pill {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--map-face-line);
+  background: var(--map-face-bg);
+  color: var(--map-face);
+  font-size: 11px;
+  font-weight: 500;
+  backdrop-filter: var(--glass);
+  transition: border-color 0.15s, background 0.15s;
+}
+.v2-pill:hover {
+  border-color: var(--cyan);
+}
+.v2-pill-accent {
+  border-color: rgba(34, 211, 238, 0.5);
+  color: var(--night-accent);
+  font-weight: 600;
+}
+.v2-pill-accent.is-on {
+  background: var(--cyan);
+  color: #05070d;
+  border-color: var(--cyan);
+}
+
+.v2-seg {
+  display: inline-flex;
+  border: 1px solid var(--map-face-line);
+  border-radius: var(--radius-pill);
+  background: var(--map-face-bg);
+  overflow: hidden;
+  backdrop-filter: var(--glass);
+}
+.v2-seg-b {
+  padding: 4px 9px;
+  font-size: 11px;
+  color: var(--map-face-dim);
+}
+.v2-seg-b.is-on {
+  background: rgba(34, 211, 238, 0.18);
+  color: var(--night-accent);
+  font-weight: 600;
+}
+
+.v2-vp-list {
+  display: inline-flex;
+  gap: 4px;
+}
+.v2-vp {
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--map-face-line);
+  background: rgba(5, 8, 13, 0.72);
+  color: var(--map-face-dim);
+  font-size: 11px;
+  backdrop-filter: var(--glass);
+}
+.v2-vp:hover {
+  color: var(--map-face);
+  border-color: var(--hairline-hi);
+}
+
+/* ---------- 4D Time-Machine Scrubber ---------- */
+#v2Timeline {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  width: min(560px, calc(100% - 260px));
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--map-face-line);
+  background: var(--map-face-bg);
+  backdrop-filter: var(--glass);
+  color: var(--map-face);
+  font-size: 11px;
+}
+.tl-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--map-face-line);
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+}
+.tl-btn:hover {
+  border-color: var(--cyan);
+}
+.tl-edge {
+  font-family: var(--font-mono);
+  color: var(--map-face-weak);
+  font-size: 10px;
+}
+.tl-range {
+  flex: 1 1 auto;
+  min-width: 80px;
+  accent-color: var(--cyan);
+}
+.tl-badge {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--ok);
+  white-space: nowrap;
+}
+.tl-badge[data-mode="past"] {
+  color: var(--amber);
+}
+.tl-badge[data-mode="forecast"] {
+  color: var(--night-accent);
+}
+.tl-clock {
+  font-family: var(--font-mono);
+  color: var(--map-face-dim);
+  white-space: nowrap;
+}
+.tl-live {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--map-face-line);
+  font-size: 10px;
+  color: var(--map-face-dim);
+}
+.tl-live.is-on {
+  border-color: var(--ok);
+  color: var(--ok);
+  font-weight: 600;
+}
+
+/* ---------- Pinnable Multi-Cam PiP Wall ---------- */
+#v2PipWall {
+  position: absolute;
+  right: 12px;
+  bottom: 58px;
+  z-index: 14;
+  display: grid;
+  grid-template-columns: repeat(2, 180px);
+  gap: 8px;
+}
+#v2PipWall[hidden] {
+  display: none;
+}
+.pip-card {
+  background: var(--map-face-bg);
+  border: 1px solid var(--map-face-line);
+  border-radius: 8px;
+  overflow: hidden;
+  backdrop-filter: var(--glass);
+  box-shadow: var(--shadow);
+}
+.pip-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--map-face-line);
+}
+.pip-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 10px;
+  color: var(--map-face);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pip-act {
+  font-size: 11px;
+  color: var(--map-face-dim);
+  padding: 0 3px;
+}
+.pip-act:hover {
+  color: #fff;
+}
+.pip-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: #0a1220;
+}
+.pip-card img.is-dead {
+  opacity: 0.25;
+}
+
+/* ---------- 500m Neighbourhood Dossier ---------- */
+#v2Dossier {
+  position: absolute;
+  left: 12px;
+  top: 76px;
+  z-index: 16;
+  width: min(320px, calc(100% - 24px));
+  background: var(--shade);
+  border: 1px solid var(--hairline-hi);
+  border-radius: 12px;
+  padding: 12px;
+  backdrop-filter: var(--glass);
+  box-shadow: var(--shadow);
+}
+#v2Dossier[hidden] {
+  display: none;
+}
+.dos-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.dos-kicker {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--cyan);
+}
+.dos-title {
+  margin: 2px 0;
+  font-size: 14px;
+  color: var(--txt);
+}
+.dos-sub {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--dim);
+}
+.dos-close {
+  font-size: 16px;
+  color: var(--dim);
+  padding: 0 4px;
+}
+.dos-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 10px 0;
+}
+.dos-m {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dos-m span {
+  font-size: 10px;
+  color: var(--dim);
+}
+.dos-m b {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--txt);
+}
+.dos-sec-h {
+  font-size: 11px;
+  color: var(--dim);
+  margin: 6px 0;
+}
+.dos-cams {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dos-cam-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dos-cam-row img {
+  width: 56px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--hairline);
+  flex: 0 0 auto;
+}
+.dos-cam-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.dos-cam-meta b {
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dos-cam-meta span {
+  font-size: 10px;
+  color: var(--dim);
+  font-family: var(--font-mono);
+}
+.dos-pin {
+  font-size: 10px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--hairline-hi);
+  color: var(--txt);
+}
+.dos-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+/* ---------- Deterministic Evidence-First Correlation Strip ---------- */
+#v2Correlations {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 10px 0;
+}
+#v2Correlations:empty {
+  display: none;
+}
+.corr-card {
+  border: 1px solid var(--hairline);
+  border-left: 3px solid var(--amber);
+  border-radius: 8px;
+  padding: 7px 10px;
+  background: var(--panel);
+  font-size: 11px;
+}
+.corr-card.is-alert {
+  border-left-color: var(--alert);
+}
+.corr-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.corr-summary {
+  margin: 3px 0;
+  color: var(--dim);
+}
+.corr-ev {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--faint);
+}
+
+/* ---------- Status bar 18-district selector ---------- */
+.dist-sel {
+  background: transparent;
+  color: var(--txt);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-size: 11px;
+}
+
+@media (max-width: 880px) {
+  #v2Timeline {
+    width: calc(100% - 20px);
+    bottom: 8px;
+  }
+  #v2PipWall {
+    display: none;
+  }
+  .v2-vp-list {
+    display: none;
+  }
+}

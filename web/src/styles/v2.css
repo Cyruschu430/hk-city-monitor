@@ -58,6 +58,9 @@ body[data-engine="cesium"] .landsd-badge {
 .lyr-key[hidden] {
   display: none;
 }
+.layer-control {
+  z-index: 15;
+}
 
 /* ---------- Dark translucent MapLibre attribution bar (matches LandsD badge) ---------- */
 .maplibregl-ctrl.maplibregl-ctrl-attrib,

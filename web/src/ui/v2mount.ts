@@ -306,8 +306,10 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   const gevHud = createGevHud({
     mapWrap,
     onLockNextAircraft: () => {
-      const airborne = aircraftTracks.filter((tr) => !tr.onGround && deadReckonGps(tr, Date.now()).ageS <= 1800);
-      const pool = airborne.length > 0 ? airborne : aircraftTracks;
+      const inHk = (tr: GpsTrack) => tr.lat >= 22.05 && tr.lat <= 22.62 && tr.lon >= 113.75 && tr.lon <= 114.5;
+      const hkAirborne = aircraftTracks.filter((tr) => inHk(tr) && !tr.onGround);
+      const hkAny = aircraftTracks.filter(inHk);
+      const pool = hkAirborne.length > 0 ? hkAirborne : hkAny.length > 0 ? hkAny : aircraftTracks;
       if (pool.length === 0) {
         showNotice(lang() === "tc" ? "暫無區內實時航機可供鎖定" : "No live aircraft currently in range to lock");
         return;

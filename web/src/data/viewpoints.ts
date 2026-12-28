@@ -12,7 +12,7 @@ export const VIEWPOINTS: Viewpoint[] = [
   {
     id: "harbour",
     label: { tc: "維港天際", en: "Harbour" },
-    pose: { lat: 22.2895, lon: 114.1655, zoom: 13.8, pitch: 56, bearing: -24, altitudeM: 2100 },
+    pose: { lat: 22.2905, lon: 114.1675, zoom: 13.4, pitch: 54, bearing: -20, altitudeM: 3100 },
   },
   {
     id: "peak",

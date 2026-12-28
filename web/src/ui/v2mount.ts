@@ -16,6 +16,7 @@ import { estimateMtrTrains, type MtrSchedule, type MtrStationsData } from "../li
 import * as Bus from "../lib/bus.ts";
 import { HK_DISTRICTS } from "../data/hk_districts.ts";
 import { VIEWPOINTS } from "../data/viewpoints.ts";
+import { classifyMtrSection } from "../data/mtr_elevation.ts";
 import {
   estimateHarbourFerries,
   fairwaysToGeoJson,
@@ -24,6 +25,13 @@ import {
 } from "../data/harbour_fairways.ts";
 import { registerGlyphs } from "../map/symbols.ts";
 import type { LiveTrafficController } from "../map/trafficRoads.ts";
+import { createWeatherCloudsController } from "../map/weatherClouds.ts";
+import {
+  advanceAlongRoad,
+  createRoadSnapper,
+  type RoadSnapResult,
+  type RoadSnapper,
+} from "../lib/roadSnap.ts";
 import { cameraFovPolygon, cameraOrientation } from "../core/cameraMeta.ts";
 import {
   createTwinStore,
@@ -248,6 +256,9 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   else panelCol.prepend(corrEl);
 
   const harbourCtrl = attachHarbourOverlays(map, () => Date.now() + store.get().time.offsetMin * 60_000);
+  const weatherCloudsCtrl = createWeatherCloudsController(map);
+  let roadSnapper: RoadSnapper = createRoadSnapper(null);
+  let snappedBusStates: { base: Transit3dVehicle; snap: RoadSnapResult }[] = [];
 
   let latestPulse: PulseSnapshot | null = null;
   let latestMicroclimate: { place: string; value: number }[] = [];
@@ -408,17 +419,41 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     const elapsedMin = (Date.now() - mtrLiveCache.fetchedAt) / 60_000;
     const adjusted = mtrLiveCache.schedules.map((s) => ({ ...s, ttnt: Math.max(0, s.ttnt - elapsedMin) }));
     const est = estimateMtrTrains(adjusted, mtrLiveCache.mtr);
-    latest3dTrains = est.map((t) => ({
-      id: t.id,
-      title: `${t.line} 往${t.dest_tc || t.dest}`,
-      subtitle: `${t.line} · 往 ${t.dest_tc || t.dest} (${t.ttnt.toFixed(1)}m) [推算]`,
-      lat: t.lat,
-      lon: t.lon,
-      bearingDeg: t.heading,
-      speedKmh: 55,
-    }));
+    const tc = lang() === "tc";
+    latest3dTrains = est.map((t) => {
+      const elev = classifyMtrSection(t.line, t.fromSta, t.toSta);
+      return {
+        id: t.id,
+        title: `${t.line} 往${t.dest_tc || t.dest}`,
+        subtitle: `${t.line} · ${tc ? elev.labelTc : elev.labelEn} · 往 ${t.dest_tc || t.dest} (${t.ttnt.toFixed(1)}m) [推算]`,
+        lat: t.lat,
+        lon: t.lon,
+        altM: elev.altM,
+        bearingDeg: t.heading,
+        speedKmh: 55,
+        underground: elev.underground,
+        gradeLabel: tc ? elev.labelTc : elev.labelEn,
+      };
+    });
     gevHud.setVitals({ trains: latest3dTrains.length });
     cesiumHandle?.updateTrains(latest3dTrains);
+  };
+
+  const tick3dBuses = (dtSec = 1.5) => {
+    if (snappedBusStates.length === 0) return;
+    latest3dBuses = snappedBusStates.map((entry) => {
+      entry.snap = advanceAlongRoad(entry.snap, dtSec, entry.base.speedKmh ?? 28);
+      return {
+        ...entry.base,
+        lat: entry.snap.lat,
+        lon: entry.snap.lon,
+        bearingDeg: entry.snap.bearingDeg,
+        speedKmh: entry.snap.speedKmh ?? entry.base.speedKmh ?? 28,
+        roadName: entry.snap.roadName,
+        snapped: entry.snap.snapped,
+      };
+    });
+    cesiumHandle?.updateBuses(latest3dBuses);
   };
 
   const refresh3dBuses = async () => {
@@ -435,15 +470,24 @@ export function mountV2(deps: V2MountDeps): V2Handle {
         if (r.status === "fulfilled") allEtas.push(...r.value);
       }
       const pos = Bus.estimatePositions(allEtas, data);
-      latest3dBuses = pos.map((p, i) => ({
-        id: `${p.co}-${p.route}-${i}`,
-        title: `${p.co} ${p.route}`,
-        subtitle: `下站：${p.nextStop} (${Math.round(p.etaMin)}m) [推算]`,
-        lat: p.lat,
-        lon: p.lng,
-        bearingDeg: p.bearing,
-        speedKmh: 28,
-      }));
+      snappedBusStates = pos.map((p, i) => {
+        const snap = roadSnapper.snap(p.lat, p.lng, p.bearing, 145);
+        const speedKmh = snap.speedKmh ?? 28;
+        const base: Transit3dVehicle = {
+          id: `${p.co}-${p.route}-${i}`,
+          title: `${p.co} ${p.route}`,
+          subtitle: `${snap.roadName ? `${snap.roadName} · ` : ""}下站：${p.nextStop} (${Math.round(p.etaMin)}m) [推算]`,
+          lat: snap.lat,
+          lon: snap.lon,
+          altM: 3.5,
+          bearingDeg: snap.bearingDeg,
+          speedKmh,
+          roadName: snap.roadName,
+          snapped: snap.snapped,
+        };
+        return { base, snap };
+      });
+      latest3dBuses = snappedBusStates.map((e) => e.base);
       gevHud.setVitals({ buses: latest3dBuses.length });
       cesiumHandle?.updateBuses(latest3dBuses);
     } catch {
@@ -537,11 +581,29 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   });
 
   deps.trafficCtrl.onUpdate((fc, summary) => {
+    roadSnapper = createRoadSnapper(fc);
+    if (snappedBusStates.length > 0) {
+      // Re-snap active buses onto freshly updated TD road network & live road speeds!
+      for (const entry of snappedBusStates) {
+        const resnap = roadSnapper.snap(entry.snap.lat, entry.snap.lon, entry.snap.bearingDeg, 145);
+        if (resnap.snapped) {
+          entry.snap = resnap;
+          entry.base.roadName = resnap.roadName;
+          entry.base.snapped = true;
+        }
+      }
+      tick3dBuses(0);
+    }
     gevHud.setVitals({ roadSegments: summary.drawn, roadSlow: summary.slow });
     if (deps.trafficCtrl.isVisible()) {
       cesiumHandle?.setLiveTrafficRoads(fc);
     }
     recomputeCityBrain();
+  });
+
+  weatherCloudsCtrl.onChange((st) => {
+    cesiumHandle?.setWeatherClouds(st);
+    presets.sync();
   });
 
   const applyPulseSnapshot = (snap: PulseSnapshot) => {
@@ -658,6 +720,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       cesiumHandle.setClockOffsetMinutes(store.get().time.offsetMin);
       cesiumHandle.setMicroclimateTemps(latestMicroclimate);
       cesiumHandle.setBrainInsights(latestBrainInsights, activeBrainFocusId);
+      cesiumHandle.setWeatherClouds(weatherCloudsCtrl.getState());
       const latestRoads = deps.trafficCtrl.getLatest();
       if (latestRoads && deps.trafficCtrl.isVisible()) {
         cesiumHandle.setLiveTrafficRoads(latestRoads.fc);
@@ -666,7 +729,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       gevHud.setVitals({ aircraft: aircraftTracks.length });
       cesiumHandle.updateAircraft(aircraftTracks);
 
-      // Hydrate live 3D MTR trains & HK double-decker buses in background!
+      // Hydrate live 3D MTR trains & road-snapped HK double-decker buses in background!
       if (latest3dTrains.length > 0) cesiumHandle.updateTrains(latest3dTrains);
       else void refresh3dTrains();
       if (latest3dBuses.length > 0) cesiumHandle.updateBuses(latest3dBuses);
@@ -677,6 +740,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
           if (store.get().engine === "cesium" && cesiumHandle) {
             if (aircraftTracks.length > 0) cesiumHandle.updateAircraft(aircraftTracks);
             tick3dTrains();
+            tick3dBuses(1.5);
             const cur = gevHud.getLocked();
             if (cur) {
               const refreshed = cesiumHandle.getAssetsByKind(cur.kind).find((x) => x.id === cur.id);
@@ -830,6 +894,25 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       cesiumHandle.setOrbit(!cesiumHandle.isOrbiting());
     },
     isOrbitOn: () => Boolean(cesiumHandle?.isOrbiting()),
+    onToggleClouds: () => {
+      const next = !weatherCloudsCtrl.isVisible();
+      void weatherCloudsCtrl.setVisible(next).then(() => {
+        if (next) {
+          const tc = lang() === "tc";
+          showNotice(
+            tc
+              ? "已疊加 NASA Himawari-9 紅外線衛星雲圖 + RainViewer 實時降雨雷達（縮小視角可檢視南海及台灣颱風雲系）"
+              : "Overlayed NASA Himawari-9 IR Satellite Clouds + RainViewer Live Radar (zoom out for South China Sea / typhoon view)",
+          );
+        }
+      });
+    },
+    isCloudsOn: () => weatherCloudsCtrl.isVisible(),
+    onToggleFlow: () => {
+      if (!cesiumHandle) return;
+      cesiumHandle.setTrafficFlow(!cesiumHandle.isTrafficFlowOn());
+    },
+    isFlowOn: () => Boolean(cesiumHandle?.isTrafficFlowOn()),
     onNearMe,
     getCanvas: () => (store.get().engine === "cesium" ? cesiumWrap.querySelector("canvas") : map.getCanvas()),
   });
@@ -840,6 +923,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     onChange: async (cursor) => {
       cesiumHandle?.setClockOffsetMinutes(cursor.offsetMin);
       harbourCtrl.refreshFerries();
+      weatherCloudsCtrl.setTimelineOffset(cursor.offsetMin);
       if (cursor.mode === "past" && cursor.historyKey) {
         const snap = await fetchHistorySnapshot(cursor.historyKey);
         if (snap) applyPulseSnapshot(snap);
@@ -892,6 +976,8 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     } else if ((e.key === "o" || e.key === "O") && cesiumHandle) {
       cesiumHandle.setOrbit(!cesiumHandle.isOrbiting());
       presets.sync();
+    } else if (e.key === "c" || e.key === "C") {
+      void weatherCloudsCtrl.setVisible(!weatherCloudsCtrl.isVisible());
     }
   });
 

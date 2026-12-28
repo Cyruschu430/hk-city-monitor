@@ -20,6 +20,9 @@ export interface TrackedAsset {
   bearingDeg: number;
   speedKmh: number | null;
   verticalFpm?: number;
+  underground?: boolean;
+  gradeLabel?: string;
+  roadName?: string;
   estimated: boolean;
   frozen?: boolean;
   ageS?: number;

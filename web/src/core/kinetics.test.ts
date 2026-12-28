@@ -6,6 +6,8 @@ import { ferryWakesToGeoJson, estimateHarbourFerries } from "../data/harbour_fai
 import { detectCorrelations } from "../lib/correlation.ts";
 import { buildLiveTrafficGeoJson, parseIrnSpeedXml } from "../lib/trafficSpeed.ts";
 import { analyzeCityBrain, geocodeHkIncident } from "../lib/spatialBrain.ts";
+import { advanceAlongRoad, createRoadSnapper } from "../lib/roadSnap.ts";
+import { classifyMtrSection } from "../data/mtr_elevation.ts";
 import type { PulseSnapshot } from "../lib/pulse.ts";
 
 const t0 = 1_700_000_000_000;
@@ -193,5 +195,46 @@ assert.equal(liveRoads.summary.slow, 1);
 assert.equal(liveRoads.summary.busy, 1);
 assert.equal(liveRoads.summary.smooth, 1);
 assert.equal((liveRoads.fc.features[0]!.properties as Record<string, unknown>)["color"], "#ff3b5c");
+
+// 9. Road-network snapping & polyline advancement (vehicles align to TD road centerline & travel direction)
+const roadSnapper = createRoadSnapper({
+  type: "FeatureCollection",
+  features: [
+    {
+      type: "Feature",
+      geometry: { type: "LineString", coordinates: [[114.170, 22.300], [114.170, 22.305]] }, // Due North (0°) Nathan Rd
+      properties: { id: "nathan-n", tc: "彌敦道", speed: 36 },
+    },
+    {
+      type: "Feature",
+      geometry: { type: "LineString", coordinates: [[114.168, 22.302], [114.172, 22.302]] }, // Due East (90°) cross-street
+      properties: { id: "jordan-e", tc: "佐敦道", speed: 24 },
+    },
+  ],
+});
+// Bus heading North (5°), slightly off Nathan Rd centerline (~30m East): must snap to Nathan Rd (0°), NOT Jordan Rd (90°)
+const busSnap = roadSnapper.snap(22.3021, 114.1703, 5);
+assert.equal(busSnap.snapped, true);
+assert.equal(busSnap.roadName, "彌敦道");
+assert.ok(Math.abs(busSnap.lon - 114.170) < 1e-4, "must project onto Nathan Rd centerline");
+assert.ok(busSnap.bearingDeg < 2 || busSnap.bearingDeg > 358, `expected ~0° North tangent, got ${busSnap.bearingDeg}`);
+const busMoved = advanceAlongRoad(busSnap, 5); // 5s at 36 km/h = +50m North
+assert.ok(busMoved.lat > busSnap.lat + 0.0003, "must advance North along snapped road polyline");
+
+// 10. MTR real-world track grade classification (underground vs elevated viaduct vs surface vs Tsing Ma Bridge)
+const islCentral = classifyMtrSection("ISL", "CEN", "ADM");
+assert.equal(islCentral.underground, true);
+assert.ok(islCentral.altM < 0, "Central-Admiralty must be underground");
+const ktlViaduct = classifyMtrSection("KTL", "KOB", "NTK");
+assert.equal(ktlViaduct.underground, false);
+assert.equal(ktlViaduct.grade, "elevated");
+const ealSurface = classifyMtrSection("EAL", "SHT", "FOT");
+assert.equal(ealSurface.underground, false);
+assert.equal(ealSurface.grade, "surface");
+const ealBeaconHill = classifyMtrSection("EAL", "KOT", "TAW");
+assert.equal(ealBeaconHill.underground, true, "Beacon Hill Tunnel must be underground");
+const tclTsingMa = classifyMtrSection("TCL", "TSY", "SUN");
+assert.equal(tclTsingMa.underground, false);
+assert.ok(tclTsingMa.altM >= 40, "Tsing Ma Bridge deck must be elevated");
 
 console.log("kinetics.test.ts: ALL PASS");

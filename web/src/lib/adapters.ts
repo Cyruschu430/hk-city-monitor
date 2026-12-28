@@ -18,6 +18,18 @@ import { liveThumb, probeLive } from "./live.ts";
 import { hkToday } from "./format.ts";
 import type { PanelData, StatusCell } from "./render.ts";
 import * as Bus from "./bus.ts";
+import { createRoadSnapper, type RoadSnapper } from "./roadSnap.ts";
+
+let _busRoadSnapperPromise: Promise<RoadSnapper> | null = null;
+function loadBusRoadSnapper(): Promise<RoadSnapper> {
+  if (!_busRoadSnapperPromise) {
+    _busRoadSnapperPromise = fetch("data/traffic_roads.geojson")
+      .then((r) => (r.ok ? (r.json() as Promise<GeoJSON.FeatureCollection>) : null))
+      .then((fc) => createRoadSnapper(fc))
+      .catch(() => createRoadSnapper(null));
+  }
+  return _busRoadSnapperPromise;
+}
 
 export interface AdapterResult {
   data: PanelData;
@@ -792,19 +804,26 @@ const ADAPTERS: Record<string, Adapter> = {
       if (r.status === "fulfilled") allEtas.push(...r.value);
     }
 
-    const positions = Bus.estimatePositions(allEtas, data);
-    const features = positions.map((p) => ({
-      type: "Feature" as const,
-      geometry: { type: "Point" as const, coordinates: [p.lng, p.lat] },
-      properties: {
-        route: p.route,
-        co: p.co,
-        nextStop: p.nextStop,
-        etaMin: Math.round(p.etaMin),
-        bearing: p.bearing,
-        color: Bus.COMPANIES.find((c) => c.id === p.co)?.color ?? "#666666",
-      },
-    }));
+    const [positions, snapper] = await Promise.all([
+      Promise.resolve(Bus.estimatePositions(allEtas, data)),
+      loadBusRoadSnapper(),
+    ]);
+    const features = positions.map((p) => {
+      const snapped = snapper.snap(p.lat, p.lng, p.bearing, 145);
+      return {
+        type: "Feature" as const,
+        geometry: { type: "Point" as const, coordinates: [snapped.lon, snapped.lat] },
+        properties: {
+          route: p.route,
+          co: p.co,
+          nextStop: p.nextStop,
+          roadName: snapped.roadName ?? "",
+          etaMin: Math.round(p.etaMin),
+          bearing: snapped.bearingDeg,
+          color: Bus.COMPANIES.find((c) => c.id === p.co)?.color ?? "#666666",
+        },
+      };
+    });
 
     return {
       data: {

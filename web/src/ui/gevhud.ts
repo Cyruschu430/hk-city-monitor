@@ -147,11 +147,19 @@ export function createGevHud(deps: GevHudDeps): GevHudHandle {
     const tc = lang() === "tc";
     const kickerText = locked.frozen
       ? "TARGET LOCK · FROZEN (>60S)"
-      : locked.estimated
+      : locked.underground
         ? tc
-          ? "TARGET LOCK · 班次推算 [ESTIMATED]"
-          : "TARGET LOCK · ESTIMATED"
-        : "TARGET LOCK · LIVE TELEMETRY";
+          ? "TARGET LOCK · 地下隧道 X-RAY 透視"
+          : "TARGET LOCK · SUBTERRANEAN X-RAY"
+        : locked.roadName
+          ? tc
+            ? `TARGET LOCK · 路網對齊 (${locked.roadName})`
+            : `TARGET LOCK · ROAD-SNAPPED (${locked.roadName})`
+          : locked.estimated
+            ? tc
+              ? "TARGET LOCK · 班次推算 [ESTIMATED]"
+              : "TARGET LOCK · ESTIMATED"
+            : "TARGET LOCK · LIVE TELEMETRY";
 
     const chaseBtns: [ChaseCamMode, string][] = [
       ["orbit", tc ? "3D 環繞" : "Orbit"],
@@ -185,7 +193,16 @@ export function createGevHud(deps: GevHudDeps): GevHudHandle {
         "div",
         { class: "tlk-grid" },
         h("div", { class: "tlk-m" }, h("span", {}, tc ? "速度" : "SPEED"), h("b", {}, locked.speedKmh !== null ? `${locked.speedKmh} km/h` : "—")),
-        h("div", { class: "tlk-m" }, h("span", {}, tc ? "航向 / 高度" : "HDG / ALT"), h("b", {}, `${normHdg(locked.bearingDeg)}° · ${Math.round(locked.altM)} m`)),
+        h(
+          "div",
+          { class: "tlk-m" },
+          h("span", {}, tc ? "航向 / 高度" : "HDG / ALT"),
+          h(
+            "b",
+            {},
+            `${normHdg(locked.bearingDeg)}° · ${locked.altM < 0 ? `${Math.round(locked.altM)}m` : `${Math.round(locked.altM)}m`}${locked.gradeLabel ? ` (${locked.gradeLabel})` : ""}`,
+          ),
+        ),
         h("div", { class: "tlk-m" }, h("span", {}, tc ? "實時坐標" : "COORDS"), h("b", {}, `${locked.lat.toFixed(4)}, ${locked.lon.toFixed(4)}`)),
         h(
           "div",

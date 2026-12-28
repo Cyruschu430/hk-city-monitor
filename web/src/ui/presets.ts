@@ -21,6 +21,10 @@ export interface PresetsBarDeps {
   is3dCamsOn(): boolean;
   onToggleOrbit(): void;
   isOrbitOn(): boolean;
+  onToggleClouds(): void;
+  isCloudsOn(): boolean;
+  onToggleFlow(): void;
+  isFlowOn(): boolean;
   onNearMe(): void;
   getCanvas(): HTMLCanvasElement | null;
 }
@@ -153,6 +157,40 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
           )
         : null;
 
+    const flowBtn =
+      st.engine === "cesium"
+        ? h(
+            "button",
+            {
+              class: `v2-pill${deps.isFlowOn() ? " is-hud-on" : ""}`,
+              type: "button",
+              title: tc ? "開關 3D 實時路網長曝光車流光軌" : "Toggle 3D live speed-driven traffic light trails",
+              onclick: () => {
+                deps.onToggleFlow();
+                render();
+              },
+            },
+            tc ? "光軌" : "Flow",
+          )
+        : null;
+
+    const cloudsBtn = h(
+      "button",
+      {
+        class: `v2-pill${deps.isCloudsOn() ? " is-hud-on" : ""}`,
+        type: "button",
+        "aria-pressed": String(deps.isCloudsOn()),
+        title: tc
+          ? "疊加 NASA Himawari-9 紅外線颱風雲圖 + RainViewer 實時降雨雷達（快捷鍵 C）"
+          : "Overlay NASA Himawari-9 IR Typhoon Clouds + RainViewer Live Radar (Shortcut: C)",
+        onclick: () => {
+          deps.onToggleClouds();
+          render();
+        },
+      },
+      tc ? "雲圖/雷達" : "Clouds/Radar",
+    );
+
     const brainCnt = deps.getBrainCount();
     const brainBtn = h(
       "button",
@@ -279,9 +317,10 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
 
     root.append(engineBtn);
     if (meshBtn) root.append(meshBtn);
+    if (flowBtn) root.append(flowBtn);
     if (cam3dBtn) root.append(cam3dBtn);
     if (orbitBtn) root.append(orbitBtn);
-    root.append(layoutWrap, brainBtn, hudBtn, nearBtn);
+    root.append(cloudsBtn, layoutWrap, brainBtn, hudBtn, nearBtn);
     if (speedChip) root.append(speedChip);
     root.append(vps, share16, share916);
   };

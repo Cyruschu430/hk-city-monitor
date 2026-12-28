@@ -73,6 +73,7 @@ export function createDossier(
   root: HTMLElement,
   cameras: { td: Camera[]; hko: Camera[] },
   store: TwinStore,
+  onOpen?: () => void,
 ): DossierHandle {
   const close = () => {
     root.hidden = true;
@@ -84,6 +85,7 @@ export function createDossier(
   });
 
   const open = (target: DossierTarget) => {
+    onOpen?.();
     const tc = lang() === "tc";
     const allCams = [...cameras.td, ...cameras.hko];
     const nearest = allCams
@@ -141,10 +143,12 @@ export function createDossier(
               ? tc ? "已釘選" : "Pinned"
               : tc ? "釘選 PiP" : "Pin PiP",
           );
+          const imgEl = h("img", { src, alt: cam.name, loading: "lazy" }) as HTMLImageElement;
+          imgEl.addEventListener("error", () => imgEl.classList.add("is-dead"));
           return h(
             "div",
             { class: "dos-cam-row" },
-            h("img", { src, alt: cam.name, loading: "lazy" }),
+            imgEl,
             h(
               "div",
               { class: "dos-cam-meta" },

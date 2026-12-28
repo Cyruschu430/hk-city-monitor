@@ -133,12 +133,12 @@ const RAIL_LAYERS: { id: string; label: { tc: string; en: string }; on?: boolean
   // data/aircraft.json, so api.adsb.lol's block on cloud egress is no longer in the path.
   { id: "aircraft", label: { tc: "航機（社群 ADS-B）", en: "Aircraft (community ADS-B)" }, on: true },
   // Estimated, not GPS: MTR publishes no vehicle positions, so these dots are
-  // interpolated from next-train ETAs. OFF by default so a reader turns it on
-  // deliberately rather than mistaking an estimate for a fix.
-  { id: "mtr_trains", label: { tc: "港鐵列車（推算）", en: "MTR trains (estimated)" }, on: true },
-  // Reference network under the train layer — the reader turns this on to read the
-  // moving trains against the lines they run on. ON by default in v2.0 Living Overview.
-  { id: "mtr_lines", label: { tc: "港鐵路線", en: "MTR lines" }, on: true },
+  // interpolated from next-train ETAs. OFF by default so overview stays clean and
+  // avoids cold-boot schedule bursts against rt.data.gov.hk.
+  { id: "mtr_trains", label: { tc: "港鐵列車（推算）", en: "MTR trains (estimated)" }, on: false },
+  // Station-to-station schematic chords — OFF by default on 3D vector skyline;
+  // reader turns it on alongside mtr_trains when inspecting rail lines.
+  { id: "mtr_lines", label: { tc: "港鐵路線", en: "MTR lines" }, on: false },
   // 「（模式格網）」 is not decoration. This layer is Open-Meteo MODEL output, and
   // `weather_stations` one row below is the OBSERVED counterpart — two layers with
   // the same subject and different epistemics, one click apart. The rail label is
@@ -210,6 +210,7 @@ const RAIL_LAYERS: { id: string; label: { tc: string; en: string }; on?: boolean
   // control_points are VERTICAL-driven by design, and turning them on here would fight the
   // config-not-code architecture the verticals exist to prove.
   { id: "rain_nowcast", label: { tc: "降雨臨近預報", en: "Rain nowcast" }, on: false },
+  { id: "landsd_topo", label: { tc: "地政總署地形圖", en: "LandsD topographic" }, on: false },
   { id: "imagery", label: { tc: "航拍底圖", en: "Aerial basemap" }, on: false },
   // Keyless Esri bases. A basemap is a choice, not a layer: these switch the
   // base under everything, and setBasemap() keeps them mutually exclusive.
@@ -238,56 +239,6 @@ async function boot(): Promise<void> {
   createFooter(document.body);
   const mapEl = document.getElementById("map")!;
   const hudEl = document.getElementById("mapHud")!;
-  // The 3D switch: a button in Map View that loads the territory's official 3D tileset.
-  // The tileset is 12.2M triangles, so the deck.gl overlay AND the tileset URL both sit behind the
-  // dynamic import inside map/overlays3d.ts - turning this on is the only thing that fetches
-  // either, and measure:boot fails if a 3D chunk ever reaches the critical path.
-  // LOCKED for phase-one: 3D is still internal testing, so the switch is
-  // present (moved under the zoom control) but disabled — remove `disabled` to reopen it.
-  const btn3d = h("button", { class: "btn-3d", type: "button", "aria-pressed": "false", disabled: true }, "3D");
-  let on3d = false;
-  let busy3d = false;
-  // State is carried by the LABEL as well as the outline: colour alone would leave the button
-  // saying the same word in both states, on a face where colour is the one thing the reader may
-  // not be able to see.
-  const sync3d = () => {
-    const tc = lang() === "tc";
-    btn3d.textContent = on3d ? (tc ? "3D 開" : "3D ON") : "3D";
-    btn3d.setAttribute("aria-pressed", String(on3d));
-    btn3d.title = tc
-      ? "3D 建築圖層（Phase 1 內部測試中，暫未開放）"
-      : "3D buildings layer (phase-one internal testing, not open yet)";
-  };
-  btn3d.addEventListener("click", async () => {
-    if (busy3d) return;
-    busy3d = true;
-    btn3d.classList.add("busy");
-    try {
-      const { toggle3d } = await import("./map/overlays3d.ts");
-      await toggle3d(map, !on3d);
-      on3d = !on3d;
-    } catch (err) {
-      // Never a blank scene: the failure says what failed, on the map face, for long enough to
-      // read. A tileset that lands in an error state is a working monitor; one that silently
-      // draws nothing looks like the button is broken.
-      on3d = false;
-      const why = err instanceof Error ? err.message : String(err);
-      const tc = lang() === "tc";
-      const msg = h("div", { class: "btn-3d-msg" },
-        (tc ? "3D 圖層開唔到：" : "3D layer failed: ") + why);
-      hudEl.append(msg);
-      window.setTimeout(() => msg.remove(), 9000);
-      btn3d.classList.add("err");
-      window.setTimeout(() => btn3d.classList.remove("err"), 9000);
-    } finally {
-      busy3d = false;
-      btn3d.classList.remove("busy");
-      sync3d();
-    }
-  });
-  sync3d();
-  onLangChange(() => sync3d());
-  hudEl.append(btn3d);
   const drawerEl = document.getElementById("drawer")!;
   const panelTabsEl = document.getElementById("panelTabs")!;
   const panelRestoreEl = document.getElementById("panelRestore")!;
@@ -420,8 +371,14 @@ async function boot(): Promise<void> {
         return ["cameras-td-cluster", "cameras-td-count", "cameras-td-point"];
       case "cameras_hko":
         return ["cameras-hko-cluster", "cameras-hko-count", "cameras-hko-point"];
+      case "landsd_topo":
+        return ["landsd-topo"];
       case "imagery":
         return ["landsd-imagery"];
+      case "esri_topo":
+        return ["esri-topo"];
+      case "esri_gray":
+        return ["esri-gray"];
       default: {
         const def = registry.layers.find((l) => l.id === id);
         return def ? mapIdsFor(def) : [];
@@ -699,7 +656,7 @@ async function boot(): Promise<void> {
   const LAYER_VERSION_KEY = "hkcm.layers.version";
   /** Bump this whenever the default layer set changes — stale localStorage state
       gets wiped instead of overriding the new defaults. */
-  const LAYER_VERSION = "2026-12-27-v2-living-overview";
+  const LAYER_VERSION = "2026-12-27-v2.1-clean-3d";
   const DEFAULT_ON = RAIL_LAYERS.filter((l) => l.on).map((l) => l.id).sort().join(",");
   const isRailLayer = (id: string): boolean => RAIL_LAYERS.some((l) => l.id === id);
 
@@ -728,6 +685,7 @@ async function boot(): Promise<void> {
     const on = RAIL_LAYERS.map((l) => l.id).filter((id) => layerOn.has(id)).sort();
     try {
       localStorage.setItem(LAYER_KEY, JSON.stringify(on));
+      localStorage.setItem(LAYER_VERSION_KEY, LAYER_VERSION);
     } catch {
       /* non-persistent is acceptable; the toggle still works for the session */
     }
@@ -929,15 +887,27 @@ async function boot(): Promise<void> {
             if (map.getLayer(lid)) map.setLayoutProperty(lid, "visibility", on ? "visible" : "none");
           }
           break;
+        case "landsd_topo":
         case "imagery":
-          setBasemap(map, on ? "imagery" : "topo");
-          break;
         case "esri_topo":
-          setBasemap(map, on ? "esri-topo" : "topo");
+        case "esri_gray": {
+          const BASEMAP_MAP = {
+            landsd_topo: "topo",
+            imagery: "imagery",
+            esri_topo: "esri-topo",
+            esri_gray: "esri-gray",
+          } as const;
+          if (on) {
+            for (const other of Object.keys(BASEMAP_MAP)) {
+              if (other !== id) layerOn.delete(other);
+            }
+            layerControl.syncRail([...layerOn]);
+            setBasemap(map, BASEMAP_MAP[id]);
+          } else {
+            setBasemap(map, "vector");
+          }
           break;
-        case "esri_gray":
-          setBasemap(map, on ? "esri-gray" : "topo");
-          break;
+        }
         case "rain_nowcast": {
           // Same layers.json definition the 颱風模式 vertical uses — one
           // definition, one renderer, whether the user or the config asked.
@@ -1090,8 +1060,12 @@ async function boot(): Promise<void> {
   // `want || l.on` guard rotted when the default-ON set became empty).
   // The basemap switches (imagery / esri_*) are safe to replay: createMap()
   // already starts on `topo`, so their "off" is the same no-op as boot.
+  const BASEMAP_IDS = new Set(["landsd_topo", "imagery", "esri_topo", "esri_gray"]);
   const replayLayerState = (): void => {
-    for (const l of RAIL_LAYERS) void toggleLayer(l.id, layerOn.has(l.id));
+    for (const l of RAIL_LAYERS) {
+      if (BASEMAP_IDS.has(l.id) && !layerOn.has(l.id)) continue;
+      void toggleLayer(l.id, layerOn.has(l.id));
+    }
   };
   // The camera layers attach on the map's `load` event (cameras.ts — the `load`
   // event is the only honest signal that the style has landed), so replaying
@@ -1105,6 +1079,7 @@ async function boot(): Promise<void> {
     mapWrap: mapEl.parentElement ?? mapEl,
     panelCol: document.getElementById("panelCol")!,
     cameras,
+    onDossierOpen: () => layerControl.collapse(),
     onOpenCamera: (cam) => {
       focusHud.show(cam);
       drawer.openCamera(cam);

@@ -72,12 +72,12 @@ export interface TwinState {
 }
 
 export const HK_DEFAULT_POSE: CameraPose = {
-  lat: 22.2995,
-  lon: 114.1725,
-  zoom: 11.4,
-  pitch: 38,
-  bearing: -12,
-  altitudeM: 6500,
+  lat: 22.2935,
+  lon: 114.1695,
+  zoom: 12.7,
+  pitch: 46,
+  bearing: -16,
+  altitudeM: 2800,
 };
 
 /** Approximate Web Mercator zoom -> camera altitude in metres at Hong Kong latitude (22.3°N). */
@@ -145,7 +145,7 @@ export function readInitialTwinState(search = typeof location !== "undefined" ? 
         : view === "3d"
           ? "cinema"
           : "split",
-    meshMode: mesh === "building" ? "building" : "tilemodel",
+    meshMode: mesh === "tilemodel" ? "tilemodel" : "building",
     camera,
     time: { mode: "live", offsetMin: 0 },
     scope: { kind: scopeKind, district: savedDistrict, route: savedRoute, routeLabel: savedRouteLabel },
@@ -166,7 +166,7 @@ export function encodeTwinUrl(state: TwinState, baseHref = location.href): strin
   else url.searchParams.delete("view");
   if (state.layout !== "split") url.searchParams.set("layout", state.layout);
   else url.searchParams.delete("layout");
-  if (state.meshMode !== "tilemodel") url.searchParams.set("mesh", state.meshMode);
+  if (state.meshMode !== "building") url.searchParams.set("mesh", state.meshMode);
   else url.searchParams.delete("mesh");
   url.searchParams.set("lat", state.camera.lat.toFixed(5));
   url.searchParams.set("lon", state.camera.lon.toFixed(5));

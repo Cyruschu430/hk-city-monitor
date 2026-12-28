@@ -2,20 +2,60 @@
    Reuses tokens from tokens.css so dark, light, and command themes remain harmonious. */
 
 /* ---------- Tri-layout workspace modes ---------- */
-body[data-layout="cinema"] #layout {
-  grid-template-columns: 1fr;
-}
-body[data-layout="cinema"] #panelCol {
-  display: none;
-}
+body[data-layout="cinema"] #layout,
 body[data-layout="kiosk"] #layout {
   grid-template-columns: 1fr;
 }
-body[data-layout="kiosk"] #panelCol {
+body[data-layout="cinema"] #panelCol,
+body[data-layout="cinema"] #statusbar,
+body[data-layout="cinema"] #ticker,
+body[data-layout="cinema"] .app-foot,
+body[data-layout="kiosk"] #panelCol,
+body[data-layout="kiosk"] #statusbar,
+body[data-layout="kiosk"] #ticker,
+body[data-layout="kiosk"] .app-foot {
   display: none;
 }
-body[data-layout="kiosk"] #statusbar,
-body[data-layout="kiosk"] .app-foot {
+
+/* ---------- 3D Engine mode: hide dead 2D MapLibre controls while keeping LandsD credit ---------- */
+body[data-engine="cesium"] .maplibregl-control-container,
+body[data-engine="cesium"] .layer-control,
+body[data-engine="cesium"] .map-coords {
+  display: none !important;
+}
+body[data-engine="cesium"] .landsd-badge {
+  bottom: 12px;
+  z-index: 12;
+}
+
+/* ---------- Clean single-row Map Placard & Panel Tabs ---------- */
+#mapHead {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 54px 4px 12px;
+  height: 30px;
+}
+#statusbar .stat {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+}
+#panelTabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 6px 10px;
+}
+#panelTabs::-webkit-scrollbar {
+  display: none;
+}
+#panelTabs .ptab {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.lyr-key[hidden] {
   display: none;
 }
 
@@ -33,13 +73,13 @@ body[data-layout="kiosk"] .app-foot {
 /* ---------- Top floating 3D presets & workspace bar ---------- */
 #v2Presets {
   position: absolute;
-  top: 34px;
+  top: 32px;
   left: 10px;
-  right: 54px;
+  right: 52px;
   z-index: 12;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex-wrap: nowrap;
   overflow-x: auto;
   scrollbar-width: none;
@@ -54,15 +94,20 @@ body[data-layout="kiosk"] .app-foot {
 }
 
 .v2-pill {
-  padding: 4px 10px;
+  padding: 3px 8px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--map-face-line);
   background: var(--map-face-bg);
   color: var(--map-face);
   font-size: 11px;
   font-weight: 500;
+  white-space: nowrap;
   backdrop-filter: var(--glass);
   transition: border-color 0.15s, background 0.15s;
+}
+.v2-speed-chip {
+  font-family: var(--font-mono);
+  color: var(--ok);
 }
 .v2-pill:hover {
   border-color: var(--cyan);
@@ -87,7 +132,7 @@ body[data-layout="kiosk"] .app-foot {
   backdrop-filter: var(--glass);
 }
 .v2-seg-b {
-  padding: 4px 9px;
+  padding: 3px 7px;
   font-size: 11px;
   color: var(--map-face-dim);
 }
@@ -102,12 +147,13 @@ body[data-layout="kiosk"] .app-foot {
   gap: 4px;
 }
 .v2-vp {
-  padding: 4px 9px;
+  padding: 3px 7px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--map-face-line);
   background: rgba(5, 8, 13, 0.72);
   color: var(--map-face-dim);
   font-size: 11px;
+  white-space: nowrap;
   backdrop-filter: var(--glass);
 }
 .v2-vp:hover {
@@ -119,14 +165,14 @@ body[data-layout="kiosk"] .app-foot {
 #v2Timeline {
   position: absolute;
   left: 50%;
-  bottom: 12px;
+  bottom: 42px;
   transform: translateX(-50%);
   z-index: 12;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  width: min(560px, calc(100% - 260px));
+  gap: 7px;
+  padding: 5px 11px;
+  width: min(490px, calc(100% - 370px));
   border-radius: var(--radius-pill);
   border: 1px solid var(--map-face-line);
   background: var(--map-face-bg);
@@ -331,7 +377,11 @@ body[data-layout="kiosk"] .app-foot {
   object-fit: cover;
   border-radius: 6px;
   border: 1px solid var(--hairline);
+  background: #0a1220;
   flex: 0 0 auto;
+}
+.dos-cam-row img.is-dead {
+  opacity: 0.25;
 }
 .dos-cam-meta {
   flex: 1 1 auto;
@@ -455,18 +505,30 @@ body[data-layout="kiosk"] .app-foot {
 
 /* ---------- Status bar 18-district selector ---------- */
 .dist-sel {
-  background: transparent;
+  background: rgba(255, 255, 255, 0.03);
   color: var(--txt);
   border: 1px solid var(--hairline);
   border-radius: 6px;
-  padding: 1px 6px;
+  padding: 2px 7px;
+  margin-right: 8px;
   font-size: 11px;
+}
+.dist-sel option {
+  background: #0b1220;
+  color: #e6edf6;
+}
+
+@media (max-width: 1180px) {
+  body[data-layout="split"] #v2Timeline {
+    bottom: 78px;
+    width: min(460px, calc(100% - 24px));
+  }
 }
 
 @media (max-width: 880px) {
   #v2Timeline {
     width: calc(100% - 20px);
-    bottom: 8px;
+    bottom: 44px;
   }
   #v2PipWall {
     display: none;

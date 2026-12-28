@@ -30,19 +30,23 @@ export function detectCorrelations(pulse: PulseSnapshot | null): CorrelationCard
   const cards: CorrelationCard[] = [];
   const atmo = parseAtmosphereFromPulse(pulse);
 
-  // 1) Storm + Traffic Co-occurrence (heavy rain or warning + special traffic news)
+  // 1) Storm + Traffic Co-occurrence (heavy rain or actual storm/wind/rain/flood hazard + special traffic news).
+  // Dry-weather warnings (WFIRE / WFROST / WCOLD / WHOT) with 0 mm rain are excluded so we never
+  // fire false-positive road-weather alerts on clear winter or dry days.
+  const STORM_WARN_RE = /^(WTCSGNL|TC\d|WRAIN|WL$|WFNTSA|WMSGNL|WTS)/i;
+  const stormWarns = atmo.warnings.filter((w) => STORM_WARN_RE.test(w));
   const tdnFeed = pulse.feeds["td_specialtrafficnews"];
   const tdnXml = typeof tdnFeed?.data === "string" ? tdnFeed.data : "";
   const tdnCount = (tdnXml.match(/<message>/g) ?? []).length;
 
-  if ((atmo.maxDistrictRainMm >= 10 || atmo.warnings.length > 0) && tdnCount >= 1) {
+  if ((atmo.maxDistrictRainMm >= 10 || stormWarns.length > 0) && tdnCount >= 1) {
     cards.push({
       id: "weather-traffic",
       severity: atmo.maxDistrictRainMm >= 30 ? "alert" : "warn",
-      title: { tc: "天氣與特別交通消息同時出現", en: "Weather & traffic alerts co-occurring" },
+      title: { tc: "惡劣天氣與特別交通消息同時出現", en: "Adverse weather & traffic alerts co-occurring" },
       summary: {
-        tc: `錄得 ${atmo.warnings.length} 項警告／最高降雨 ${atmo.maxDistrictRainMm} 毫米，同期有 ${tdnCount} 則特別交通消息。`,
-        en: `${atmo.warnings.length} warning(s) / max ${atmo.maxDistrictRainMm} mm rain co-occurring with ${tdnCount} special traffic notice(s).`,
+        tc: `錄得 ${stormWarns.length} 項風暴／暴雨警告、最高降雨 ${atmo.maxDistrictRainMm} 毫米，同期有 ${tdnCount} 則特別交通消息。`,
+        en: `${stormWarns.length} storm/rain warning(s) / max ${atmo.maxDistrictRainMm} mm rain co-occurring with ${tdnCount} special traffic notice(s).`,
       },
       lat: 22.302,
       lon: 114.174,
@@ -50,7 +54,7 @@ export function detectCorrelations(pulse: PulseSnapshot | null): CorrelationCard
         {
           source: "hko_rhrread",
           label: { tc: "天文台本港現況", en: "HKO Current Weather" },
-          value: `最高降雨 ${atmo.maxDistrictRainMm} mm · 警告 ${atmo.warnings.join(", ") || "無"}`,
+          value: `最高降雨 ${atmo.maxDistrictRainMm} mm · 風雨警告 ${stormWarns.join(", ") || "無"}`,
           observedAt: pulse.feeds["hko_rhrread"]?.observedAt ?? pulse.generatedAt,
           url: pulse.feeds["hko_rhrread"]?.url,
         },

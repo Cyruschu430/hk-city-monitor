@@ -1,6 +1,10 @@
-// kinetics.test.ts — Offline unit tests for the Two-Tier Honest Kinetic Engine.
+// kinetics.test.ts — Offline unit tests for the Two-Tier Honest Kinetic Engine,
+// Cross-Harbour Tunnel Live Flow Corridors, and Evidence-First Correlation Engine.
 import assert from "node:assert/strict";
 import { deadReckonGps, MAX_EXTRAPOLATE_S, samplePolyline } from "./kinetics.ts";
+import { parseHarbourTunnelStatus, ferryWakesToGeoJson, estimateHarbourFerries } from "../data/harbour_fairways.ts";
+import { detectCorrelations } from "../lib/correlation.ts";
+import type { PulseSnapshot } from "../lib/pulse.ts";
 
 const t0 = 1_700_000_000_000;
 
@@ -45,5 +49,57 @@ const sEast = samplePolyline(route, 0.25);
 assert.ok(Math.abs(sEast.bearingDeg - 90) < 1.5, `expected ~90°, got ${sEast.bearingDeg}`);
 const sNorth = samplePolyline(route, 0.75);
 assert.ok(sNorth.bearingDeg < 1.5 || sNorth.bearingDeg > 358.5, `expected ~0°, got ${sNorth.bearingDeg}`);
+
+// 5. Cross-Harbour Tunnel status parses TD COLOUR_ID (1=red, 2=amber, 3=green) & honest spans
+const sampleJtXml = `
+  <jtis_journey_list>
+    <jtis_journey_time><LOCATION_ID>H1</LOCATION_ID><DESTINATION_ID>CH</DESTINATION_ID><JOURNEY_DATA>14</JOURNEY_DATA><COLOUR_ID>2</COLOUR_ID></jtis_journey_time>
+    <jtis_journey_time><LOCATION_ID>K01</LOCATION_ID><DESTINATION_ID>CH</DESTINATION_ID><JOURNEY_DATA>26</JOURNEY_DATA><COLOUR_ID>1</COLOUR_ID></jtis_journey_time>
+    <jtis_journey_time><LOCATION_ID>H2</LOCATION_ID><DESTINATION_ID>WH</DESTINATION_ID><JOURNEY_DATA>5</JOURNEY_DATA><COLOUR_ID>3</COLOUR_ID></jtis_journey_time>
+  </jtis_journey_list>
+`;
+const tunnels = parseHarbourTunnelStatus(sampleJtXml);
+const ch = tunnels.find((t) => t.id === "CH")!;
+const wh = tunnels.find((t) => t.id === "WH")!;
+const eh = tunnels.find((t) => t.id === "EH")!;
+assert.equal(ch.colourId, 1);
+assert.equal(ch.hex, "#ef4444");
+assert.equal(ch.label.tc, "紅隧 14–26m");
+assert.equal(wh.colourId, 3);
+assert.equal(wh.hex, "#22c55e");
+assert.equal(wh.label.tc, "西隧 5m");
+assert.equal(eh.colourId, null, "missing tunnel feed must never invent minutes");
+assert.equal(eh.label.tc, "東隧");
+
+// 6. Ferry wakes trail behind estimated vessels
+const ferries = estimateHarbourFerries(t0);
+assert.ok(ferries.length >= 6);
+const wakes = ferryWakesToGeoJson(ferries);
+assert.equal(wakes.features.length, ferries.length);
+
+// 7. Correlation engine excludes dry-weather warnings (WFIRE / WCOLD) from road-weather alerts
+const dryPulse: PulseSnapshot = {
+  v: 2,
+  generatedAt: new Date(t0).toISOString(),
+  okCount: 3,
+  totalCount: 3,
+  errors: {},
+  attribution: "test",
+  feeds: {
+    hko_warnsum: { group: "weather", publisher: { tc: "HKO", en: "HKO" }, url: "", observedAt: null, format: "json", data: { WFIREY: {}, WCOLD: {} } },
+    hko_rhrread: { group: "weather", publisher: { tc: "HKO", en: "HKO" }, url: "", observedAt: null, format: "json", data: { rainfall: { data: [{ max: 0 }] } } },
+    td_specialtrafficnews: { group: "transport", publisher: { tc: "TD", en: "TD" }, url: "", observedAt: null, format: "text", data: "<messages><message>1</message></messages>" },
+  },
+};
+assert.equal(detectCorrelations(dryPulse).some((c) => c.id === "weather-traffic"), false, "dry WFIREY/WCOLD must not trigger weather-traffic");
+
+const stormPulse: PulseSnapshot = {
+  ...dryPulse,
+  feeds: {
+    ...dryPulse.feeds,
+    hko_warnsum: { group: "weather", publisher: { tc: "HKO", en: "HKO" }, url: "", observedAt: null, format: "json", data: { WRAINR: {} } },
+  },
+};
+assert.equal(detectCorrelations(stormPulse).some((c) => c.id === "weather-traffic"), true, "Red Rainstorm must trigger weather-traffic");
 
 console.log("kinetics.test.ts: ALL PASS");

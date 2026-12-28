@@ -11,13 +11,22 @@
 //   - Evidence-First Deterministic Spatial Correlation strip (citing raw inputs + 1-click fly-to)
 //   - Consolidated pulse.json hydration (0 cold-load Worker /proxy quota when R2 is bound)
 
-import type maplibregl from "maplibre-gl";
+import maplibregl from "maplibre-gl";
 import { h, clear } from "../lib/dom.ts";
 import { lang, onLangChange } from "../lib/i18n.ts";
 import { fetchDataFile } from "../lib/sources.ts";
 import { HK_DISTRICTS } from "../data/hk_districts.ts";
 import { VIEWPOINTS } from "../data/viewpoints.ts";
-import { estimateHarbourFerries, fairwaysToGeoJson, ferriesToGeoJson } from "../data/harbour_fairways.ts";
+import {
+  estimateHarbourFerries,
+  fairwaysToGeoJson,
+  ferriesToGeoJson,
+  ferryWakesToGeoJson,
+  parseHarbourTunnelStatus,
+  tunnelsToGeoJson,
+  type HarbourTunnelStatus,
+} from "../data/harbour_fairways.ts";
+import { registerGlyphs } from "../map/symbols.ts";
 import { cameraFovPolygon, cameraOrientation } from "../core/cameraMeta.ts";
 import { createTwinStore, encodeTwinUrl, type CameraPose, type LayoutMode, type TwinStore } from "../core/twinStore.ts";
 import type { GpsTrack } from "../core/kinetics.ts";
@@ -35,6 +44,7 @@ export interface V2MountDeps {
   mapWrap: HTMLElement;
   panelCol: HTMLElement;
   cameras: { td: Camera[]; hko: Camera[] };
+  onDossierOpen?: () => void;
   onOpenCamera(cam: Camera): void;
 }
 
@@ -45,13 +55,87 @@ export interface V2Handle {
   highlightCamera(cam: Camera | null): void;
 }
 
-function attachHarbourFerries(map: maplibregl.Map): () => void {
+function attachHarbourOverlays(
+  map: maplibregl.Map,
+  getSimTimeMs: () => number,
+): { refreshFerries(): void; updateTunnels(statuses: HarbourTunnelStatus[]): void; dispose(): void } {
   const fwSrc = "v2-ferry-fairways";
+  const wakeSrc = "v2-ferries-wakes";
   const fSrc = "v2-ferries-live";
+  const tunLineSrc = "v2-harbour-tunnels";
+  const tunLblSrc = "v2-harbour-tunnel-labels";
   let timer: number | null = null;
+  let pendingTunnels: HarbourTunnelStatus[] = parseHarbourTunnelStatus(null);
+  let activePopup: maplibregl.Popup | null = null;
+
+  const refreshFerries = () => {
+    const ferries = estimateHarbourFerries(getSimTimeMs());
+    const s = map.getSource(fSrc) as maplibregl.GeoJSONSource | undefined;
+    const w = map.getSource(wakeSrc) as maplibregl.GeoJSONSource | undefined;
+    if (s) s.setData(ferriesToGeoJson(ferries));
+    if (w) w.setData(ferryWakesToGeoJson(ferries));
+  };
+
+  const updateTunnels = (statuses: HarbourTunnelStatus[]) => {
+    pendingTunnels = statuses;
+    const ls = map.getSource(tunLineSrc) as maplibregl.GeoJSONSource | undefined;
+    const ps = map.getSource(tunLblSrc) as maplibregl.GeoJSONSource | undefined;
+    if (!ls || !ps) return;
+    const geo = tunnelsToGeoJson(statuses);
+    ls.setData(geo.lines);
+    ps.setData(geo.labels);
+  };
 
   const init = () => {
     if (map.getSource(fwSrc)) return;
+    registerGlyphs(map);
+
+    // 1. Cross-Harbour Tunnel Live Flow Corridors (紅隧 / 東隧 / 西隧)
+    const tunGeo = tunnelsToGeoJson(pendingTunnels);
+    map.addSource(tunLineSrc, { type: "geojson", data: tunGeo.lines });
+    map.addSource(tunLblSrc, { type: "geojson", data: tunGeo.labels });
+    map.addLayer({
+      id: `${tunLineSrc}-glow`,
+      type: "line",
+      source: tunLineSrc,
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: {
+        "line-color": ["get", "color"],
+        "line-width": ["interpolate", ["linear"], ["zoom"], 10, 5, 14, 12],
+        "line-opacity": 0.28,
+        "line-blur": 3,
+      },
+    });
+    map.addLayer({
+      id: `${tunLineSrc}-core`,
+      type: "line",
+      source: tunLineSrc,
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: {
+        "line-color": ["get", "color"],
+        "line-width": ["interpolate", ["linear"], ["zoom"], 10, 2.2, 14, 4.4],
+        "line-opacity": 0.92,
+      },
+    });
+    map.addLayer({
+      id: `${tunLblSrc}-text`,
+      type: "symbol",
+      source: tunLblSrc,
+      minzoom: 11.2,
+      layout: {
+        "text-field": ["get", lang() === "tc" ? "label_tc" : "label_en"],
+        "text-font": ["Noto Sans Regular"],
+        "text-size": 11,
+        "text-allow-overlap": true,
+      },
+      paint: {
+        "text-color": "#f8fafc",
+        "text-halo-color": "#040811",
+        "text-halo-width": 2,
+      },
+    });
+
+    // 2. Official Ferry Fairways + Wake Trails + Rotating Top-Down Vessel Icons
     map.addSource(fwSrc, { type: "geojson", data: fairwaysToGeoJson() });
     map.addLayer({
       id: `${fwSrc}-line`,
@@ -59,34 +143,78 @@ function attachHarbourFerries(map: maplibregl.Map): () => void {
       source: fwSrc,
       paint: {
         "line-color": ["get", "color"],
-        "line-width": 1.6,
-        "line-opacity": 0.52,
+        "line-width": 1.3,
+        "line-opacity": 0.42,
         "line-dasharray": [4, 3],
       },
     });
-    map.addSource(fSrc, { type: "geojson", data: ferriesToGeoJson(estimateHarbourFerries()) });
+
+    const initialFerries = estimateHarbourFerries(getSimTimeMs());
+    map.addSource(wakeSrc, { type: "geojson", data: ferryWakesToGeoJson(initialFerries) });
     map.addLayer({
-      id: `${fSrc}-dot`,
-      type: "circle",
-      source: fSrc,
+      id: `${wakeSrc}-line`,
+      type: "line",
+      source: wakeSrc,
+      layout: { "line-cap": "round" },
       paint: {
-        "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 3.2, 13, 5.0, 16, 6.8],
-        "circle-color": "#34d399",
-        "circle-stroke-color": "#05070d",
-        "circle-stroke-width": 1.4,
+        "line-color": ["get", "color"],
+        "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.4, 14, 2.8],
+        "line-opacity": 0.45,
       },
     });
-    timer = window.setInterval(() => {
-      const s = map.getSource(fSrc) as maplibregl.GeoJSONSource | undefined;
-      if (s) s.setData(ferriesToGeoJson(estimateHarbourFerries()));
-    }, 3000);
+
+    map.addSource(fSrc, { type: "geojson", data: ferriesToGeoJson(initialFerries) });
+    map.addLayer({
+      id: `${fSrc}-vessel`,
+      type: "symbol",
+      source: fSrc,
+      layout: {
+        "icon-image": "vessel",
+        "icon-size": ["interpolate", ["linear"], ["zoom"], 9, 0.34, 12.7, 0.56, 15.5, 0.78],
+        "icon-rotate": ["get", "bearing"],
+        "icon-rotation-alignment": "map",
+        "icon-allow-overlap": true,
+      },
+    });
+
+    const bindClickPopup = (layerId: string) => {
+      map.on("mouseenter", layerId, () => (map.getCanvas().style.cursor = "pointer"));
+      map.on("mouseleave", layerId, () => (map.getCanvas().style.cursor = ""));
+      map.on("click", layerId, (e) => {
+        const feat = e.features?.[0];
+        if (!feat) return;
+        const p = (feat.properties ?? {}) as Record<string, string>;
+        const title = lang() === "tc" ? p["Name"] : p["Name_en"] ?? p["Name"];
+        if (!title) return;
+        activePopup?.remove();
+        activePopup = new maplibregl.Popup({ closeButton: false, className: "cam-popup", maxWidth: "260px" })
+          .setLngLat(e.lngLat)
+          .setText(title)
+          .addTo(map);
+      });
+    };
+    bindClickPopup(`${fSrc}-vessel`);
+    bindClickPopup(`${tunLineSrc}-core`);
+
+    onLangChange(() => {
+      if (map.getLayer(`${tunLblSrc}-text`)) {
+        map.setLayoutProperty(`${tunLblSrc}-text`, "text-field", ["get", lang() === "tc" ? "label_tc" : "label_en"]);
+      }
+    });
+
+    timer = window.setInterval(refreshFerries, 3000);
   };
 
   if (map.isStyleLoaded()) init();
   else map.once("load", init);
 
-  return () => {
-    if (timer !== null) window.clearInterval(timer);
+  return {
+    refreshFerries,
+    updateTunnels,
+    dispose: () => {
+      if (timer !== null) window.clearInterval(timer);
+      activePopup?.remove();
+    },
   };
 }
 
@@ -166,7 +294,20 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   if (panelsEl) panelCol.insertBefore(corrEl, panelsEl);
   else panelCol.prepend(corrEl);
 
-  attachHarbourFerries(map);
+  const harbourCtrl = attachHarbourOverlays(map, () => Date.now() + store.get().time.offsetMin * 60_000);
+  let latestTunnels: HarbourTunnelStatus[] = parseHarbourTunnelStatus(null);
+
+  const applyPulseSnapshot = (snap: PulseSnapshot) => {
+    const atmo = parseAtmosphereFromPulse(snap);
+    store.patch({ atmosphere: atmo });
+    cesiumHandle?.setAtmosphere(atmo);
+    const jtXml = typeof snap.feeds["td_journey_time_v2"]?.data === "string" ? (snap.feeds["td_journey_time_v2"]!.data as string) : null;
+    latestTunnels = parseHarbourTunnelStatus(jtXml);
+    harbourCtrl.updateTunnels(latestTunnels);
+    cesiumHandle?.setHarbourTunnels(latestTunnels);
+    renderCorrelations(snap);
+    presets.sync();
+  };
 
   // 2D camera FOV cone / 360° ring + My Commute (0.5 km corridor) overlays on MapLibre.
   const fovSrc = "v2-camera-fov";
@@ -296,6 +437,8 @@ export function mountV2(deps: V2MountDeps): V2Handle {
         showNotice,
       );
       cesiumHandle.setAtmosphere(store.get().atmosphere);
+      cesiumHandle.setClockOffsetMinutes(store.get().time.offsetMin);
+      cesiumHandle.setHarbourTunnels(latestTunnels);
       if (aircraftTracks.length === 0) aircraftTracks = await fetchAircraftTracks();
       cesiumHandle.updateAircraft(aircraftTracks);
       if (aircraftTick === null) {
@@ -347,6 +490,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     store.setCamera(pose);
     if (store.get().engine === "cesium" && cesiumHandle) cesiumHandle.flyToPose(pose, 1.3);
     else map.flyTo({ center: [pose.lon, pose.lat], zoom: pose.zoom, pitch: pose.pitch, bearing: pose.bearing, duration: 1000 });
+    history.replaceState(null, "", encodeTwinUrl(store.get()));
   };
 
   const flyTo = (lat: number, lon: number, zoom = 14.2) => {
@@ -379,7 +523,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     });
   };
 
-  const dossier = createDossier(dossierEl, cameras, store);
+  const dossier = createDossier(dossierEl, cameras, store, deps.onDossierOpen);
 
   const onNearMe = () => {
     const tc = lang() === "tc";
@@ -428,29 +572,19 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     root: timelineEl,
     store,
     onChange: async (cursor) => {
+      cesiumHandle?.setClockOffsetMinutes(cursor.offsetMin);
+      harbourCtrl.refreshFerries();
       if (cursor.mode === "past" && cursor.historyKey) {
         const snap = await fetchHistorySnapshot(cursor.historyKey);
-        if (snap) {
-          const atmo = parseAtmosphereFromPulse(snap);
-          store.patch({ atmosphere: atmo });
-          cesiumHandle?.setAtmosphere(atmo);
-          renderCorrelations(snap);
-          presets.sync();
-        }
+        if (snap) applyPulseSnapshot(snap);
       } else if (cursor.mode === "live") {
         const snap = await fetchPulseSnapshot();
-        if (snap) {
-          const atmo = parseAtmosphereFromPulse(snap);
-          store.patch({ atmosphere: atmo });
-          cesiumHandle?.setAtmosphere(atmo);
-          renderCorrelations(snap);
-          presets.sync();
-        }
+        if (snap) applyPulseSnapshot(snap);
       } else if (cursor.mode === "forecast") {
         showNotice(
           lang() === "tc"
-            ? `預報時段 +${cursor.offsetMin} 分鐘（請開啟「降雨臨近預報」圖層以檢視天文台格網）`
-            : `Nowcast horizon +${cursor.offsetMin} min (enable Rain Nowcast layer for HKO grid)`,
+            ? `預報時段 +${cursor.offsetMin} 分鐘（3D 日照及渡輪推算已同步；開啟「降雨臨近預報」可檢視天文台格網）`
+            : `Nowcast +${cursor.offsetMin} min (3D solar lighting & harbour vessels synced; enable Rain Nowcast for HKO grid)`,
         );
       }
     },
@@ -508,11 +642,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
 
   void fetchPulseSnapshot().then((pulse) => {
     if (!pulse) return;
-    const atmo = parseAtmosphereFromPulse(pulse);
-    store.patch({ atmosphere: atmo });
-    cesiumHandle?.setAtmosphere(atmo);
-    renderCorrelations(pulse);
-    presets.sync();
+    applyPulseSnapshot(pulse);
   });
   void fetchHistoryIndex().then((keys) => timeline.setHistoryKeys(keys));
   void fetchAircraftTracks().then((tracks) => {
@@ -547,6 +677,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     flyTo,
     openDossier: (name: string, lat: number, lon: number) => dossier.open({ name, lat, lon }),
     aircraftCount: () => aircraftTracks.length,
+    harbourTunnels: () => latestTunnels,
   };
 
   return { store, dossier, flyTo, highlightCamera };

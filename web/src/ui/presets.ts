@@ -80,10 +80,10 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
         class: `v2-pill v2-pill-accent${st.engine === "cesium" ? " is-on" : ""}`,
         type: "button",
         "aria-pressed": String(st.engine === "cesium"),
-        title: tc ? "快捷鍵 3" : "Shortcut: 3",
+        title: tc ? "切換 2.5D 建築底圖 ／ CesiumJS 3D 數碼分身（快捷鍵 3）" : "Switch 2.5D / CesiumJS 3D Digital Twin (Shortcut: 3)",
         onclick: () => deps.onToggleEngine(st.engine === "cesium" ? "maplibre" : "cesium"),
       },
-      st.engine === "cesium" ? (tc ? "3D 實景中" : "3D Twin ON") : tc ? "3D 實景模式" : "3D Twin",
+      st.engine === "cesium" ? (tc ? "3D 實景 · 開" : "3D Twin ON") : tc ? "3D 實景" : "3D Twin",
     );
 
     const meshBtn =
@@ -93,10 +93,10 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
             {
               class: "v2-pill",
               type: "button",
-              title: tc ? "切換實景方格模型／建築白模" : "Switch photorealistic mesh / architectural massing",
-              onclick: () => deps.onMesh(st.meshMode === "tilemodel" ? "building" : "tilemodel"),
+              title: tc ? "切換地政總署 3D 數碼天際（高對比光影）／實景日照模式" : "Switch Cyber Architectural 3D / Daylight Solar 3D",
+              onclick: () => deps.onMesh(st.meshMode === "building" ? "tilemodel" : "building"),
             },
-            st.meshMode === "tilemodel" ? (tc ? "實景網格" : "Mesh") : tc ? "建築白模" : "Massing",
+            st.meshMode === "building" ? (tc ? "數碼天際" : "Cyber 3D") : tc ? "實景日照" : "Solar 3D",
           )
         : null;
 
@@ -131,19 +131,19 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
         title: tc ? "定位至我附近 500 米社區簡報" : "Open 500m dossier near my location",
         onclick: () => deps.onNearMe(),
       },
-      tc ? "附近簡報" : "Near Me",
+      tc ? "附近 500m" : "Near 500m",
     );
 
     const speedChip = st.atmosphere.roadSpeed
       ? h(
           "span",
           {
-            class: "v2-pill",
+            class: "v2-pill v2-speed-chip",
             title: tc
-              ? `運輸署實時路網車速：${st.atmosphere.roadSpeed.slow} 緩慢 / ${st.atmosphere.roadSpeed.busy} 繁忙 / ${st.atmosphere.roadSpeed.smooth} 暢順`
-              : `TD road segments: ${st.atmosphere.roadSpeed.slow} slow / ${st.atmosphere.roadSpeed.busy} busy / ${st.atmosphere.roadSpeed.smooth} smooth`,
+              ? `運輸署實時路網車速（${st.atmosphere.roadSpeed.validSegments} 路段）：${st.atmosphere.roadSpeed.slow} 緩慢 / ${st.atmosphere.roadSpeed.busy} 繁忙 / ${st.atmosphere.roadSpeed.smooth} 暢順`
+              : `TD road speed (${st.atmosphere.roadSpeed.validSegments} segments): ${st.atmosphere.roadSpeed.slow} slow / ${st.atmosphere.roadSpeed.busy} busy / ${st.atmosphere.roadSpeed.smooth} smooth`,
           },
-          `${st.atmosphere.roadSpeed.avgKmh} km/h (${st.atmosphere.roadSpeed.validSegments})`,
+          `${st.atmosphere.roadSpeed.avgKmh} km/h`,
         )
       : null;
 

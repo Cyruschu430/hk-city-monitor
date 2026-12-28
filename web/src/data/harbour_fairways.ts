@@ -146,6 +146,7 @@ export const HARBOUR_FAIRWAYS: FerryFairway[] = [
 ];
 
 import { samplePolyline } from "../core/kinetics.ts";
+import { parseJourneyTime } from "../lib/parsers.ts";
 
 export interface EstimatedFerry {
   id: string;
@@ -225,9 +226,171 @@ export function ferriesToGeoJson(ferries: EstimatedFerry[]): GeoJSON.FeatureColl
         id: f.id,
         Name: `${f.operator.tc} · ${f.name.tc} [推算]`,
         Name_en: `${f.operator.en} · ${f.name.en} [Estimated]`,
+        color: f.color,
         bearing: f.bearingDeg,
         estimated: true,
       },
     })),
+  };
+}
+
+/** Trailing 240m water wake behind each moving harbour ferry. */
+export function ferryWakesToGeoJson(ferries: EstimatedFerry[]): GeoJSON.FeatureCollection {
+  const toRad = Math.PI / 180;
+  return {
+    type: "FeatureCollection",
+    features: ferries.map((f) => {
+      const backRad = ((f.bearingDeg + 180) % 360) * toRad;
+      const dLat = (Math.cos(backRad) * 240) / 110_950;
+      const dLon = (Math.sin(backRad) * 240) / (111_320 * Math.cos(f.lat * toRad));
+      return {
+        type: "Feature",
+        geometry: {
+          type: "LineString",
+          coordinates: [
+            [f.lon + dLon, f.lat + dLat],
+            [f.lon, f.lat],
+          ],
+        },
+        properties: { id: `${f.id}-wake`, color: f.color },
+      };
+    }),
+  };
+}
+
+// --- Cross-Harbour Tunnel Live Flow Corridors (TD Journeytimev2.xml) ----------
+
+export interface HarbourTunnelDef {
+  id: "WH" | "CH" | "EH";
+  short: { tc: string; en: string };
+  name: { tc: string; en: string };
+  /** Portal-to-portal coordinates [lon, lat][] across Victoria Harbour. */
+  coords: [number, number][];
+  midpoint: [number, number];
+}
+
+export const HARBOUR_TUNNELS: HarbourTunnelDef[] = [
+  {
+    id: "WH",
+    short: { tc: "西隧", en: "WHC" },
+    name: { tc: "西區海底隧道", en: "Western Harbour Crossing" },
+    coords: [
+      [114.1553, 22.3016],
+      [114.1506, 22.2949],
+      [114.1458, 22.2882],
+    ],
+    midpoint: [114.1506, 22.2949],
+  },
+  {
+    id: "CH",
+    short: { tc: "紅隧", en: "CHT" },
+    name: { tc: "紅磡海底隧道", en: "Cross-Harbour Tunnel" },
+    coords: [
+      [114.1811, 22.3025],
+      [114.1817, 22.2935],
+      [114.1823, 22.2846],
+    ],
+    midpoint: [114.1817, 22.2935],
+  },
+  {
+    id: "EH",
+    short: { tc: "東隧", en: "EHC" },
+    name: { tc: "東區海底隧道", en: "Eastern Harbour Crossing" },
+    coords: [
+      [114.2314, 22.2998],
+      [114.2226, 22.2947],
+      [114.2139, 22.2896],
+    ],
+    midpoint: [114.2226, 22.2947],
+  },
+];
+
+export interface HarbourTunnelStatus {
+  id: "WH" | "CH" | "EH";
+  short: { tc: string; en: string };
+  name: { tc: string; en: string };
+  coords: [number, number][];
+  midpoint: [number, number];
+  /** TD COLOUR_ID: 1 = red (congested), 2 = amber (busy), 3 = green (smooth), null = no live feed */
+  colourId: 1 | 2 | 3 | null;
+  hex: string;
+  minMinutes: number | null;
+  maxMinutes: number | null;
+  label: { tc: string; en: string };
+}
+
+const TUNNEL_HEX: Record<1 | 2 | 3, string> = {
+  1: "#ef4444",
+  2: "#f59e0b",
+  3: "#22c55e",
+};
+
+export function parseHarbourTunnelStatus(journeyXml: string | null | undefined): HarbourTunnelStatus[] {
+  const readings = typeof journeyXml === "string" && journeyXml.length > 0 ? parseJourneyTime(journeyXml) : new Map();
+  return HARBOUR_TUNNELS.map((t) => {
+    const mins: number[] = [];
+    const cols: (1 | 2 | 3)[] = [];
+    for (const [key, val] of readings.entries()) {
+      if (key.endsWith(`|${t.id}`)) {
+        mins.push(val.minutes);
+        cols.push(val.colour);
+      }
+    }
+    if (mins.length === 0) {
+      return {
+        ...t,
+        colourId: null,
+        hex: "#38bdf8",
+        minMinutes: null,
+        maxMinutes: null,
+        label: { tc: t.short.tc, en: t.short.en },
+      };
+    }
+    const minM = Math.min(...mins);
+    const maxM = Math.max(...mins);
+    const worst = Math.min(...cols) as 1 | 2 | 3;
+    const span = minM === maxM ? `${minM}m` : `${minM}–${maxM}m`;
+    return {
+      ...t,
+      colourId: worst,
+      hex: TUNNEL_HEX[worst],
+      minMinutes: minM,
+      maxMinutes: maxM,
+      label: { tc: `${t.short.tc} ${span}`, en: `${t.short.en} ${span}` },
+    };
+  });
+}
+
+export function tunnelsToGeoJson(statuses: HarbourTunnelStatus[]): {
+  lines: GeoJSON.FeatureCollection;
+  labels: GeoJSON.FeatureCollection;
+} {
+  return {
+    lines: {
+      type: "FeatureCollection",
+      features: statuses.map((s) => ({
+        type: "Feature",
+        geometry: { type: "LineString", coordinates: s.coords },
+        properties: {
+          id: s.id,
+          color: s.hex,
+          Name: `${s.name.tc}（${s.label.tc}）`,
+          Name_en: `${s.name.en} (${s.label.en})`,
+        },
+      })),
+    },
+    labels: {
+      type: "FeatureCollection",
+      features: statuses.map((s) => ({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: s.midpoint },
+        properties: {
+          id: s.id,
+          color: s.hex,
+          label_tc: s.label.tc,
+          label_en: s.label.en,
+        },
+      })),
+    },
   };
 }

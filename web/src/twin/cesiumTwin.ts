@@ -136,27 +136,27 @@ export async function mountCesiumTwin(
     Cesium.Cartesian3.normalize(worldDir, worldDir);
 
     if (currentMesh === "building") {
-      // Cyber Architectural 3D: never black out the globe at night; crisp cyan-white architectural facet light
+      // Cyber Architectural 3D: high-contrast crystal key light so every skyscraper facet pops against dark harbour water!
       viewer.scene.globe.enableLighting = false;
       viewer.scene.light = new Cesium.DirectionalLight({
         direction: worldDir,
         color: Cesium.Color.fromCssColorString("#e0f2fe"),
-        intensity: 2.0,
+        intensity: 2.55,
       });
     } else if (isHkDaytime) {
       // Daylight Solar 3D during HK daytime (06:30–17:45 HKT): true astronomical SunLight!
       viewer.scene.globe.enableLighting = true;
       viewer.scene.light = new Cesium.SunLight({
         color: Cesium.Color.fromCssColorString("#fffbeb"),
-        intensity: 2.1,
+        intensity: 2.4,
       });
     } else {
-      // Daylight/Moonlight 3D after HK sunset: cool civic moonlight so evening visitors never get a pitch-black globe!
+      // Architectural Illumination 3D after HK sunset: crisp warm-ivory civic illumination!
       viewer.scene.globe.enableLighting = false;
       viewer.scene.light = new Cesium.DirectionalLight({
         direction: worldDir,
-        color: Cesium.Color.fromCssColorString("#bfdbfe"),
-        intensity: 1.55,
+        color: Cesium.Color.fromCssColorString("#dbeafe"),
+        intensity: 2.15,
       });
     }
   };
@@ -245,36 +245,36 @@ export async function mountCesiumTwin(
     currentMesh = mode;
     updateSceneLighting();
     if (mode === "building") {
-      // "數碼天際" (Cyber Architectural 3D): Deep high-contrast tactical satellite base + luminous cool-blue/cyan 3D towers!
-      baseImageryLayer.brightness = 0.46;
-      baseImageryLayer.contrast = 1.24;
-      baseImageryLayer.saturation = 0.44;
+      // "數碼天際" (Cyber Architectural 3D): Deep midnight satellite base + luminous sky-cyan 3D skyscrapers!
+      baseImageryLayer.brightness = 0.36;
+      baseImageryLayer.contrast = 1.3;
+      baseImageryLayer.saturation = 0.38;
       if (buildingTileset) {
         buildingTileset.style = new Cesium.Cesium3DTileStyle({
-          color: "color('#7dd3fc', 0.90)",
+          color: "color('#93c5fd', 0.94)",
         });
       }
       if (infraTileset) {
         infraTileset.style = new Cesium.Cesium3DTileStyle({
-          color: "color('#38bdf8', 0.94)",
+          color: "color('#22d3ee', 0.96)",
         });
       }
     } else {
-      // "實景日照" (Daylight Solar 3D): Natural satellite imagery + warm architectural stone/glass towers!
+      // "實景日照" (Daylight Solar 3D): Natural satellite imagery + bright ivory architectural 3D towers!
       const simMs = Date.now() + clockOffsetMin * 60_000;
       const hktHours = ((new Date(simMs).getUTCHours() + 8) % 24 + 24) % 24;
       const isDay = hktHours >= 6.5 && hktHours <= 17.75;
-      baseImageryLayer.brightness = isDay ? 0.95 : 0.68;
-      baseImageryLayer.contrast = 1.1;
-      baseImageryLayer.saturation = isDay ? 0.95 : 0.72;
+      baseImageryLayer.brightness = isDay ? 0.96 : 0.72;
+      baseImageryLayer.contrast = 1.12;
+      baseImageryLayer.saturation = isDay ? 0.95 : 0.76;
       if (buildingTileset) {
         buildingTileset.style = new Cesium.Cesium3DTileStyle({
-          color: "color('#f1f5f9', 0.96)",
+          color: "color('#f8fafc', 0.98)",
         });
       }
       if (infraTileset) {
         infraTileset.style = new Cesium.Cesium3DTileStyle({
-          color: "color('#cbd5e1', 0.96)",
+          color: "color('#e2e8f0', 0.98)",
         });
       }
     }

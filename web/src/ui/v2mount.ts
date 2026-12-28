@@ -546,9 +546,9 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     root: presetsEl,
     store,
     onViewpoint: (vp) => applyPose(vp.pose),
-    onToggleEngine: (next) => {
+    onToggleEngine: async (next) => {
       store.patch({ engine: next });
-      void syncEngine(next);
+      await syncEngine(next);
       history.replaceState(null, "", encodeTwinUrl(store.get()));
     },
     onLayout: (layout) => {
@@ -615,8 +615,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     } else if (e.key === "3") {
       const next = store.get().engine === "cesium" ? "maplibre" : "cesium";
       store.patch({ engine: next });
-      void syncEngine(next);
-      history.replaceState(null, "", encodeTwinUrl(store.get()));
+      void syncEngine(next).then(() => history.replaceState(null, "", encodeTwinUrl(store.get())));
     }
   });
 

@@ -72,12 +72,12 @@ export interface TwinState {
 }
 
 export const HK_DEFAULT_POSE: CameraPose = {
-  lat: 22.2935,
-  lon: 114.1695,
-  zoom: 12.7,
-  pitch: 46,
-  bearing: -16,
-  altitudeM: 2800,
+  lat: 22.2905,
+  lon: 114.1675,
+  zoom: 13.45,
+  pitch: 52,
+  bearing: -18,
+  altitudeM: 2200,
 };
 
 /** Approximate Web Mercator zoom -> camera altitude in metres at Hong Kong latitude (22.3°N). */

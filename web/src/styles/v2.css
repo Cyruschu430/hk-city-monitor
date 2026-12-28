@@ -59,6 +59,24 @@ body[data-engine="cesium"] .landsd-badge {
   display: none;
 }
 
+/* ---------- Dark translucent MapLibre attribution bar (matches LandsD badge) ---------- */
+.maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background: var(--map-face-bg) !important;
+  color: var(--map-face-dim) !important;
+  border: 1px solid var(--map-face-line) !important;
+  border-radius: 999px !important;
+  backdrop-filter: blur(6px);
+  font-size: 10px !important;
+  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.28);
+}
+.maplibregl-ctrl-attrib a {
+  color: var(--map-face) !important;
+}
+.maplibregl-ctrl-attrib-button {
+  background-color: transparent !important;
+  filter: invert(0.88);
+}
+
 /* ---------- Cesium 3D Twin mount surface ---------- */
 #cesiumWrap {
   position: absolute;

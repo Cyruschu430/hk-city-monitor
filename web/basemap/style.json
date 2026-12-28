@@ -2,6 +2,12 @@
  "version": 8,
  "name": "hkcm-architectural-3d",
  "glyphs": "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+ "light": {
+  "anchor": "viewport",
+  "color": "#bae6fd",
+  "intensity": 0.46,
+  "position": [1.35, 210, 38]
+ },
  "sources": {
   "openmaptiles": {
    "type": "vector",
@@ -266,13 +272,13 @@
      "interpolate",
      ["linear"],
      ["coalesce", ["get", "render_height"], 12],
-     0, "#101b2d",
-     50, "#182a45",
-     140, "#234068",
-     280, "#316096",
-     420, "#38bdf8"
+     0, "#142338",
+     45, "#1e3759",
+     130, "#2b5384",
+     260, "#3b82f6",
+     400, "#38bdf8"
     ],
-    "fill-extrusion-opacity": 0.88,
+    "fill-extrusion-opacity": 0.92,
     "fill-extrusion-vertical-gradient": true
    }
   },

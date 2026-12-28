@@ -16,12 +16,12 @@ export function createMap(container: HTMLElement): maplibregl.Map {
   const map = new maplibregl.Map({
     container,
     style: STYLE_URL,
-    // Frame Victoria Harbour (TST <-> Central skyline) at 12.7 zoom & 46° pitch
-    // so 3D extruded buildings, harbour ferries, and cross-harbour corridors shine immediately!
-    center: [114.1695, 22.2935],
-    zoom: 12.7,
-    pitch: 46,
-    bearing: -16,
+    // Frame Victoria Harbour (TST <-> Central skyline) at z13.45 & 52° pitch so z13/z14 3D
+    // extruded skyscrapers, harbour vessels, and cross-harbour corridors pop immediately on first paint!
+    center: [114.1675, 22.2905],
+    zoom: 13.45,
+    pitch: 52,
+    bearing: -18,
     minZoom: 8,
     maxZoom: 18,
     attributionControl: false,
@@ -38,7 +38,6 @@ export function createMap(container: HTMLElement): maplibregl.Map {
       compact: true,
       customAttribution:
         'Powered by <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>' +
-        ' · <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OSM</a>' +
         " · Imagery: Esri, Maxar",
     }),
     "bottom-right",

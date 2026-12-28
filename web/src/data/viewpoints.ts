@@ -16,28 +16,28 @@ export const VIEWPOINTS: Viewpoint[] = [
   },
   {
     id: "peak",
-    label: { tc: "太平山俯瞰", en: "The Peak" },
+    label: { tc: "太平山巔", en: "The Peak" },
     // Target is Central / IFC (22.2845, 114.1585), camera looks NE (bearing 36°) from above the Peak!
     pose: { lat: 22.2845, lon: 114.1585, zoom: 14.4, pitch: 60, bearing: 36, altitudeM: 1750 },
   },
   {
     id: "hkia",
-    label: { tc: "赤鱲角三跑", en: "HKIA" },
+    label: { tc: "機場三跑", en: "HKIA" },
     pose: { lat: 22.3115, lon: 113.9165, zoom: 12.6, pitch: 50, bearing: 70, altitudeM: 4200 },
   },
   {
     id: "tunnels",
-    label: { tc: "紅隧過海", en: "Cross-Harbour" },
+    label: { tc: "紅隧過海", en: "CHT" },
     pose: { lat: 22.2935, lon: 114.1812, zoom: 14.3, pitch: 54, bearing: 12, altitudeM: 1450 },
   },
   {
     id: "kwai_tsing",
-    label: { tc: "葵青及昂船洲", en: "Kwai Tsing" },
+    label: { tc: "昂船洲橋", en: "Kwai Tsing" },
     pose: { lat: 22.3325, lon: 114.1225, zoom: 13.5, pitch: 54, bearing: -48, altitudeM: 2600 },
   },
   {
     id: "border",
-    label: { tc: "深港陸路口岸", en: "Borders" },
+    label: { tc: "深港口岸", en: "Borders" },
     pose: { lat: 22.5225, lon: 114.1135, zoom: 12.7, pitch: 48, bearing: 8, altitudeM: 3800 },
   },
 ];

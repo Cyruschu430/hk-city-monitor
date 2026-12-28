@@ -111,10 +111,56 @@ export async function mountCesiumTwin(
   }
 
   let clockOffsetMin = 0;
-  const syncClock = () => {
-    viewer.clock.currentTime = Cesium.JulianDate.fromDate(new Date(Date.now() + clockOffsetMin * 60_000));
+  let currentMesh: MeshMode = initialMesh;
+
+  /** Compute an ENU directional light vector over Hong Kong (22.3°N, 114.17°E) that sweeps
+   *  smoothly with the 4D timeline while keeping 3D building facades sharply shaded 24/7! */
+  const updateSceneLighting = () => {
+    const simMs = Date.now() + clockOffsetMin * 60_000;
+    const simDate = new Date(simMs);
+    viewer.clock.currentTime = Cesium.JulianDate.fromDate(simDate);
+    const hktHours = ((simDate.getUTCHours() + 8 + simDate.getUTCMinutes() / 60) % 24 + 24) % 24;
+    const isHkDaytime = hktHours >= 6.5 && hktHours <= 17.75;
+
+    // Sweep directional azimuth across 360° with time so scrubbing the 4D timeline visibly
+    // rotates shadows/highlights across IFC, ICC, Bank of China, and bridges day or night!
+    const azRad = ((hktHours - 6) / 24) * Math.PI * 2;
+    const elRad = Cesium.Math.toRadians(38);
+    const enu = Cesium.Transforms.eastNorthUpToFixedFrame(Cesium.Cartesian3.fromDegrees(114.1695, 22.2905, 200));
+    const localDir = new Cesium.Cartesian3(
+      -Math.cos(elRad) * Math.cos(azRad),
+      -Math.cos(elRad) * Math.sin(azRad),
+      -Math.sin(elRad),
+    );
+    const worldDir = Cesium.Matrix4.multiplyByPointAsVector(enu, localDir, new Cesium.Cartesian3());
+    Cesium.Cartesian3.normalize(worldDir, worldDir);
+
+    if (currentMesh === "building") {
+      // Cyber Architectural 3D: never black out the globe at night; crisp cyan-white architectural facet light
+      viewer.scene.globe.enableLighting = false;
+      viewer.scene.light = new Cesium.DirectionalLight({
+        direction: worldDir,
+        color: Cesium.Color.fromCssColorString("#e0f2fe"),
+        intensity: 2.0,
+      });
+    } else if (isHkDaytime) {
+      // Daylight Solar 3D during HK daytime (06:30–17:45 HKT): true astronomical SunLight!
+      viewer.scene.globe.enableLighting = true;
+      viewer.scene.light = new Cesium.SunLight({
+        color: Cesium.Color.fromCssColorString("#fffbeb"),
+        intensity: 2.1,
+      });
+    } else {
+      // Daylight/Moonlight 3D after HK sunset: cool civic moonlight so evening visitors never get a pitch-black globe!
+      viewer.scene.globe.enableLighting = false;
+      viewer.scene.light = new Cesium.DirectionalLight({
+        direction: worldDir,
+        color: Cesium.Color.fromCssColorString("#bfdbfe"),
+        intensity: 1.55,
+      });
+    }
   };
-  syncClock();
+  updateSceneLighting();
   viewer.clock.shouldAnimate = false;
 
   // HKIA 3-Runway approach glow corridors
@@ -194,38 +240,41 @@ export async function mountCesiumTwin(
   const urls = await resolve3dsdUrls();
   let buildingTileset: Cesium.Cesium3DTileset | null = null;
   let infraTileset: Cesium.Cesium3DTileset | null = null;
-  let currentMesh: MeshMode = initialMesh;
 
   const applyVisualStyle = (mode: MeshMode) => {
     currentMesh = mode;
+    updateSceneLighting();
     if (mode === "building") {
       // "數碼天際" (Cyber Architectural 3D): Deep high-contrast tactical satellite base + luminous cool-blue/cyan 3D towers!
-      baseImageryLayer.brightness = 0.42;
-      baseImageryLayer.contrast = 1.22;
-      baseImageryLayer.saturation = 0.42;
+      baseImageryLayer.brightness = 0.46;
+      baseImageryLayer.contrast = 1.24;
+      baseImageryLayer.saturation = 0.44;
       if (buildingTileset) {
         buildingTileset.style = new Cesium.Cesium3DTileStyle({
-          color: "color('#7dd3fc', 0.88)",
+          color: "color('#7dd3fc', 0.90)",
         });
       }
       if (infraTileset) {
         infraTileset.style = new Cesium.Cesium3DTileStyle({
-          color: "color('#38bdf8', 0.92)",
+          color: "color('#38bdf8', 0.94)",
         });
       }
     } else {
-      // "實景日照" (Daylight Solar 3D): Natural satellite imagery + warm architectural stone/glass towers under real HKT sun!
-      baseImageryLayer.brightness = 0.92;
-      baseImageryLayer.contrast = 1.08;
-      baseImageryLayer.saturation = 0.92;
+      // "實景日照" (Daylight Solar 3D): Natural satellite imagery + warm architectural stone/glass towers!
+      const simMs = Date.now() + clockOffsetMin * 60_000;
+      const hktHours = ((new Date(simMs).getUTCHours() + 8) % 24 + 24) % 24;
+      const isDay = hktHours >= 6.5 && hktHours <= 17.75;
+      baseImageryLayer.brightness = isDay ? 0.95 : 0.68;
+      baseImageryLayer.contrast = 1.1;
+      baseImageryLayer.saturation = isDay ? 0.95 : 0.72;
       if (buildingTileset) {
         buildingTileset.style = new Cesium.Cesium3DTileStyle({
-          color: "color('#f1f5f9', 0.95)",
+          color: "color('#f1f5f9', 0.96)",
         });
       }
       if (infraTileset) {
         infraTileset.style = new Cesium.Cesium3DTileStyle({
-          color: "color('#cbd5e1', 0.95)",
+          color: "color('#cbd5e1', 0.96)",
         });
       }
     }
@@ -513,7 +562,7 @@ export async function mountCesiumTwin(
 
   const setClockOffsetMinutes = (offsetMin: number) => {
     clockOffsetMin = offsetMin;
-    syncClock();
+    applyVisualStyle(currentMesh);
     paintFerries();
   };
 

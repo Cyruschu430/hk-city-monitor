@@ -783,19 +783,20 @@ export async function mountCesiumTwin(
       const a = assets.find((x) => x.id === lockedKey!.id);
       if (a) {
         const target = Cesium.Cartesian3.fromDegrees(a.lon, a.lat, Math.max(12, a.altM));
-        const baseRange = lockedKey.kind === "aircraft" ? 1350 : lockedKey.kind === "ferry" ? 360 : lockedKey.kind === "train" ? 420 : 280;
+        const baseRange = lockedKey.kind === "aircraft" ? 1350 : lockedKey.kind === "ferry" ? 340 : lockedKey.kind === "train" ? 320 : 210;
+        const isStreetAsset = lockedKey.kind === "bus" || lockedKey.kind === "train";
         let headingRad: number;
         let pitchRad: number;
         if (chaseMode === "tail") {
           headingRad = Cesium.Math.toRadians(a.bearingDeg);
-          pitchRad = Cesium.Math.toRadians(-16);
+          pitchRad = Cesium.Math.toRadians(isStreetAsset ? -36 : -16);
         } else if (chaseMode === "top") {
           headingRad = Cesium.Math.toRadians(a.bearingDeg);
           pitchRad = Cesium.Math.toRadians(-76);
         } else {
           orbitAngleDeg = (orbitAngleDeg + 0.14) % 360;
           headingRad = Cesium.Math.toRadians(a.bearingDeg + orbitAngleDeg);
-          pitchRad = Cesium.Math.toRadians(-24);
+          pitchRad = Cesium.Math.toRadians(isStreetAsset ? -44 : -24);
         }
         viewer.camera.lookAt(target, new Cesium.HeadingPitchRange(headingRad, pitchRad, baseRange));
         // Keep glowing target-lock ring on ground beneath tracked asset!

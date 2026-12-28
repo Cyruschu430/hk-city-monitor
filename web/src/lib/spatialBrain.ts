@@ -100,6 +100,9 @@ const HK_CHOKEPOINTS: { keys: string[]; tc: string; en: string; lat: number; lon
   { keys: ["元朗公路"], tc: "元朗公路", en: "Yuen Long Highway", lat: 22.4325, lon: 114.0065 },
   { keys: ["粉嶺公路"], tc: "粉嶺公路", en: "Fanling Highway", lat: 22.4922, lon: 114.1325 },
   { keys: ["北大嶼山公路"], tc: "北大嶼山公路", en: "North Lantau Highway", lat: 22.3085, lon: 113.9885 },
+  { keys: ["大埔公路", "沙田馬場"], tc: "大埔公路（沙田段）", en: "Tai Po Road (Sha Tin)", lat: 22.3985, lon: 114.2035 },
+  { keys: ["堅拿道天橋", "鵝頸橋"], tc: "堅拿道天橋", en: "Canal Road Flyover", lat: 22.2792, lon: 114.1812 },
+  { keys: ["廣東道", "中港城"], tc: "廣東道（尖沙咀）", en: "Canton Road (TST)", lat: 22.2998, lon: 114.1678 },
   { keys: ["赤鱲角", "香港國際機場"], tc: "香港國際機場", en: "HKIA", lat: 22.3089, lon: 113.9185 },
 ];
 
@@ -161,15 +164,22 @@ function extractRoadSamples(fc: GeoJSON.FeatureCollection | null): RoadSample[] 
   return out;
 }
 
-/** Dual-stage Hong Kong text geocoder using strategic chokepoints + 4,512 live TD road names + 98 MTR stations + 18 districts. */
+/** Dual-stage Hong Kong text geocoder using strategic chokepoints + 4,512 live TD road names + 98 MTR stations + 18 districts.
+ *  Strips directional phrases like "(往九龍方向)" first so travel direction never hijacks the actual incident location! */
 export function geocodeHkIncident(
-  text: string,
+  rawText: string,
   roads: RoadSample[],
   mtrStations: BrainMtrRef[],
 ): { lat: number; lon: number; labelTc: string; labelEn: string } | null {
-  // Optional secondary anchor (MTR station or district) to disambiguate long highways like Tuen Mun Rd or Lung Cheung Rd!
+  // Strip "(往XXX方向)" and "往XXX方向" before spatial entity extraction!
+  const text = rawText
+    .replace(/[（(][^）)]*方向[）)]/g, " ")
+    .replace(/往[\u4e00-\u9fffA-Za-z0-9／/]+方向/g, " ");
+
+  // Optional secondary anchor (longest MTR station or district name first) to disambiguate long highways!
   let anchor: { lat: number; lon: number; tc: string } | null = null;
-  for (const st of mtrStations) {
+  const sortedMtr = [...mtrStations].sort((a, b) => (b.name_tc?.length ?? 0) - (a.name_tc?.length ?? 0));
+  for (const st of sortedMtr) {
     if (st.name_tc && st.name_tc.length >= 2 && text.includes(st.name_tc)) {
       anchor = { lat: st.lat, lon: st.lon, tc: st.name_tc };
       break;
@@ -197,7 +207,6 @@ export function geocodeHkIncident(
   if (matchedRoadNames.size > 0) {
     const bestName = [...matchedRoadNames.keys()].sort((a, b) => b.length - a.length)[0]!;
     const segs = matchedRoadNames.get(bestName)!;
-    // Prefer the slowest or anchor-nearest segment on that road!
     const chosen = anchor
       ? segs.reduce((best, s) =>
           distanceKm(anchor!.lat, anchor!.lon, s.lat, s.lon) < distanceKm(anchor!.lat, anchor!.lon, best.lat, best.lon) ? s : best,
@@ -206,7 +215,7 @@ export function geocodeHkIncident(
     return {
       lat: chosen.lat,
       lon: chosen.lon,
-      labelTc: anchor ? `${bestName}（近${anchor.tc}）` : bestName,
+      labelTc: anchor && !bestName.includes(anchor.tc) ? `${bestName}（近${anchor.tc}）` : bestName,
       labelEn: chosen.en || bestName,
     };
   }
@@ -277,9 +286,17 @@ export function analyzeCityBrain(input: SpatialBrainInput): BrainInsight[] {
     const slowSegs = nearbyRoads.filter((r) => r.speed < 20);
     const localAvg = nearbyRoads.length > 0 ? Math.round((nearbyRoads.reduce((s, r) => s + r.speed, 0) / nearbyRoads.length) * 10) / 10 : null;
     const dropPct = localAvg !== null && cityAvgKmh > 0 ? Math.max(0, Math.round((1 - localAvg / cityAvgKmh) * 100)) : 0;
-    const isClosure = /封閉|意外|壞車|受阻|擠塞/.test(rawTc);
-    const severity: BrainInsight["severity"] =
-      slowSegs.length >= 6 || (isClosure && slowSegs.length >= 2) ? "critical" : isClosure || slowSegs.length >= 2 ? "high" : "advisory";
+    const isCleared = /現已解封|已經解封|現已重開|恢復正常|已經恢復|re-?opened|all lanes.*open/i.test(`${rawTc} ${rawEn}`);
+    const isClosure = !isCleared && /封閉|意外|壞車|受阻|擠塞/.test(rawTc);
+    // Do not cry wolf on already-reopened incidents that have no lingering slowdown!
+    if (isCleared && slowSegs.length < 4) continue;
+    const severity: BrainInsight["severity"] = isCleared
+      ? "advisory"
+      : slowSegs.length >= 6 || (isClosure && slowSegs.length >= 2)
+        ? "critical"
+        : isClosure || slowSegs.length >= 2
+          ? "high"
+          : "advisory";
 
     const nearMtr = nearestMtrFor(geo.lat, geo.lon, mtrStations);
     const nearCams = nearestCamsFor(geo.lat, geo.lon, cameras);
@@ -296,18 +313,20 @@ export function analyzeCityBrain(input: SpatialBrainInput): BrainInsight[] {
         ? `${slowSegs.length} slow road segment(s) within 1.2 km (local avg ${localAvg} km/h, ${dropPct}% below city avg)${weatherFactorEn}. ${rawEn.slice(0, 100)}`
         : `TD Special Traffic News geocoded to ${geo.labelEn}${weatherFactorEn}. ${rawEn.slice(0, 110)}`;
 
-    const decisionTc =
-      nearMtr && (severity === "critical" || slowSegs.length >= 3)
+    const decisionTc = isCleared
+      ? `受影響行車線已解封，周邊仍有 ${slowSegs.length} 條慢車路段待消化車龍，建議預留少許緩衝時間。`
+      : nearMtr && (severity === "critical" || slowSegs.length >= 3)
         ? `建議改乘港鐵（最近：${nearMtr.name_tc}站 ${nearMtr.distM}m）或提早改道，避開周邊 ${slowSegs.length} 條緩慢路段。`
         : nearCams.length > 0
           ? `建議出發前先檢視最近實時鏡頭（${nearCams[0]!.name}）並預留額外行車時間。`
           : `建議留意運輸署最新改道安排並預留額外行程時間。`;
-    const decisionEn =
-      nearMtr && (severity === "critical" || slowSegs.length >= 3)
+    const decisionEn = isCleared
+      ? `Lanes have reopened, with ${slowSegs.length} slow segments clearing residual queues; allow slight buffer time.`
+      : nearMtr && (severity === "critical" || slowSegs.length >= 3)
         ? `Consider switching to MTR (${nearMtr.name_en} Stn, ${nearMtr.distM}m away) or rerouting around ${slowSegs.length} congested segments.`
         : `Check the nearest live TD camera before departing and allow extra travel time.`;
 
-    const ev: string[] = ["運輸署特別交通消息"];
+    const ev: string[] = [isCleared ? "運輸署解封通告" : "運輸署特別交通消息"];
     if (localAvg !== null) ev.push(`IRN 實時車速 ${localAvg} km/h (${slowSegs.length} 慢)`);
     if (nearMtr) ev.push(`最近港鐵 ${nearMtr.name_tc} (${nearMtr.distM}m)`);
     if (nearCams.length > 0) ev.push(`${nearCams.length} 個現場鏡頭`);
@@ -320,8 +339,8 @@ export function analyzeCityBrain(input: SpatialBrainInput): BrainInsight[] {
       lon: geo.lon,
       radiusM: 1200,
       title: {
-        tc: isClosure ? `交通受阻：${geo.labelTc}` : `交通提示：${geo.labelTc}`,
-        en: isClosure ? `Traffic Disruption: ${geo.labelEn}` : `Traffic Advisory: ${geo.labelEn}`,
+        tc: isCleared ? `已解封（殘餘車龍）：${geo.labelTc}` : isClosure ? `交通受阻：${geo.labelTc}` : `交通提示：${geo.labelTc}`,
+        en: isCleared ? `Reopened (Residual): ${geo.labelEn}` : isClosure ? `Traffic Disruption: ${geo.labelEn}` : `Traffic Advisory: ${geo.labelEn}`,
       },
       location: { tc: geo.labelTc, en: geo.labelEn },
       reasoning: { tc: reasonTc, en: reasonEn },

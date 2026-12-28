@@ -106,6 +106,35 @@ assert.equal(trafficInsight!.nearestCameras.length, 1, "must attach nearest live
 const aeInsight = brainInsights.find((b) => b.kind === "health");
 assert.ok(aeInsight && aeInsight.decision.tc.includes("廣華醫院"), "must recommend nearest shorter-wait hospital");
 
+// Directional clause "(往九龍方向)" must NEVER hijack Sha Tin geocoding, and "現已解封" must downgrade severity!
+const dirGeo = geocodeHkIncident(
+  "較早前因交通意外而封閉的大埔公路 – 沙田段(往九龍方向)近沙田馬場的部份行車線現已解封。",
+  [],
+  [{ code: "KOW", name_tc: "九龍", name_en: "Kowloon", lat: 22.3049, lon: 114.1615 }],
+);
+assert.ok(dirGeo && dirGeo.lat > 22.38, `must geocode to Sha Tin (>22.38N), not Kowloon (got ${dirGeo?.lat})`);
+const clearedPulse: PulseSnapshot = {
+  ...sampleTdnPulse,
+  feeds: {
+    td_specialtrafficnews: {
+      group: "transport",
+      publisher: { tc: "TD", en: "TD" },
+      url: "",
+      observedAt: null,
+      format: "text",
+      data: `<messages><message><ChinText>較早前因交通意外而封閉的龍翔道(往九龍方向)現已解封。</ChinText></message></messages>`,
+    },
+  },
+};
+const clearedInsights = analyzeCityBrain({
+  pulse: clearedPulse,
+  trafficRoads: slowLungCheung,
+  mtrStations: mtrSample,
+  cameras: camSample,
+  waterSuspensions: [],
+});
+assert.equal(clearedInsights.find((b) => b.kind === "traffic")?.severity, "advisory", "reopened notice must not be critical");
+
 // 6. Ferry wakes trail behind estimated vessels
 const ferries = estimateHarbourFerries(t0);
 assert.ok(ferries.length >= 6);

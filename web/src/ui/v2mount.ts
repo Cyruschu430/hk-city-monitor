@@ -26,6 +26,7 @@ import {
 import { registerGlyphs } from "../map/symbols.ts";
 import type { LiveTrafficController } from "../map/trafficRoads.ts";
 import { createWeatherCloudsController } from "../map/weatherClouds.ts";
+import { createLivingAtlasController, summarizeLivingAtlas } from "../lib/livingAtlas.ts";
 import {
   advanceAlongRoad,
   createRoadSnapper,
@@ -257,6 +258,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
 
   const harbourCtrl = attachHarbourOverlays(map, () => Date.now() + store.get().time.offsetMin * 60_000);
   const weatherCloudsCtrl = createWeatherCloudsController(map);
+  const livingAtlasCtrl = createLivingAtlasController(map);
   let roadSnapper: RoadSnapper = createRoadSnapper(null);
   let snappedBusStates: { base: Transit3dVehicle; snap: RoadSnapResult }[] = [];
 
@@ -607,6 +609,11 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     presets?.sync();
   });
 
+  livingAtlasCtrl.onChange((snap, vis) => {
+    cesiumHandle?.setLivingAtlas(snap, vis);
+    presets?.sync();
+  });
+
   const applyPulseSnapshot = (snap: PulseSnapshot) => {
     latestPulse = snap;
     const atmo = parseAtmosphereFromPulse(snap);
@@ -722,6 +729,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       cesiumHandle.setMicroclimateTemps(latestMicroclimate);
       cesiumHandle.setBrainInsights(latestBrainInsights, activeBrainFocusId);
       cesiumHandle.setWeatherClouds(weatherCloudsCtrl.getState());
+      cesiumHandle.setLivingAtlas(livingAtlasCtrl.getSnapshot(), livingAtlasCtrl.isVisible());
       const latestRoads = deps.trafficCtrl.getLatest();
       if (latestRoads && deps.trafficCtrl.isVisible()) {
         cesiumHandle.setLiveTrafficRoads(latestRoads.fc);
@@ -858,7 +866,14 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   presets = createPresetsBar({
     root: presetsEl,
     store,
-    onViewpoint: (vp) => applyPose(vp.pose),
+    onViewpoint: (vp) => {
+      applyPose(vp.pose);
+      if (vp.id === "apac_globe") {
+        // Switching to APAC Orbital Globe automatically illuminates Global Living Atlas + Himawari-9 clouds!
+        if (!livingAtlasCtrl.isVisible()) void livingAtlasCtrl.setVisible(true);
+        if (!weatherCloudsCtrl.isVisible()) void weatherCloudsCtrl.setVisible(true);
+      }
+    },
     onToggleEngine: async (next) => {
       store.patch({ engine: next });
       await syncEngine(next);
@@ -909,6 +924,21 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       });
     },
     isCloudsOn: () => weatherCloudsCtrl.isVisible(),
+    onToggleGlobal: () => {
+      const next = !livingAtlasCtrl.isVisible();
+      void livingAtlasCtrl.setVisible(next).then(() => {
+        if (next) {
+          const c = summarizeLivingAtlas(livingAtlasCtrl.getSnapshot());
+          const tc = lang() === "tc";
+          showNotice(
+            tc
+              ? `ArcGIS Living Atlas 全球實時情報已啟動：地震 ${c.quakes}${c.maxMag ? `（最大 M${c.maxMag}）` : ""} · 衛星火點 ${c.fires} · 航空氣象 ${c.metars} · 活躍氣旋 ${c.cyclones}`
+              : `ArcGIS Living Atlas Live Feeds active: ${c.quakes} quakes${c.maxMag ? ` (max M${c.maxMag})` : ""} · ${c.fires} VIIRS hotspots · ${c.metars} METARs · ${c.cyclones} cyclones`,
+          );
+        }
+      });
+    },
+    isGlobalOn: () => livingAtlasCtrl.isVisible(),
     onToggleFlow: () => {
       if (!cesiumHandle) return;
       cesiumHandle.setTrafficFlow(!cesiumHandle.isTrafficFlowOn());
@@ -979,6 +1009,8 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       presets?.sync();
     } else if (e.key === "c" || e.key === "C") {
       void weatherCloudsCtrl.setVisible(!weatherCloudsCtrl.isVisible());
+    } else if (e.key === "g" || e.key === "G") {
+      void livingAtlasCtrl.setVisible(!livingAtlasCtrl.isVisible());
     }
   });
 

@@ -23,6 +23,8 @@ export interface PresetsBarDeps {
   isOrbitOn(): boolean;
   onToggleClouds(): void;
   isCloudsOn(): boolean;
+  onToggleGlobal(): void;
+  isGlobalOn(): boolean;
   onToggleFlow(): void;
   isFlowOn(): boolean;
   onNearMe(): void;
@@ -191,6 +193,23 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
       tc ? "雲圖/雷達" : "Clouds/Radar",
     );
 
+    const globalBtn = h(
+      "button",
+      {
+        class: `v2-pill v2-pill-global${deps.isGlobalOn() ? " is-on" : ""}`,
+        type: "button",
+        "aria-pressed": String(deps.isGlobalOn()),
+        title: tc
+          ? "疊加 Esri ArcGIS Living Atlas 全球實時情報（颱風／USGS 地震／NASA VIIRS 山火熱點／NOAA 航空氣象站，快捷鍵 G）"
+          : "Overlay Esri ArcGIS Living Atlas Global Live Feeds (Cyclones, USGS Quakes, VIIRS Fires, NOAA METAR — Shortcut: G)",
+        onclick: () => {
+          deps.onToggleGlobal();
+          render();
+        },
+      },
+      tc ? "全球態勢" : "Global Live",
+    );
+
     const brainCnt = deps.getBrainCount();
     const brainBtn = h(
       "button",
@@ -320,7 +339,7 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
     if (flowBtn) root.append(flowBtn);
     if (cam3dBtn) root.append(cam3dBtn);
     if (orbitBtn) root.append(orbitBtn);
-    root.append(cloudsBtn, layoutWrap, brainBtn, hudBtn, nearBtn);
+    root.append(cloudsBtn, globalBtn, layoutWrap, brainBtn, hudBtn, nearBtn);
     if (speedChip) root.append(speedChip);
     root.append(vps, share16, share916);
   };

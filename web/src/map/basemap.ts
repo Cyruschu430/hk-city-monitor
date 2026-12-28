@@ -22,7 +22,7 @@ export function createMap(container: HTMLElement): maplibregl.Map {
     zoom: 13.45,
     pitch: 52,
     bearing: -18,
-    minZoom: 8,
+    minZoom: 2,
     maxZoom: 18,
     attributionControl: false,
     canvasContextAttributes: { preserveDrawingBuffer: true },
@@ -75,6 +75,13 @@ const RASTER_LAYERS: Record<Exclude<BasemapKind, "vector">, string> = {
 };
 
 const VECTOR_LAYERS = [
+  "nova-marine",
+  "nova-land",
+  "nova-urban",
+  "nova-admin-border",
+  "nova-road-glow",
+  "nova-road-core",
+  "nova-building-edge",
   "vec-park",
   "vec-landcover-wood",
   "vec-water",

@@ -1,14 +1,22 @@
 {
  "version": 8,
- "name": "hkcm-architectural-3d",
+ "name": "hkcm-cyberpunk-nova-3d",
  "glyphs": "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
  "light": {
   "anchor": "viewport",
-  "color": "#bae6fd",
-  "intensity": 0.46,
+  "color": "#5ef2ff",
+  "intensity": 0.56,
   "position": [1.35, 210, 38]
  },
  "sources": {
+  "esri-nova": {
+   "type": "vector",
+   "tiles": [
+    "https://basemaps.arcgis.com/arcgis/rest/services/World_Basemap_v2/VectorTileServer/tile/{z}/{y}/{x}.pbf"
+   ],
+   "maxzoom": 16,
+   "attribution": "Esri Nova · World Basemap v2"
+  },
   "openmaptiles": {
    "type": "vector",
    "url": "https://tiles.openfreemap.org/planet"
@@ -70,7 +78,84 @@
    "id": "bg",
    "type": "background",
    "paint": {
-    "background-color": "#0b1220"
+    "background-color": "#011222"
+   }
+  },
+  {
+   "id": "nova-marine",
+   "type": "fill",
+   "source": "esri-nova",
+   "source-layer": "Marine area",
+   "paint": {
+    "fill-color": ["interpolate", ["linear"], ["zoom"], 0, "#05375A", 10.6, "#02182B"],
+    "fill-antialias": false
+   }
+  },
+  {
+   "id": "nova-land",
+   "type": "fill",
+   "source": "esri-nova",
+   "source-layer": "Land",
+   "paint": {
+    "fill-color": "#011222"
+   }
+  },
+  {
+   "id": "nova-urban",
+   "type": "fill",
+   "source": "esri-nova",
+   "source-layer": "Urban area",
+   "paint": {
+    "fill-color": ["interpolate", ["linear"], ["zoom"], 5, "#165C66", 11, "#022030"],
+    "fill-opacity": 0.24
+   }
+  },
+  {
+   "id": "nova-admin-border",
+   "type": "line",
+   "source": "esri-nova",
+   "source-layer": "Admin0 boundary",
+   "paint": {
+    "line-color": "#00cfe1",
+    "line-width": ["interpolate", ["linear"], ["zoom"], 2, 0.8, 8, 1.8],
+    "line-opacity": 0.62
+   }
+  },
+  {
+   "id": "nova-road-glow",
+   "type": "line",
+   "source": "esri-nova",
+   "source-layer": "Road",
+   "minzoom": 6,
+   "paint": {
+    "line-color": "#00CFE1",
+    "line-width": ["interpolate", ["linear"], ["zoom"], 6, 1.2, 12, 4.2, 16, 8.5],
+    "line-opacity": 0.18,
+    "line-blur": 2.4
+   }
+  },
+  {
+   "id": "nova-road-core",
+   "type": "line",
+   "source": "esri-nova",
+   "source-layer": "Road",
+   "minzoom": 7,
+   "paint": {
+    "line-color": ["interpolate", ["linear"], ["zoom"], 7, "#012D3D", 13, "#026678"],
+    "line-width": ["interpolate", ["linear"], ["zoom"], 7, 0.6, 13, 1.8, 16, 3.6],
+    "line-opacity": 0.72
+   }
+  },
+  {
+   "id": "nova-building-edge",
+   "type": "line",
+   "source": "esri-nova",
+   "source-layer": "Building",
+   "minzoom": 13.5,
+   "paint": {
+    "line-color": "#0082ac",
+    "line-width": 0.8,
+    "line-opacity": 0.55
    }
   },
   {
@@ -79,7 +164,7 @@
    "source": "openmaptiles",
    "source-layer": "park",
    "paint": {
-    "fill-color": "#09171e",
+    "fill-color": "#031e2c",
     "fill-opacity": 0.65
    }
   },
@@ -90,8 +175,8 @@
    "source-layer": "landcover",
    "filter": ["==", ["get", "class"], "wood"],
    "paint": {
-    "fill-color": "#0a1921",
-    "fill-opacity": 0.55
+    "fill-color": "#04212e",
+    "fill-opacity": 0.5
    }
   },
   {
@@ -100,7 +185,7 @@
    "source": "openmaptiles",
    "source-layer": "water",
    "paint": {
-    "fill-color": "#040811"
+    "fill-color": "#02182B"
    }
   },
   {
@@ -109,7 +194,7 @@
    "source": "openmaptiles",
    "source-layer": "waterway",
    "paint": {
-    "line-color": "#0d223a",
+    "line-color": "#0a3954",
     "line-width": 1.2
    }
   },
@@ -166,8 +251,10 @@
    "minzoom": 8,
    "filter": ["match", ["get", "class"], ["motorway", "trunk"], true, false],
    "paint": {
-    "line-color": "#10253f",
-    "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.8, 14, 6.2]
+    "line-color": "#00CFE1",
+    "line-width": ["interpolate", ["linear"], ["zoom"], 9, 3.0, 14, 7.8],
+    "line-opacity": 0.22,
+    "line-blur": 2.4
    }
   },
   {
@@ -178,8 +265,8 @@
    "minzoom": 8,
    "filter": ["match", ["get", "class"], ["motorway", "trunk"], true, false],
    "paint": {
-    "line-color": "#264a78",
-    "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.1, 14, 4.0]
+    "line-color": "#0098b3",
+    "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.1, 14, 3.6]
    }
   },
   {
@@ -272,11 +359,11 @@
      "interpolate",
      ["linear"],
      ["coalesce", ["get", "render_height"], 12],
-     0, "#142338",
-     45, "#1e3759",
-     130, "#2b5384",
-     260, "#3b82f6",
-     400, "#38bdf8"
+     0, "#021d30",
+     45, "#054563",
+     130, "#007fa3",
+     260, "#00c8e8",
+     400, "#64f6ff"
     ],
     "fill-extrusion-opacity": 0.92,
     "fill-extrusion-vertical-gradient": true
@@ -295,8 +382,8 @@
     "text-size": ["interpolate", ["linear"], ["zoom"], 13, 10, 16, 12]
    },
    "paint": {
-    "text-color": "#7c99bd",
-    "text-halo-color": "#050912",
+    "text-color": "#70bbc9",
+    "text-halo-color": "#011222",
     "text-halo-width": 1.4
    }
   },
@@ -314,9 +401,9 @@
     "text-padding": 4
    },
    "paint": {
-    "text-color": "#a9c1df",
-    "text-halo-color": "#040811",
-    "text-halo-width": 1.8
+    "text-color": "#B5EFFA",
+    "text-halo-color": "#165C66",
+    "text-halo-width": 1.6
    }
   },
   {
@@ -324,17 +411,17 @@
    "type": "symbol",
    "source": "openmaptiles",
    "source-layer": "place",
-   "minzoom": 8,
+   "minzoom": 4,
    "filter": ["match", ["get", "class"], ["city", "town"], true, false],
    "layout": {
     "text-field": ["coalesce", ["get", "name:nonlatin"], ["get", "name"]],
     "text-font": ["Noto Sans Regular"],
-    "text-size": ["interpolate", ["linear"], ["zoom"], 9, 13, 13, 16]
+    "text-size": ["interpolate", ["linear"], ["zoom"], 4, 11, 9, 13, 13, 16]
    },
    "paint": {
-    "text-color": "#e2eeff",
-    "text-halo-color": "#040811",
-    "text-halo-width": 2.2
+    "text-color": "#d8f8ff",
+    "text-halo-color": "#165C66",
+    "text-halo-width": 2.0
    }
   }
  ]

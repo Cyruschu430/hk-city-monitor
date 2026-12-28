@@ -8,6 +8,7 @@ import { buildLiveTrafficGeoJson, parseIrnSpeedXml } from "../lib/trafficSpeed.t
 import { analyzeCityBrain, geocodeHkIncident } from "../lib/spatialBrain.ts";
 import { advanceAlongRoad, createRoadSnapper } from "../lib/roadSnap.ts";
 import { classifyMtrSection } from "../data/mtr_elevation.ts";
+import { fToC, summarizeLivingAtlas } from "../lib/livingAtlas.ts";
 import type { PulseSnapshot } from "../lib/pulse.ts";
 
 const t0 = 1_700_000_000_000;
@@ -236,5 +237,27 @@ assert.equal(ealBeaconHill.underground, true, "Beacon Hill Tunnel must be underg
 const tclTsingMa = classifyMtrSection("TCL", "TSY", "SUN");
 assert.equal(tclTsingMa.underground, false);
 assert.ok(tclTsingMa.altM >= 40, "Tsing Ma Bridge deck must be elevated");
+
+// 11. ArcGIS Living Atlas pure utilities (METAR °F→°C & global live feed counts)
+assert.equal(fToC(68), 20);
+assert.equal(fToC(59), 15);
+assert.equal(fToC("bad"), null);
+const laSummary = summarizeLivingAtlas({
+  fetchedAtMs: t0,
+  cyclones: [{ id: "c1", name: "TYPHOON", type: "TY", maxWindKt: 90, minPresMb: 960, advDate: "", lat: 20, lon: 120 }],
+  cycloneTracksFc: { type: "FeatureCollection", features: [] },
+  cycloneConesFc: { type: "FeatureCollection", features: [] },
+  quakes: [
+    { id: "q1", place: "Hualien, Taiwan", mag: 5.4, depthKm: 12, lat: 24, lon: 121.6, eventTimeMs: t0 },
+    { id: "q2", place: "Luzon", mag: 4.2, depthKm: 25, lat: 18, lon: 120.5, eventTimeMs: t0 },
+  ],
+  fires: [{ id: "f1", lat: 23, lon: 113, frpMw: 14.5, brightK: 330, confidence: "n", acqDate: "2026-12-28" }],
+  metars: [{ id: "m1", station: "Hong Kong Intl", lat: 22.3, lon: 113.9, tempC: 15, windKt: 11, windDir: 80, sky: "FEW", obsMs: t0 }],
+});
+assert.equal(laSummary.cyclones, 1);
+assert.equal(laSummary.quakes, 2);
+assert.equal(laSummary.maxMag, 5.4);
+assert.equal(laSummary.fires, 1);
+assert.equal(laSummary.metars, 1);
 
 console.log("kinetics.test.ts: ALL PASS");

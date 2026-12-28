@@ -135,18 +135,31 @@ body[data-engine="cesium"] .landsd-badge {
   border-color: var(--cyan);
 }
 .v2-pill-accent {
-  border-color: rgba(34, 211, 238, 0.5);
-  color: var(--night-accent);
+  border-color: rgba(0, 207, 225, 0.58);
+  color: #7af6ff;
   font-weight: 600;
 }
 .v2-pill-accent.is-on {
-  background: var(--cyan);
-  color: #05070d;
-  border-color: var(--cyan);
+  background: linear-gradient(135deg, #00cfe1, #38bdf8);
+  color: #011222;
+  border-color: #5ef2ff;
+  box-shadow: 0 0 12px rgba(0, 207, 225, 0.45);
 }
 .v2-pill.is-hud-on {
-  border-color: rgba(34, 211, 238, 0.45);
-  color: var(--night-accent);
+  border-color: rgba(0, 207, 225, 0.55);
+  color: #7af6ff;
+  box-shadow: 0 0 8px rgba(0, 207, 225, 0.22);
+}
+.v2-pill-global {
+  border-color: rgba(232, 121, 249, 0.48);
+  color: #f0abfc;
+  font-weight: 600;
+}
+.v2-pill-global.is-on {
+  background: rgba(232, 121, 249, 0.24);
+  border-color: #e879f9;
+  color: #fdf4ff;
+  box-shadow: 0 0 10px rgba(232, 121, 249, 0.38);
 }
 .v2-pill.is-thermal {
   border-color: rgba(167, 139, 250, 0.72);
@@ -748,11 +761,12 @@ body[data-engine="cesium"] .landsd-badge {
 }
 .gev-c {
   position: absolute;
-  width: 16px;
-  height: 16px;
-  border-color: rgba(34, 211, 238, 0.34);
+  width: 18px;
+  height: 18px;
+  border-color: rgba(0, 207, 225, 0.48);
   border-style: solid;
   border-width: 0;
+  filter: drop-shadow(0 0 4px rgba(0, 207, 225, 0.4));
 }
 .gev-tl { top: 0; left: 0; border-top-width: 1.5px; border-left-width: 1.5px; }
 .gev-tr { top: 0; right: 0; border-top-width: 1.5px; border-right-width: 1.5px; }

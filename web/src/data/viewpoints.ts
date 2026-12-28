@@ -40,4 +40,9 @@ export const VIEWPOINTS: Viewpoint[] = [
     label: { tc: "深港口岸", en: "Borders" },
     pose: { lat: 22.5225, lon: 114.1135, zoom: 12.7, pitch: 48, bearing: 8, altitudeM: 3800 },
   },
+  {
+    id: "apac_globe",
+    label: { tc: "亞太態勢", en: "APAC Globe" },
+    pose: { lat: 22.8, lon: 118.5, zoom: 4.5, pitch: 26, bearing: 0, altitudeM: 2_600_000 },
+  },
 ];

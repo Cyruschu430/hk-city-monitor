@@ -20,6 +20,7 @@ import { HARBOUR_FAIRWAYS, estimateHarbourFerries } from "../data/harbour_fairwa
 import type { BrainInsight } from "../lib/spatialBrain.ts";
 import { hkoStandardUrl, type Camera } from "../map/cameras.ts";
 import type { WeatherCloudState } from "../map/weatherClouds.ts";
+import type { LivingAtlasSnapshot } from "../lib/livingAtlas.ts";
 import { addHkWater, type HkWaterHandle } from "./hkWater.ts";
 import { createTrafficFlow3d } from "./trafficFlow3d.ts";
 
@@ -46,6 +47,7 @@ export interface CesiumTwinHandle {
   setAtmosphere(atmo: TwinAtmosphere): void;
   setLiveTrafficRoads(fc: GeoJSON.FeatureCollection | null): void;
   setWeatherClouds(state: WeatherCloudState): void;
+  setLivingAtlas(snap: LivingAtlasSnapshot | null, visible: boolean): void;
   setTrafficFlow(on: boolean): void;
   isTrafficFlowOn(): boolean;
   setMicroclimateTemps(temps: { place: string; value: number }[]): void;
@@ -173,11 +175,14 @@ export async function mountCesiumTwin(
   });
 
   viewer.scene.highDynamicRange = false;
-  viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#050a14");
-  viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#03060c");
+  viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#011222");
+  viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#010a14");
+  viewer.scene.screenSpaceCameraController.maximumZoomDistance = 18_500_000;
+  viewer.scene.screenSpaceCameraController.minimumZoomDistance = 45;
   if (viewer.scene.skyAtmosphere) {
-    viewer.scene.skyAtmosphere.hueShift = -0.04;
-    viewer.scene.skyAtmosphere.brightnessShift = -0.15;
+    viewer.scene.skyAtmosphere.hueShift = -0.06;
+    viewer.scene.skyAtmosphere.saturationShift = 0.15;
+    viewer.scene.skyAtmosphere.brightnessShift = -0.18;
   }
 
   // Photorealistic CesiumJS Post-Processing Bloom (from kwai-tsing-occ) + HK Ocean Water + Traffic Light Trails
@@ -309,6 +314,7 @@ export async function mountCesiumTwin(
   const frustumSource = new Cesium.CustomDataSource("camera-frustum-3d");
   const camWallSource = new Cesium.CustomDataSource("cameras-3d-billboards");
   const brainSource = new Cesium.CustomDataSource("city-brain-beacons-3d");
+  const livingAtlasSource = new Cesium.CustomDataSource("living-atlas-global-3d");
   const lightningSource = new Cesium.CustomDataSource("lightning-3d");
   const thermalSource = new Cesium.CustomDataSource("microclimate-thermal-3d");
   thermalSource.show = initialMesh === "thermal";
@@ -323,6 +329,7 @@ export async function mountCesiumTwin(
     frustumSource,
     camWallSource,
     brainSource,
+    livingAtlasSource,
     lightningSource,
     thermalSource,
   ]) {
@@ -347,6 +354,66 @@ export async function mountCesiumTwin(
   }
 
   // Official LandsD 3dsd Buildings (219,088) + Infrastructure (1,826 bridges/flyovers)
+  // Cyberpunk Nova GPU CustomShader: vertical Esri Nova obsidian->electric-cyan height gradient,
+  // Fresnel architectural edge glow, glowing skyscraper floor bands & animated vertical data-scan wave.
+  const novaBuildingShader = new Cesium.CustomShader({
+    lightingModel: Cesium.LightingModel.UNLIT,
+    fragmentShaderText: `
+      void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
+        vec3 p = fsInput.attributes.positionWC;
+        vec3 r = vec3(6378137.0, 6378137.0, 6356752.314245);
+        float altM = max(0.0, (length(p / r) - 1.0) * 6371000.0);
+        float h = clamp(altM / 250.0, 0.0, 1.0);
+
+        vec3 nEC = normalize(fsInput.attributes.normalEC);
+        vec3 vEC = normalize(-fsInput.attributes.positionEC);
+        vec3 upEC = normalize(czm_viewRotation * normalize(p));
+        float roofMask = smoothstep(0.65, 0.90, abs(dot(nEC, upEC)));
+        float facadeMask = 1.0 - roofMask;
+        float fresnel = pow(1.0 - clamp(abs(dot(nEC, vEC)), 0.0, 1.0), 2.5);
+
+        vec3 cBase = vec3(0.015, 0.095, 0.175);
+        vec3 cMid  = vec3(0.010, 0.340, 0.480);
+        vec3 cTop  = vec3(0.080, 0.840, 0.940);
+        vec3 col = mix(cBase, cMid, smoothstep(0.0, 0.48, h));
+        col = mix(col, cTop, smoothstep(0.42, 1.0, h));
+
+        // Procedural glowing skyscraper atrium / floor strips + gentle vertical telemetry scan pulse
+        float floorBand = smoothstep(0.66, 0.94, sin(altM * 0.48) * 0.5 + 0.5) * facadeMask * smoothstep(0.06, 0.25, h);
+        float scan = smoothstep(0.88, 1.0, sin(altM * 0.045 - czm_frameNumber * 0.032) * 0.5 + 0.5) * facadeMask;
+        vec3 glowCyan = vec3(0.0, 0.88, 0.98);
+        vec3 warmWin  = vec3(0.45, 0.92, 1.0);
+
+        col += warmWin * floorBand * 0.16;
+        col += glowCyan * (fresnel * (0.28 + 0.42 * h) + scan * 0.22 + roofMask * (0.08 + 0.28 * h));
+        material.diffuse = col;
+        material.emissive = glowCyan * (floorBand * 0.12 + scan * 0.18 + fresnel * 0.18 * h + roofMask * 0.16 * h);
+        material.alpha = 0.94;
+      }
+    `,
+  });
+
+  const tacticalBuildingShader = new Cesium.CustomShader({
+    lightingModel: Cesium.LightingModel.UNLIT,
+    fragmentShaderText: `
+      void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
+        vec3 p = fsInput.attributes.positionWC;
+        vec3 r = vec3(6378137.0, 6378137.0, 6356752.314245);
+        float altM = max(0.0, (length(p / r) - 1.0) * 6371000.0);
+        float h = clamp(altM / 220.0, 0.0, 1.0);
+        vec3 nEC = normalize(fsInput.attributes.normalEC);
+        vec3 vEC = normalize(-fsInput.attributes.positionEC);
+        float fresnel = pow(1.0 - clamp(abs(dot(nEC, vEC)), 0.0, 1.0), 2.2);
+        float contour = smoothstep(0.82, 0.98, sin(altM * 0.35) * 0.5 + 0.5);
+        vec3 col = mix(vec3(0.015, 0.12, 0.09), vec3(0.14, 0.82, 0.58), h);
+        vec3 phos = vec3(0.22, 1.0, 0.72);
+        material.diffuse = col + phos * (fresnel * 0.45 + contour * 0.22);
+        material.emissive = phos * (fresnel * 0.22 + contour * 0.14);
+        material.alpha = 0.88;
+      }
+    `,
+  });
+
   const urls = await resolve3dsdUrls();
   let buildingTileset: Cesium.Cesium3DTileset | null = null;
   let infraTileset: Cesium.Cesium3DTileset | null = null;
@@ -359,23 +426,31 @@ export async function mountCesiumTwin(
     syncTrafficFlow();
     updateSceneLighting();
     if (mode === "building") {
-      baseImageryLayer.brightness = 0.36;
-      baseImageryLayer.contrast = 1.3;
-      baseImageryLayer.saturation = 0.38;
-      if (buildingTileset) buildingTileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#93c5fd', 0.94)" });
-      if (infraTileset) infraTileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#22d3ee', 0.96)" });
-    } else if (mode === "thermal") {
       baseImageryLayer.brightness = 0.28;
+      baseImageryLayer.contrast = 1.38;
+      baseImageryLayer.saturation = 0.32;
+      if (buildingTileset) {
+        buildingTileset.style = undefined;
+        buildingTileset.customShader = novaBuildingShader;
+      }
+      if (infraTileset) infraTileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#00cfe1', 0.96)" });
+    } else if (mode === "thermal") {
+      baseImageryLayer.brightness = 0.26;
       baseImageryLayer.contrast = 1.35;
       baseImageryLayer.saturation = 0.18;
-      if (buildingTileset) buildingTileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#818cf8', 0.72)" });
-      if (infraTileset) infraTileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#a78bfa', 0.85)" });
+      if (buildingTileset) {
+        buildingTileset.customShader = undefined;
+        buildingTileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#818cf8', 0.74)" });
+      }
+      if (infraTileset) infraTileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#a78bfa', 0.86)" });
     } else if (mode === "tactical") {
-      // High-contrast emerald-phosphor tactical vector contrast mode (visual style preset)
-      baseImageryLayer.brightness = 0.24;
+      baseImageryLayer.brightness = 0.22;
       baseImageryLayer.contrast = 1.48;
       baseImageryLayer.saturation = 0.08;
-      if (buildingTileset) buildingTileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#34d399', 0.80)" });
+      if (buildingTileset) {
+        buildingTileset.style = undefined;
+        buildingTileset.customShader = tacticalBuildingShader;
+      }
       if (infraTileset) infraTileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#10b981', 0.95)" });
     } else {
       const simMs = Date.now() + clockOffsetMin * 60_000;
@@ -384,7 +459,10 @@ export async function mountCesiumTwin(
       baseImageryLayer.brightness = isDay ? 0.96 : 0.72;
       baseImageryLayer.contrast = 1.12;
       baseImageryLayer.saturation = isDay ? 0.95 : 0.76;
-      if (buildingTileset) buildingTileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#f8fafc', 0.98)" });
+      if (buildingTileset) {
+        buildingTileset.customShader = undefined;
+        buildingTileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#f8fafc', 0.98)" });
+      }
       if (infraTileset) infraTileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#e2e8f0', 0.98)" });
     }
   };
@@ -563,6 +641,141 @@ export async function mountCesiumTwin(
           },
         });
       }
+    }
+  };
+
+  // ArcGIS Living Atlas Global Live Feeds (3D Globe: Earthquakes, Cyclones, VIIRS Fire Hotspots, METAR)
+  let livingAtlasVisible = false;
+  const setLivingAtlas = (snap: LivingAtlasSnapshot | null, visible: boolean) => {
+    livingAtlasVisible = visible;
+    livingAtlasSource.show = visible;
+    livingAtlasSource.entities.removeAll();
+    if (!visible || !snap) return;
+
+    // 1. Active Tropical Cyclones (Eyes + Forecast Tracks + Uncertainty Cones)
+    for (const c of snap.cyclones) {
+      livingAtlasSource.entities.add({
+        id: `la-cyc-${c.id}`,
+        name: `${c.type} ${c.name}`,
+        position: Cesium.Cartesian3.fromDegrees(c.lon, c.lat, 35_000),
+        point: { pixelSize: 14, color: Cesium.Color.fromCssColorString("#e879f9"), outlineColor: Cesium.Color.WHITE, outlineWidth: 2 },
+        label: {
+          text: `🌀 ${c.name}${c.maxWindKt ? ` ${c.maxWindKt}kt` : ""}`,
+          font: "700 12px JetBrains Mono, sans-serif",
+          fillColor: Cesium.Color.fromCssColorString("#f5d0fe"),
+          outlineColor: Cesium.Color.BLACK,
+          outlineWidth: 3,
+          style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+          pixelOffset: new Cesium.Cartesian2(0, -18),
+        },
+        ellipse: {
+          semiMajorAxis: 140_000,
+          semiMinorAxis: 140_000,
+          material: Cesium.Color.fromCssColorString("#e879f9").withAlpha(0.18),
+          outline: true,
+          outlineColor: Cesium.Color.fromCssColorString("#f0abfc"),
+          height: 5000,
+        },
+      });
+    }
+    for (let i = 0; i < snap.cycloneTracksFc.features.length; i++) {
+      const f = snap.cycloneTracksFc.features[i]!;
+      const lines =
+        f.geometry?.type === "LineString"
+          ? [f.geometry.coordinates as number[][]]
+          : f.geometry?.type === "MultiLineString"
+            ? (f.geometry.coordinates as number[][][])
+            : [];
+      for (const line of lines) {
+        if (line.length < 2) continue;
+        livingAtlasSource.entities.add({
+          polyline: {
+            positions: Cesium.Cartesian3.fromDegreesArrayHeights(line.flatMap(([lon, lat]) => [lon!, lat!, 12_000])),
+            width: 3,
+            material: new Cesium.PolylineGlowMaterialProperty({ glowPower: 0.3, color: Cesium.Color.fromCssColorString("#f472b6") }),
+          },
+        });
+      }
+    }
+
+    // 2. USGS Global Seismic / Earthquakes (3D vertical magnitude spires + shockwave rings)
+    for (const q of snap.quakes) {
+      const hex = q.mag >= 6 ? "#ff2a85" : q.mag >= 5 ? "#ff5c4d" : "#f59e0b";
+      const col = Cesium.Color.fromCssColorString(hex);
+      const spireH = Math.max(18_000, (q.mag - 2.5) * 48_000);
+      const radiusM = Math.max(22_000, Math.pow(2.2, q.mag) * 1600);
+      livingAtlasSource.entities.add({
+        id: `la-eq-${q.id}`,
+        name: `M${q.mag.toFixed(1)} · ${q.place}`,
+        position: Cesium.Cartesian3.fromDegrees(q.lon, q.lat, spireH),
+        point: { pixelSize: q.mag >= 5 ? 11 : 7, color: col, outlineColor: Cesium.Color.WHITE, outlineWidth: 1.5 },
+        label:
+          q.mag >= 4.4
+            ? {
+                text: `M${q.mag.toFixed(1)} ${q.place.slice(0, 26)}`,
+                font: "700 10.5px JetBrains Mono, sans-serif",
+                fillColor: Cesium.Color.WHITE,
+                outlineColor: Cesium.Color.BLACK,
+                outlineWidth: 2.5,
+                style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+                pixelOffset: new Cesium.Cartesian2(0, -14),
+                distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 12_000_000),
+              }
+            : undefined,
+        polyline: {
+          positions: Cesium.Cartesian3.fromDegreesArrayHeights([q.lon, q.lat, 0, q.lon, q.lat, spireH]),
+          width: q.mag >= 5.5 ? 2.6 : 1.6,
+          material: new Cesium.PolylineGlowMaterialProperty({ glowPower: 0.35, color: col }),
+        },
+        ellipse: {
+          semiMajorAxis: radiusM,
+          semiMinorAxis: radiusM,
+          material: col.withAlpha(0.14),
+          outline: true,
+          outlineColor: col.withAlpha(0.75),
+          height: 2000,
+        },
+      });
+    }
+
+    // 3. NASA VIIRS Satellite Thermal Hotspots & Wildfires (APAC glowing beacons)
+    for (const f of snap.fires) {
+      livingAtlasSource.entities.add({
+        id: `la-fire-${f.id}`,
+        name: `VIIRS Thermal Hotspot · ${f.frpMw} MW`,
+        position: Cesium.Cartesian3.fromDegrees(f.lon, f.lat, 8000),
+        point: {
+          pixelSize: f.frpMw >= 25 ? 8 : 5,
+          color: Cesium.Color.fromCssColorString("#ff6b2b"),
+          outlineColor: Cesium.Color.fromCssColorString("#fde047"),
+          outlineWidth: 1.2,
+        },
+      });
+    }
+
+    // 4. NOAA Regional METAR Aviation Weather Stations
+    for (const m of snap.metars) {
+      livingAtlasSource.entities.add({
+        id: `la-metar-${m.id}`,
+        name: `${m.station}${m.tempC !== null ? ` · ${m.tempC}°C` : ""}`,
+        position: Cesium.Cartesian3.fromDegrees(m.lon, m.lat, 4000),
+        point: {
+          pixelSize: 5.5,
+          color: Cesium.Color.fromCssColorString("#00e5ff"),
+          outlineColor: Cesium.Color.fromCssColorString("#011222"),
+          outlineWidth: 1.2,
+        },
+        label: {
+          text: m.tempC !== null ? `${m.station.slice(0, 14)} ${m.tempC}°C` : m.station.slice(0, 14),
+          font: "600 9.5px JetBrains Mono, sans-serif",
+          fillColor: Cesium.Color.fromCssColorString("#b5effa"),
+          outlineColor: Cesium.Color.BLACK,
+          outlineWidth: 2,
+          style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+          pixelOffset: new Cesium.Cartesian2(0, -10),
+          distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 3_500_000),
+        },
+      });
     }
   };
 
@@ -1023,7 +1236,7 @@ export async function mountCesiumTwin(
     viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
     const pitchRad = Cesium.Math.toRadians(Math.max(-88, Math.min(-18, -90 + pose.pitch)));
     const headingRad = Cesium.Math.toRadians(pose.bearing);
-    const rangeM = Math.max(350, Math.min(120_000, pose.altitudeM));
+    const rangeM = Math.max(350, Math.min(5_500_000, pose.altitudeM));
     const target = Cesium.Cartesian3.fromDegrees(pose.lon, pose.lat, 35);
     viewer.camera.flyToBoundingSphere(new Cesium.BoundingSphere(target, 10), {
       duration: durationS,
@@ -1150,6 +1363,7 @@ export async function mountCesiumTwin(
     setAtmosphere,
     setLiveTrafficRoads,
     setWeatherClouds,
+    setLivingAtlas,
     setTrafficFlow: (on) => {
       trafficFlowUserOn = on;
       syncTrafficFlow();
@@ -1183,9 +1397,12 @@ export async function mountCesiumTwin(
     hasBuildings: () => Boolean(buildingTileset),
     hasInfrastructure: () => Boolean(infraTileset),
     hasWater: () => Boolean(waterHandle),
+    hasCyberShader: () => Boolean(buildingTileset?.customShader),
     bloomEnabled: () => Boolean(bloomStage.enabled),
     trafficFlowOn: () => trafficFlow.isEnabled(),
     cloudsVisible: () => cloudsVisible,
+    livingAtlasVisible: () => livingAtlasVisible,
+    livingAtlasCount: () => livingAtlasSource.entities.values.length,
     undergroundXray: () => undergroundXrayActive,
     aircraftCount: () => aircraftSource.entities.values.length,
     ferryCount: () => ferrySource.entities.values.length,

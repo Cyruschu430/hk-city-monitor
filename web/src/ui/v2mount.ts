@@ -275,6 +275,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   const lockCycleIdx: Record<AssetKind, number> = { aircraft: 0, ferry: 0, train: 0, bus: 0 };
 
   let cesiumHandle: CesiumTwinHandle | null = null;
+  let presets: { sync(): void } | null = null;
   let cesiumLoading = false;
   let kioskTimer: number | null = null;
   let kioskIdx = 0;
@@ -395,7 +396,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     brainDrawer.setInsights(latestBrainInsights);
     paint2dBrainBeacons();
     cesiumHandle?.setBrainInsights(latestBrainInsights, activeBrainFocusId);
-    presets.sync();
+    presets?.sync();
   };
 
   // Lazy loaders for live MTR trains & live HK double-decker buses (for 3D GLB + Universal Chase Follow!)
@@ -576,7 +577,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       activeBrainFocusId = null;
       paintRing(null);
       cesiumHandle?.setBrainInsights(latestBrainInsights, null);
-      presets.sync();
+      presets?.sync();
     },
   });
 
@@ -603,7 +604,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
 
   weatherCloudsCtrl.onChange((st) => {
     cesiumHandle?.setWeatherClouds(st);
-    presets.sync();
+    presets?.sync();
   });
 
   const applyPulseSnapshot = (snap: PulseSnapshot) => {
@@ -620,7 +621,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     cesiumHandle?.setMicroclimateTemps(latestMicroclimate);
     renderCorrelations(snap);
     recomputeCityBrain();
-    presets.sync();
+    presets?.sync();
   };
 
   const paintCommute = () => {
@@ -772,7 +773,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       map.easeTo({ center: [p.lon, p.lat], zoom: p.zoom, pitch: p.pitch, bearing: p.bearing, duration: 500 });
     }
     syncBodyLayout();
-    presets.sync();
+    presets?.sync();
   };
 
   const syncKiosk = (layout: string) => {
@@ -854,7 +855,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     );
   };
 
-  const presets = createPresetsBar({
+  presets = createPresetsBar({
     root: presetsEl,
     store,
     onViewpoint: (vp) => applyPose(vp.pose),
@@ -867,12 +868,12 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       store.patch({ layout });
       syncBodyLayout();
       syncKiosk(layout);
-      presets.sync();
+      presets?.sync();
       history.replaceState(null, "", encodeTwinUrl(store.get()));
     },
     onMesh: (mode) => {
       store.patch({ meshMode: mode });
-      presets.sync();
+      presets?.sync();
       void cesiumHandle?.setMeshMode(mode);
       history.replaceState(null, "", encodeTwinUrl(store.get()));
     },
@@ -960,7 +961,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       store.patch({ layout: next });
       syncBodyLayout();
       syncKiosk(next);
-      presets.sync();
+      presets?.sync();
       history.replaceState(null, "", encodeTwinUrl(store.get()));
     } else if (e.key === "3") {
       const next = store.get().engine === "cesium" ? "maplibre" : "cesium";
@@ -968,14 +969,14 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       void syncEngine(next).then(() => history.replaceState(null, "", encodeTwinUrl(store.get())));
     } else if (e.key === "h" || e.key === "H") {
       gevHud.setVisible(!gevHud.isVisible());
-      presets.sync();
+      presets?.sync();
     } else if (e.key === "b" || e.key === "B") {
       dossier.close();
       brainDrawer.toggle();
-      presets.sync();
+      presets?.sync();
     } else if ((e.key === "o" || e.key === "O") && cesiumHandle) {
       cesiumHandle.setOrbit(!cesiumHandle.isOrbiting());
-      presets.sync();
+      presets?.sync();
     } else if (e.key === "c" || e.key === "C") {
       void weatherCloudsCtrl.setVisible(!weatherCloudsCtrl.isVisible());
     }
@@ -1063,7 +1064,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       prevEngine = s.engine;
       void syncEngine(s.engine);
       syncBodyLayout();
-      presets.sync();
+      presets?.sync();
     }
     if (s.scope !== prevScope) {
       prevScope = s.scope;

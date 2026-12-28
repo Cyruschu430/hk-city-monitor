@@ -353,9 +353,9 @@ export async function mountCesiumTwin(
     });
   }
 
-  // Official LandsD 3dsd Buildings (219,088) + Infrastructure (1,826 bridges/flyovers)
-  // Cyberpunk Nova GPU CustomShader: vertical Esri Nova obsidian->electric-cyan height gradient,
-  // Fresnel architectural edge glow, glowing skyscraper floor bands & animated vertical data-scan wave.
+  // Cyberpunk Nova GPU CustomShader: Blade-Runner / Esri Nova deep obsidian glass facades
+  // with directional 3D architectural shading, selective lit window floors, crisp cyan Fresnel
+  // silhouettes & luminous supertall crowns (tuned for Cesium bloom without washing out detail).
   const novaBuildingShader = new Cesium.CustomShader({
     lightingModel: Cesium.LightingModel.UNLIT,
     fragmentShaderText: `
@@ -363,32 +363,44 @@ export async function mountCesiumTwin(
         vec3 p = fsInput.attributes.positionWC;
         vec3 r = vec3(6378137.0, 6378137.0, 6356752.314245);
         float altM = max(0.0, (length(p / r) - 1.0) * 6371000.0);
-        float h = clamp(altM / 250.0, 0.0, 1.0);
+        float h = clamp(altM / 280.0, 0.0, 1.0);
 
         vec3 nEC = normalize(fsInput.attributes.normalEC);
         vec3 vEC = normalize(-fsInput.attributes.positionEC);
         vec3 upEC = normalize(czm_viewRotation * normalize(p));
-        float roofMask = smoothstep(0.65, 0.90, abs(dot(nEC, upEC)));
+        float roofMask = smoothstep(0.68, 0.92, abs(dot(nEC, upEC)));
         float facadeMask = 1.0 - roofMask;
-        float fresnel = pow(1.0 - clamp(abs(dot(nEC, vEC)), 0.0, 1.0), 2.5);
 
-        vec3 cBase = vec3(0.015, 0.095, 0.175);
-        vec3 cMid  = vec3(0.010, 0.340, 0.480);
-        vec3 cTop  = vec3(0.080, 0.840, 0.940);
-        vec3 col = mix(cBase, cMid, smoothstep(0.0, 0.48, h));
-        col = mix(col, cTop, smoothstep(0.42, 1.0, h));
+        // Crisp 3D architectural key/fill directional shading so every building face has depth
+        vec3 keyDir = normalize(vec3(0.55, 0.45, 0.70));
+        float ndl = clamp(dot(nEC, keyDir) * 0.5 + 0.5, 0.0, 1.0);
+        float fresnel = pow(1.0 - clamp(abs(dot(nEC, vEC)), 0.0, 1.0), 3.4);
 
-        // Procedural glowing skyscraper atrium / floor strips + gentle vertical telemetry scan pulse
-        float floorBand = smoothstep(0.66, 0.94, sin(altM * 0.48) * 0.5 + 0.5) * facadeMask * smoothstep(0.06, 0.25, h);
-        float scan = smoothstep(0.88, 1.0, sin(altM * 0.045 - czm_frameNumber * 0.032) * 0.5 + 0.5) * facadeMask;
-        vec3 glowCyan = vec3(0.0, 0.88, 0.98);
-        vec3 warmWin  = vec3(0.45, 0.92, 1.0);
+        // Deep Esri Nova obsidian-midnight glass body rising to cool steel-teal near tower crowns
+        vec3 cBase = vec3(0.014, 0.038, 0.075);
+        vec3 cMid  = vec3(0.025, 0.110, 0.195);
+        vec3 cTop  = vec3(0.055, 0.280, 0.410);
+        vec3 body = mix(cBase, cMid, smoothstep(0.0, 0.50, h));
+        body = mix(body, cTop, smoothstep(0.45, 1.0, h));
+        vec3 col = body * (0.48 + 0.72 * ndl);
 
-        col += warmWin * floorBand * 0.16;
-        col += glowCyan * (fresnel * (0.28 + 0.42 * h) + scan * 0.22 + roofMask * (0.08 + 0.28 * h));
-        material.diffuse = col;
-        material.emissive = glowCyan * (floorBand * 0.12 + scan * 0.18 + fresnel * 0.18 * h + roofMask * 0.16 * h);
-        material.alpha = 0.94;
+        // Selective illuminated skyscraper window floors + subtle slow vertical data-scan ribbon
+        float floorWave = sin(altM * 0.62) * 0.5 + 0.5;
+        float windowLine = smoothstep(0.84, 0.98, floorWave) * facadeMask * smoothstep(0.06, 0.22, h);
+        float scan = smoothstep(0.95, 1.0, sin(altM * 0.04 - czm_frameNumber * 0.026) * 0.5 + 0.5) * facadeMask;
+
+        vec3 novaCyan = vec3(0.0, 0.82, 0.96);
+        vec3 warmAmber = vec3(0.95, 0.72, 0.35);
+        float warmMix = smoothstep(0.4, 0.9, sin(altM * 0.17 + dot(nEC, vec3(1.7, 2.3, 0.9))) * 0.5 + 0.5);
+        vec3 winCol = mix(novaCyan, warmAmber, warmMix * 0.28);
+
+        // Luminous rim glow + rooftop neon accent on tall towers (blooms cleanly without blowing out walls)
+        float crownGlow = smoothstep(0.42, 1.0, h) * (roofMask * 0.32 + fresnel * 0.55);
+        vec3 emit = winCol * windowLine * 0.22 + novaCyan * (fresnel * 0.18 + crownGlow * 0.42 + scan * 0.24);
+
+        material.diffuse = col + novaCyan * (fresnel * 0.14 + roofMask * 0.06 * h);
+        material.emissive = emit;
+        material.alpha = 0.95;
       }
     `,
   });
@@ -773,7 +785,7 @@ export async function mountCesiumTwin(
           outlineWidth: 2,
           style: Cesium.LabelStyle.FILL_AND_OUTLINE,
           pixelOffset: new Cesium.Cartesian2(0, -10),
-          distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 3_500_000),
+          distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 1_400_000),
         },
       });
     }

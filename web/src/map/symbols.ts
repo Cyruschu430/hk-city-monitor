@@ -71,6 +71,8 @@ export type GlyphId =
   | "no-water-salt"
   // Wind flow (modelled particle field).
   | "wind-flow"
+  // Live traffic road network speed arteries (TD irnAvgSpeed).
+  | "traffic-road"
   // Rail toggles that are not map layers at all (deck.gl 3D, the raster basemap).
   | "blocks"
   | "aerial"
@@ -178,10 +180,10 @@ interface GlyphSpec {
 
 const S = 44; // icon box; map icons are drawn at 44px and scaled by icon-size
 
-/** Ink for glyphs that sit on a coloured disc (dark reads best on cyan/violet). */
+/** Ink for glyphs that sit inside the dark obsidian-and-neon tactical badge (pure luminous white). */
 function stroke(ctx: CanvasRenderingContext2D) {
-  ctx.strokeStyle = "rgba(6,10,18,.9)";
-  ctx.lineWidth = 2.2;
+  ctx.strokeStyle = "rgba(248,250,252,.96)";
+  ctx.lineWidth = 2.1;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 }
@@ -202,29 +204,39 @@ function lighten(hex: string, amt: number): string {
   return `rgb(${f(r)},${f(g)},${f(b)})`;
 }
 
-/** A luminous, top-lit disc behind an agency glyph. The "old school" look was a flat
-    circle with a hard dark border; this reads as a glowing orb (the app's glow/glass
-    aesthetic) while the glyph's dark ink stays as a cut-out on top. Used by both the
-    map (`renderGlyph`) and the legend (`drawGlyphInto`) so the two can never drift. */
+/** A precision obsidian-glass tactical badge with a luminous agency rim.
+    Deep dark core (#060e1a) makes pure-white iconography pop at >12:1 contrast against
+    both dark cyber vector tiles and bright aerial imagery, while the glowing neon ring
+    carries the agency colour cleanly at any zoom level. */
 function drawDisc(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string): void {
-  // soft outer glow
-  const glow = ctx.createRadialGradient(x, y, r * 0.5, x, y, r * 1.9);
-  glow.addColorStop(0, rgba(color, 0.32));
+  // Soft radial outer bloom
+  const glow = ctx.createRadialGradient(x, y, r * 0.72, x, y, r * 1.65);
+  glow.addColorStop(0, rgba(color, 0.36));
   glow.addColorStop(1, rgba(color, 0));
   ctx.fillStyle = glow;
   ctx.beginPath();
-  ctx.arc(x, y, r * 1.9, 0, Math.PI * 2);
+  ctx.arc(x, y, r * 1.65, 0, Math.PI * 2);
   ctx.fill();
-  // disc: light falls from the top-left, base colour at the rim
-  const disc = ctx.createRadialGradient(x - r * 0.35, y - r * 0.42, r * 0.12, x, y, r);
-  disc.addColorStop(0, lighten(color, 0.5));
-  disc.addColorStop(1, color);
-  ctx.fillStyle = disc;
+
+  // Obsidian-tinted core with subtle inner agency radial tint
+  const core = ctx.createRadialGradient(x - r * 0.28, y - r * 0.32, r * 0.1, x, y, r);
+  core.addColorStop(0, rgba(color, 0.28));
+  core.addColorStop(0.65, "rgba(7,15,27,0.92)");
+  core.addColorStop(1, "rgba(4,9,17,0.96)");
+  ctx.fillStyle = core;
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
-  // thin light rim, replacing the hard dark outline
-  ctx.strokeStyle = rgba("#ffffff", 0.22);
+
+  // Crisp luminous agency rim
+  ctx.strokeStyle = lighten(color, 0.22);
+  ctx.lineWidth = 2.1;
+  ctx.stroke();
+
+  // Subtle top specular highlight arc
+  ctx.beginPath();
+  ctx.arc(x, y, r - 1.5, -Math.PI * 0.82, -Math.PI * 0.22);
+  ctx.strokeStyle = "rgba(255,255,255,0.24)";
   ctx.lineWidth = 1;
   ctx.stroke();
 }
@@ -321,71 +333,76 @@ function drawAqhi(ctx: CanvasRenderingContext2D, size: number): void {
   ctx.restore();
 }
 
-/** Aircraft: simple top-down plane, nose up (rotated per-track by the layer).
- *
- * Drawn at full box size and in a warm off-white: aircraft are the only layer
- * that moves, and against the dark basemap a pure-white speck at 44px scaled
- * down to 0.32 is easy to lose. The warmth also separates "in the air" from
- * the cool cyan/violet used by everything on the ground. The dark outline is
- * what keeps it legible once the halo disc sits behind it. */
+/** Aircraft: sleek swept-wing jetliner, nose up (rotated per-track by the layer). */
 function drawPlane(ctx: CanvasRenderingContext2D, size: number): void {
   const c = size / 2;
   ctx.save();
   ctx.translate(c, c);
   ctx.beginPath();
-  ctx.moveTo(0, -13); // nose
-  ctx.lineTo(2.6, -3);
-  ctx.lineTo(12, 2); // right wing
-  ctx.lineTo(12, 4.6);
-  ctx.lineTo(2.6, 2.6);
-  ctx.lineTo(2.2, 8);
-  ctx.lineTo(5.4, 11); // right tail
-  ctx.lineTo(5.4, 12.6);
-  ctx.lineTo(0.8, 11.6);
-  ctx.lineTo(0, 13); // tail tip
-  ctx.lineTo(-0.8, 11.6);
-  ctx.lineTo(-5.4, 12.6);
-  ctx.lineTo(-5.4, 11);
-  ctx.lineTo(-2.2, 8);
-  ctx.lineTo(-2.6, 2.6);
-  ctx.lineTo(-12, 4.6);
-  ctx.lineTo(-12, 2);
-  ctx.lineTo(-2.6, -3);
+  ctx.moveTo(0, -16); // nose
+  ctx.lineTo(2.4, -5);
+  ctx.lineTo(15, 2.5); // swept right wing
+  ctx.lineTo(15, 5.2);
+  ctx.lineTo(2.4, 2.4);
+  ctx.lineTo(2.0, 9.5);
+  ctx.lineTo(6.4, 13.2); // right stabilizer
+  ctx.lineTo(6.4, 15.0);
+  ctx.lineTo(0.9, 13.6);
+  ctx.lineTo(0, 15.2);
+  ctx.lineTo(-0.9, 13.6);
+  ctx.lineTo(-6.4, 15.0);
+  ctx.lineTo(-6.4, 13.2);
+  ctx.lineTo(-2.0, 9.5);
+  ctx.lineTo(-2.4, 2.4);
+  ctx.lineTo(-15, 5.2);
+  ctx.lineTo(-15, 2.5);
+  ctx.lineTo(-2.4, -5);
   ctx.closePath();
-  ctx.fillStyle = "rgba(233,242,255,.95)";
+  ctx.fillStyle = "#f0f9ff";
   ctx.fill();
-  ctx.strokeStyle = "rgba(5,7,13,.85)";
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = "rgba(4,9,18,.92)";
+  ctx.lineWidth = 1.25;
+  ctx.lineJoin = "round";
+  ctx.stroke();
+  // Subtle cockpit & spine cyan glint
+  ctx.beginPath();
+  ctx.moveTo(0, -12);
+  ctx.lineTo(0, 10);
+  ctx.strokeStyle = "rgba(56,189,248,.65)";
+  ctx.lineWidth = 1.2;
   ctx.stroke();
   ctx.restore();
 }
 
-/** Vessel: top-down hull, nose up, elongated to a ~3:1 proportion with a rounded stern and a
- *  longer superstructure. Rotates by COG like `plane` rotates by track. Filled marine cyan so it
- *  reads as "on water" against the dark basemap; the dark outline keeps it legible behind the
- *  halo disc. */
+/** Vessel: sleek top-down marine hull, nose up, emerald-cyan marine livery with bright bow & bridge. */
 function drawVessel(ctx: CanvasRenderingContext2D, size: number): void {
   const c = size / 2;
   ctx.save();
   ctx.translate(c, c);
   ctx.beginPath();
-  ctx.moveTo(0, -16); // bow tip
-  ctx.quadraticCurveTo(4.5, -8, 4.5, -2);
-  ctx.lineTo(4.5, 7);
-  ctx.quadraticCurveTo(4.5, 11, 0, 11); // rounded stern
-  ctx.quadraticCurveTo(-4.5, 11, -4.5, 7);
-  ctx.lineTo(-4.5, -2);
-  ctx.quadraticCurveTo(-4.5, -8, 0, -16);
+  ctx.moveTo(0, -17); // sharp bow
+  ctx.quadraticCurveTo(5.2, -8, 5.2, -1);
+  ctx.lineTo(4.8, 9);
+  ctx.quadraticCurveTo(4.8, 12.5, 0, 12.5);
+  ctx.quadraticCurveTo(-4.8, 12.5, -4.8, 9);
+  ctx.lineTo(-5.2, -1);
+  ctx.quadraticCurveTo(-5.2, -8, 0, -17);
   ctx.closePath();
-  ctx.fillStyle = "rgba(56,189,248,.95)"; // #38bdf8 marine cyan
+  ctx.fillStyle = "#34d399";
   ctx.fill();
-  ctx.strokeStyle = "rgba(5,7,13,.85)";
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = "rgba(4,9,18,.94)";
+  ctx.lineWidth = 1.2;
   ctx.stroke();
-  // superstructure (longer cabin)
-  ctx.fillStyle = "rgba(233,242,255,.9)";
-  ctx.fillRect(-1.8, -4, 3.6, 11);
-  ctx.strokeRect(-1.8, -4, 3.6, 11);
+  // Bright white cabin deckhouse + dark bridge glass
+  ctx.fillStyle = "rgba(240,253,250,.95)";
+  ctx.fillRect(-2.4, -4.5, 4.8, 11.5);
+  ctx.fillStyle = "rgba(6,14,26,.85)";
+  ctx.fillRect(-2.0, -3.6, 4.0, 2.4);
+  // Bow running light
+  ctx.beginPath();
+  ctx.arc(0, -12.5, 1.3, 0, Math.PI * 2);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
   ctx.restore();
 }
 
@@ -1060,6 +1077,7 @@ const GLYPHS: Record<GlyphId, GlyphSpec> = {
   // facility). The white crests are the meaning; the disc keeps it a place.
   beach: { draw: drawBeach, disc: "#14b8a6" },
   "wind-flow": { draw: drawWindFlow },
+  "traffic-road": { draw: drawTrafficRoad, disc: "#10b981" },
   blocks: { draw: drawBlocks },
   aerial: { draw: drawAerial },
   // Journey-time indicators: a dark sign disc with a clock; the live minutes
@@ -1082,6 +1100,28 @@ const GLYPHS: Record<GlyphId, GlyphSpec> = {
   "meter-vacant": { draw: (ctx, size) => drawMeter(ctx, size, "#22c55e") },
   "meter-unknown": { draw: (ctx, size) => drawMeter(ctx, size, "#5b6472") },
 };
+
+/** Live traffic road arteries: 3 speed-band ribbons (green / amber / red) inside the tactical badge. */
+function drawTrafficRoad(ctx: CanvasRenderingContext2D, size: number): void {
+  const c = size / 2;
+  ctx.save();
+  ctx.translate(c, c);
+  ctx.lineCap = "round";
+  ctx.lineWidth = 3.2;
+  const rows: [number, string][] = [
+    [-6.5, "#10b981"],
+    [0, "#f59e0b"],
+    [6.5, "#ff3b5c"],
+  ];
+  for (const [y, col] of rows) {
+    ctx.beginPath();
+    ctx.moveTo(-9, y);
+    ctx.lineTo(9, y);
+    ctx.strokeStyle = col;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 
 /** Public EV charger: a lightning bolt — dark disc + white ring, bolt in the
  *  international charging yellow. At legend size it is a yellow tick inside a

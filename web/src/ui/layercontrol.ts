@@ -66,6 +66,7 @@ export interface LayerControl {
  * swatch, which is honest about being "some raster", rather than the wrong icon. */
 const GLYPH_BY_ID: Record<string, GlyphId> = {
   // rail toggles (synthetic defs — no layers.json entry)
+  traffic_roads: "traffic-road",
   cameras_td: "cam-td",
   cameras_hko: "cam-hko",
   // layers.json ids

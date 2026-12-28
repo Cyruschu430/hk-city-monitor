@@ -4,7 +4,7 @@
 
 export type EngineMode = "maplibre" | "cesium";
 export type LayoutMode = "split" | "cinema" | "kiosk";
-export type MeshMode = "tilemodel" | "building";
+export type MeshMode = "building" | "tilemodel" | "thermal";
 export type ScopeKind = "hk" | "district" | "route";
 
 export interface CameraPose {
@@ -145,7 +145,7 @@ export function readInitialTwinState(search = typeof location !== "undefined" ? 
         : view === "3d"
           ? "cinema"
           : "split",
-    meshMode: mesh === "tilemodel" ? "tilemodel" : "building",
+    meshMode: mesh === "tilemodel" ? "tilemodel" : mesh === "thermal" ? "thermal" : "building",
     camera,
     time: { mode: "live", offsetMin: 0 },
     scope: { kind: scopeKind, district: savedDistrict, route: savedRoute, routeLabel: savedRouteLabel },

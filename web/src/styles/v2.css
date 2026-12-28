@@ -141,6 +141,15 @@ body[data-engine="cesium"] .landsd-badge {
   color: #05070d;
   border-color: var(--cyan);
 }
+.v2-pill.is-hud-on {
+  border-color: rgba(34, 211, 238, 0.45);
+  color: var(--night-accent);
+}
+.v2-pill.is-thermal {
+  border-color: rgba(167, 139, 250, 0.72);
+  color: #ddd6fe;
+  background: rgba(91, 33, 182, 0.35);
+}
 
 .v2-seg {
   display: inline-flex;
@@ -537,6 +546,171 @@ body[data-engine="cesium"] .landsd-badge {
   color: #e6edf6;
 }
 
+/* ---------- God's Eye View Tactical Telemetry HUD & Target-Lock Card ---------- */
+#v2GevFrame {
+  position: absolute;
+  inset: 8px;
+  z-index: 10;
+  pointer-events: none;
+}
+#v2GevFrame[hidden],
+#v2GevTelem[hidden],
+#v2TargetLock[hidden] {
+  display: none;
+}
+.gev-c {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-color: rgba(34, 211, 238, 0.34);
+  border-style: solid;
+  border-width: 0;
+}
+.gev-tl { top: 0; left: 0; border-top-width: 1.5px; border-left-width: 1.5px; }
+.gev-tr { top: 0; right: 0; border-top-width: 1.5px; border-right-width: 1.5px; }
+.gev-bl { bottom: 0; left: 0; border-bottom-width: 1.5px; border-left-width: 1.5px; }
+.gev-br { bottom: 0; right: 0; border-bottom-width: 1.5px; border-right-width: 1.5px; }
+
+#v2GevTelem {
+  position: absolute;
+  left: 10px;
+  bottom: 92px;
+  z-index: 11;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--map-face-line);
+  background: var(--map-face-bg);
+  backdrop-filter: var(--glass);
+  pointer-events: auto;
+  max-width: min(390px, calc(100% - 24px));
+}
+body[data-engine="cesium"] #v2GevTelem {
+  bottom: 12px;
+  left: 12px;
+}
+.gev-pose {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--map-face-dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.gev-vitals {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--map-face);
+}
+.gev-v-btn {
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(34, 211, 238, 0.45);
+  background: rgba(34, 211, 238, 0.12);
+  color: var(--night-accent);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.gev-v-btn:hover,
+.gev-v-btn.is-locked {
+  background: rgba(244, 63, 94, 0.22);
+  border-color: rgba(244, 63, 94, 0.72);
+  color: #fecdd3;
+}
+.gev-v-chip {
+  color: var(--map-face-dim);
+  white-space: nowrap;
+}
+.gev-v-slow {
+  color: #ff5d6c;
+  font-weight: 600;
+}
+
+#v2TargetLock {
+  position: absolute;
+  top: 66px;
+  right: 52px;
+  z-index: 16;
+  width: min(290px, calc(100% - 24px));
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(34, 211, 238, 0.55);
+  background: var(--map-face-bg);
+  color: var(--map-face);
+  backdrop-filter: var(--glass);
+  box-shadow: var(--shadow);
+}
+body[data-engine="cesium"] #v2TargetLock {
+  right: 12px;
+}
+.tlk-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.tlk-kicker {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: var(--night-accent);
+}
+.tlk-kicker.is-frozen {
+  color: var(--amber);
+}
+.tlk-id {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 700;
+  color: #f0f9ff;
+}
+.tlk-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  margin-bottom: 7px;
+}
+.tlk-m {
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--map-face-line);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tlk-m span {
+  font-size: 9px;
+  color: var(--map-face-weak);
+  text-transform: uppercase;
+}
+.tlk-m b {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--map-face);
+  font-variant-numeric: tabular-nums;
+}
+.tlk-age {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--map-face-weak);
+  margin-bottom: 8px;
+}
+.tlk-acts {
+  display: flex;
+  gap: 6px;
+}
+
 @media (max-width: 1180px) {
   body[data-layout="split"] #v2Timeline {
     bottom: 78px;
@@ -545,6 +719,9 @@ body[data-engine="cesium"] .landsd-badge {
 }
 
 @media (max-width: 880px) {
+  #v2GevTelem {
+    display: none;
+  }
   #v2Timeline {
     width: calc(100% - 20px);
     bottom: 44px;

@@ -95,15 +95,12 @@ export function addCameraLayers(map: maplibregl.Map, cameras: { td: Camera[]; hk
       source: id,
       filter: ["has", "point_count"],
       paint: {
-        // Restrained bubbles (a screenshot review showed the old 15/21/27/33
-        // steps reading as huge overlapping balloons that buried the map).
-        // Smaller, denser, thinner stroke — the count carries the meaning.
-        "circle-radius": ["step", ["get", "point_count"], 11, 10, 15, 50, 19, 200, 24],
-        "circle-color": color,
-        "circle-opacity": 0.1,
+        // Obsidian tactical radar cluster badge: high-contrast dark core + luminous agency ring.
+        "circle-radius": ["step", ["get", "point_count"], 12, 10, 15.5, 50, 19.5, 200, 24],
+        "circle-color": "rgba(6, 12, 22, 0.86)",
         "circle-stroke-color": color,
-        "circle-stroke-width": 1.1,
-        "circle-stroke-opacity": 0.7,
+        "circle-stroke-width": 1.8,
+        "circle-stroke-opacity": 0.92,
       },
     });
     map.addLayer({
@@ -131,7 +128,7 @@ export function addCameraLayers(map: maplibregl.Map, cameras: { td: Camera[]; hk
         // image registry — see symbols.ts), not anonymous dots: at a glance the
         // map says "traffic/weather camera here".
         "icon-image": id === TD_SRC ? "cam-td" : "cam-hko",
-        "icon-size": ["interpolate", ["linear"], ["zoom"], 9, 0.4, 13, 0.5, 16, 0.62],
+        "icon-size": ["interpolate", ["linear"], ["zoom"], 9, 0.44, 13, 0.56, 16, 0.72],
         "icon-allow-overlap": true,
         "icon-ignore-placement": true,
         "icon-padding": 2,

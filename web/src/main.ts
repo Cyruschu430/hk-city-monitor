@@ -19,6 +19,7 @@ import { h, clear } from "./lib/dom.ts";
 import { lang, onLangChange, t } from "./lib/i18n.ts";
 import { loadRegistry, clearDataCache, sourceLabel, type VerticalDefRaw } from "./lib/sources.ts";
 import { createMap, landsdBadge, setBasemap } from "./map/basemap.ts";
+import { createLiveTrafficController, TRAFFIC_ROAD_LAYER_IDS } from "./map/trafficRoads.ts";
 import { droneAssist } from "./ui/droneassist.ts";
 import { addCameraLayers, loadCameras, TD_SRC, HKO_SRC, type Camera } from "./map/cameras.ts";
 import { applyVerticalLayers, clearVerticalLayers, type WaterPoint } from "./map/overlays.ts";
@@ -118,6 +119,7 @@ const OVERVIEW = [
 const TRIGGER_POLL_MS = 3 * 60_000;
 
 const RAIL_LAYERS: { id: string; label: { tc: string; en: string }; on?: boolean }[] = [
+  { id: "traffic_roads", label: { tc: "即時道路車速", en: "Live traffic roads" }, on: true },
   { id: "cameras_td", label: { tc: "運輸署相機", en: "TD cameras" }, on: false },
   { id: "cameras_hko", label: { tc: "天文台相機", en: "HKO cameras" }, on: false },
   // 航機（ADS-B）withdrawn from the shipped UI 2026-09-23.
@@ -339,7 +341,7 @@ async function boot(): Promise<void> {
       // control-point row had.
       return [`vl-${def.id}-points`];
     }
-    if (def.geom === "point") return [`vl-${def.id}-circle`, `vl-${def.id}-count`, `vl-${def.id}-point`];
+    if (def.geom === "point") return [`vl-${def.id}-circle`, `vl-${def.id}-count`, `vl-${def.id}-halo`, `vl-${def.id}-point`, `vl-${def.id}-label`];
     if (def.geom === "line") return [`vl-${def.id}-line`];
     if (def.geom === "raster") return [`vl-${def.id}-fill`];
     // `poi` (curated reference POIs, drawn by controlPointLayer) does NOT use the
@@ -368,6 +370,8 @@ async function boot(): Promise<void> {
    * layers.json happens to define. */
   function railMapIds(id: string): string[] {
     switch (id) {
+      case "traffic_roads":
+        return [...TRAFFIC_ROAD_LAYER_IDS];
       case "cameras_td":
         return ["cameras-td-cluster", "cameras-td-count", "cameras-td-point"];
       case "cameras_hko":
@@ -657,7 +661,7 @@ async function boot(): Promise<void> {
   const LAYER_VERSION_KEY = "hkcm.layers.version";
   /** Bump this whenever the default layer set changes — stale localStorage state
       gets wiped instead of overriding the new defaults. */
-  const LAYER_VERSION = "2026-12-27-v2.1-clean-3d";
+  const LAYER_VERSION = "2026-12-28-v2.2-traffic-gev";
   const DEFAULT_ON = RAIL_LAYERS.filter((l) => l.on).map((l) => l.id).sort().join(",");
   const isRailLayer = (id: string): boolean => RAIL_LAYERS.some((l) => l.id === id);
 
@@ -701,6 +705,7 @@ async function boot(): Promise<void> {
   }
 
   const layerOn = readLayerState();
+  const trafficCtrl = createLiveTrafficController(map, layerOn.has("traffic_roads"));
   // Vertical labels come from the registry so a language switch relabels the picker with
   // everything else; the control is rebuilt rather than patched, because ten options is
   // cheaper to rebuild than to reconcile.
@@ -874,6 +879,9 @@ async function boot(): Promise<void> {
   async function toggleLayer(id: string, on: boolean): Promise<void> {
     try {
       switch (id) {
+        case "traffic_roads":
+          await trafficCtrl.setVisible(on);
+          break;
         case "cameras_td":
           for (const suffix of ["cluster", "count", "point"]) {
             // Guarded: a click in the first second after boot, before the style
@@ -1080,6 +1088,7 @@ async function boot(): Promise<void> {
     mapWrap: mapEl.parentElement ?? mapEl,
     panelCol: document.getElementById("panelCol")!,
     cameras,
+    trafficCtrl,
     onDossierOpen: () => layerControl.collapse(),
     onOpenCamera: (cam) => {
       focusHud.show(cam);

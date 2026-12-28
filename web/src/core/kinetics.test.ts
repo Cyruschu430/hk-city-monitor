@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { deadReckonGps, MAX_EXTRAPOLATE_S, samplePolyline } from "./kinetics.ts";
 import { parseHarbourTunnelStatus, ferryWakesToGeoJson, estimateHarbourFerries } from "../data/harbour_fairways.ts";
 import { detectCorrelations } from "../lib/correlation.ts";
+import { buildLiveTrafficGeoJson, parseIrnSpeedXml } from "../lib/trafficSpeed.ts";
 import type { PulseSnapshot } from "../lib/pulse.ts";
 
 const t0 = 1_700_000_000_000;
@@ -101,5 +102,33 @@ const stormPulse: PulseSnapshot = {
   },
 };
 assert.equal(detectCorrelations(stormPulse).some((c) => c.id === "weather-traffic"), true, "Red Rainstorm must trigger weather-traffic");
+
+// 8. Live Traffic Road Network XML parser & GeoJSON joiner (honest validity filtering)
+const sampleIrnXml = `
+  <segment_speed_list><date>2026-12-28</date><time>20:15:00</time><segments>
+    <segment><segment_id>101</segment_id><speed>12.5</speed><valid>Y</valid></segment>
+    <segment><segment_id>102</segment_id><speed>34.0</speed><valid>Y</valid></segment>
+    <segment><segment_id>103</segment_id><speed>68.4</speed><valid>Y</valid></segment>
+    <segment><segment_id>104</segment_id><speed>50.0</speed><valid>N</valid></segment>
+  </segments></segment_speed_list>
+`;
+const parsedIrn = parseIrnSpeedXml(sampleIrnXml);
+assert.equal(parsedIrn.observedAt, "2026-12-28 20:15:00");
+assert.equal(parsedIrn.speeds.size, 3, "valid=N segments must be omitted");
+const baseRoads: GeoJSON.FeatureCollection = {
+  type: "FeatureCollection",
+  features: [
+    { type: "Feature", geometry: { type: "LineString", coordinates: [[114.15, 22.28], [114.16, 22.28]] }, properties: { id: "101", tc: "干諾道中" } },
+    { type: "Feature", geometry: { type: "LineString", coordinates: [[114.16, 22.28], [114.17, 22.28]] }, properties: { id: "102", tc: "告士打道" } },
+    { type: "Feature", geometry: { type: "LineString", coordinates: [[114.17, 22.28], [114.18, 22.28]] }, properties: { id: "103", tc: "東區走廊" } },
+    { type: "Feature", geometry: { type: "LineString", coordinates: [[114.18, 22.28], [114.19, 22.28]] }, properties: { id: "104", tc: "無效路段" } },
+  ],
+};
+const liveRoads = buildLiveTrafficGeoJson(baseRoads, parsedIrn);
+assert.equal(liveRoads.summary.drawn, 3);
+assert.equal(liveRoads.summary.slow, 1);
+assert.equal(liveRoads.summary.busy, 1);
+assert.equal(liveRoads.summary.smooth, 1);
+assert.equal((liveRoads.fc.features[0]!.properties as Record<string, unknown>)["color"], "#ff3b5c");
 
 console.log("kinetics.test.ts: ALL PASS");

@@ -27,15 +27,17 @@ import {
   type HarbourTunnelStatus,
 } from "../data/harbour_fairways.ts";
 import { registerGlyphs } from "../map/symbols.ts";
+import type { LiveTrafficController } from "../map/trafficRoads.ts";
 import { cameraFovPolygon, cameraOrientation } from "../core/cameraMeta.ts";
-import { createTwinStore, encodeTwinUrl, type CameraPose, type LayoutMode, type TwinStore } from "../core/twinStore.ts";
-import type { GpsTrack } from "../core/kinetics.ts";
+import { createTwinStore, encodeTwinUrl, zoomToAltitudeM, type CameraPose, type LayoutMode, type TwinStore } from "../core/twinStore.ts";
+import { deadReckonGps, type GpsTrack } from "../core/kinetics.ts";
 import { fetchHistoryIndex, fetchHistorySnapshot, fetchPulseSnapshot, parseAtmosphereFromPulse, type PulseSnapshot } from "../lib/pulse.ts";
 import { detectCorrelations } from "../lib/correlation.ts";
 import { createPresetsBar } from "./presets.ts";
 import { createTimeline } from "./timeline.ts";
 import { createPipWall } from "./pipwall.ts";
 import { createDossier, type DossierHandle } from "./dossier.ts";
+import { createGevHud } from "./gevhud.ts";
 import type { Camera } from "../map/cameras.ts";
 import type { CesiumTwinHandle } from "../twin/cesiumTwin.ts";
 
@@ -44,6 +46,7 @@ export interface V2MountDeps {
   mapWrap: HTMLElement;
   panelCol: HTMLElement;
   cameras: { td: Camera[]; hko: Camera[] };
+  trafficCtrl: LiveTrafficController;
   onDossierOpen?: () => void;
   onOpenCamera(cam: Camera): void;
 }
@@ -296,6 +299,58 @@ export function mountV2(deps: V2MountDeps): V2Handle {
 
   const harbourCtrl = attachHarbourOverlays(map, () => Date.now() + store.get().time.offsetMin * 60_000);
   let latestTunnels: HarbourTunnelStatus[] = parseHarbourTunnelStatus(null);
+  let latestMicroclimate: { place: string; value: number }[] = [];
+  let lockCycleIdx = 0;
+
+  // God's Eye View Cockpit Telemetry HUD + Asset Target-Lock
+  const gevHud = createGevHud({
+    mapWrap,
+    onLockNextAircraft: () => {
+      const airborne = aircraftTracks.filter((tr) => !tr.onGround && deadReckonGps(tr, Date.now()).ageS <= 1800);
+      const pool = airborne.length > 0 ? airborne : aircraftTracks;
+      if (pool.length === 0) {
+        showNotice(lang() === "tc" ? "暫無區內實時航機可供鎖定" : "No live aircraft currently in range to lock");
+        return;
+      }
+      const next = pool[lockCycleIdx % pool.length]!;
+      lockCycleIdx = (lockCycleIdx + 1) % pool.length;
+      engageAircraftLock(next, store.get().engine === "cesium");
+    },
+    onFollowLocked: async (track, follow) => {
+      if (follow && store.get().engine !== "cesium") {
+        store.patch({ engine: "cesium" });
+        await syncEngine("cesium");
+        history.replaceState(null, "", encodeTwinUrl(store.get()));
+      }
+      cesiumHandle?.lockAircraft(track.id, follow);
+    },
+    onUnlock: () => {
+      gevHud.lockTarget(null, false);
+      cesiumHandle?.lockAircraft(null, false);
+    },
+  });
+  gevHud.setPose(store.get().camera);
+  gevHud.setVitals({
+    cameras: cameras.td.length + cameras.hko.length,
+    ferries: estimateHarbourFerries().length,
+  });
+
+  deps.trafficCtrl.onUpdate((fc, summary) => {
+    gevHud.setVitals({ roadSegments: summary.drawn, roadSlow: summary.slow });
+    if (deps.trafficCtrl.isVisible()) {
+      cesiumHandle?.setLiveTrafficRoads(fc);
+    }
+  });
+
+  const engageAircraftLock = (track: GpsTrack, followIn3d = false) => {
+    const pos = deadReckonGps(track, Date.now());
+    gevHud.lockTarget(track, followIn3d);
+    if (store.get().engine === "cesium" && cesiumHandle) {
+      cesiumHandle.lockAircraft(track.id, followIn3d);
+    } else {
+      map.flyTo({ center: [pos.lon, pos.lat], zoom: Math.max(12.6, map.getZoom()), pitch: 54, duration: 900 });
+    }
+  };
 
   const applyPulseSnapshot = (snap: PulseSnapshot) => {
     const atmo = parseAtmosphereFromPulse(snap);
@@ -305,13 +360,21 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     latestTunnels = parseHarbourTunnelStatus(jtXml);
     harbourCtrl.updateTunnels(latestTunnels);
     cesiumHandle?.setHarbourTunnels(latestTunnels);
+    const spdXml = typeof snap.feeds["td_detector_avg_speed"]?.data === "string" ? (snap.feeds["td_detector_avg_speed"]!.data as string) : null;
+    if (spdXml) void deps.trafficCtrl.applySpeedXml(spdXml);
+    const rhr = snap.feeds["hko_rhrread"]?.data as { temperature?: { data?: { place?: string; value?: number }[] } } | undefined;
+    latestMicroclimate = (rhr?.temperature?.data ?? [])
+      .filter((t): t is { place: string; value: number } => Boolean(t.place) && Number.isFinite(Number(t.value)))
+      .map((t) => ({ place: t.place, value: Number(t.value) }));
+    cesiumHandle?.setMicroclimateTemps(latestMicroclimate);
     renderCorrelations(snap);
     presets.sync();
   };
 
-  // 2D camera FOV cone / 360° ring + My Commute (0.5 km corridor) overlays on MapLibre.
+  // 2D camera FOV cone / 360° ring + My Commute corridor + 500m Dossier Geo-Fence Radar Ring on MapLibre.
   const fovSrc = "v2-camera-fov";
   const commuteSrc = "v2-commute-corridor";
+  const ringSrc = "v2-dossier-ring";
   const ensureOverlaySources = () => {
     if (!map.isStyleLoaded()) return false;
     if (!map.getSource(fovSrc)) {
@@ -338,7 +401,53 @@ export function mountV2(deps: V2MountDeps): V2Handle {
         paint: { "line-color": "#fbbf24", "line-width": 3, "line-dasharray": [4, 2], "line-opacity": 0.9 },
       });
     }
+    if (!map.getSource(ringSrc)) {
+      map.addSource(ringSrc, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      map.addLayer({
+        id: `${ringSrc}-fill`,
+        type: "fill",
+        source: ringSrc,
+        filter: ["==", ["get", "kind"], "outer"],
+        paint: { "fill-color": "#22d3ee", "fill-opacity": 0.08 },
+      });
+      map.addLayer({
+        id: `${ringSrc}-line`,
+        type: "line",
+        source: ringSrc,
+        paint: {
+          "line-color": "#22d3ee",
+          "line-width": ["case", ["==", ["get", "kind"], "outer"], 2, 1],
+          "line-dasharray": [4, 3],
+          "line-opacity": ["case", ["==", ["get", "kind"], "outer"], 0.88, 0.42],
+        },
+      });
+    }
     return true;
+  };
+
+  const paintDossierRing = (target: { lat: number; lon: number } | null) => {
+    if (!ensureOverlaySources()) return;
+    const src = map.getSource(ringSrc) as maplibregl.GeoJSONSource | undefined;
+    if (!src) return;
+    if (!target) {
+      src.setData({ type: "FeatureCollection", features: [] });
+      return;
+    }
+    src.setData({
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          geometry: { type: "Polygon", coordinates: [circleRingPolygon(target.lat, target.lon, 500, 48)] },
+          properties: { kind: "outer" },
+        },
+        {
+          type: "Feature",
+          geometry: { type: "Polygon", coordinates: [circleRingPolygon(target.lat, target.lon, 250, 36)] },
+          properties: { kind: "inner" },
+        },
+      ],
+    });
   };
 
   const paintCommute = () => {
@@ -433,13 +542,26 @@ export function mountV2(deps: V2MountDeps): V2Handle {
         cesiumWrap,
         store.get().camera,
         store.get().meshMode,
-        (pose) => store.setCamera(pose),
+        (pose) => {
+          store.setCamera(pose);
+          gevHud.setPose(pose);
+        },
         showNotice,
+        (trackId) => {
+          const found = aircraftTracks.find((t) => t.id === trackId);
+          if (found) engageAircraftLock(found, false);
+        },
       );
       cesiumHandle.setAtmosphere(store.get().atmosphere);
       cesiumHandle.setClockOffsetMinutes(store.get().time.offsetMin);
       cesiumHandle.setHarbourTunnels(latestTunnels);
+      cesiumHandle.setMicroclimateTemps(latestMicroclimate);
+      const latestRoads = deps.trafficCtrl.getLatest();
+      if (latestRoads && deps.trafficCtrl.isVisible()) {
+        cesiumHandle.setLiveTrafficRoads(latestRoads.fc);
+      }
       if (aircraftTracks.length === 0) aircraftTracks = await fetchAircraftTracks();
+      gevHud.setVitals({ aircraft: aircraftTracks.length });
       cesiumHandle.updateAircraft(aircraftTracks);
       if (aircraftTick === null) {
         aircraftTick = window.setInterval(() => {
@@ -523,7 +645,16 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     });
   };
 
-  const dossier = createDossier(dossierEl, cameras, store, deps.onDossierOpen);
+  const dossier = createDossier(
+    dossierEl,
+    cameras,
+    store,
+    (target) => {
+      deps.onDossierOpen?.();
+      paintDossierRing(target);
+    },
+    () => paintDossierRing(null),
+  );
 
   const onNearMe = () => {
     const tc = lang() === "tc";
@@ -564,6 +695,8 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       void cesiumHandle?.setMeshMode(mode);
       history.replaceState(null, "", encodeTwinUrl(store.get()));
     },
+    onToggleHud: () => gevHud.setVisible(!gevHud.isVisible()),
+    isHudOn: () => gevHud.isVisible(),
     onNearMe,
     getCanvas: () => (store.get().engine === "cesium" ? cesiumWrap.querySelector("canvas") : map.getCanvas()),
   });
@@ -616,6 +749,9 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       const next = store.get().engine === "cesium" ? "maplibre" : "cesium";
       store.patch({ engine: next });
       void syncEngine(next).then(() => history.replaceState(null, "", encodeTwinUrl(store.get())));
+    } else if (e.key === "h" || e.key === "H") {
+      gevHud.setVisible(!gevHud.isVisible());
+      presets.sync();
     }
   });
 
@@ -625,6 +761,13 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       lat: e.lngLat.lat,
       lon: e.lngLat.lng,
     });
+  });
+
+  map.on("move", () => {
+    if (store.get().engine !== "maplibre") return;
+    const c = map.getCenter();
+    const z = map.getZoom();
+    gevHud.setPose({ lat: c.lat, lon: c.lng, zoom: z, pitch: map.getPitch(), bearing: map.getBearing(), altitudeM: zoomToAltitudeM(z) });
   });
 
   map.on("moveend", () => {
@@ -640,12 +783,17 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   if (store.get().engine === "cesium") void syncEngine("cesium");
 
   void fetchPulseSnapshot().then((pulse) => {
-    if (!pulse) return;
+    if (!pulse) {
+      // Fork / offline fallback: load live 4,512 traffic road speeds directly from CORS-open TD XML!
+      if (deps.trafficCtrl.isVisible()) void deps.trafficCtrl.refreshDirect();
+      return;
+    }
     applyPulseSnapshot(pulse);
   });
   void fetchHistoryIndex().then((keys) => timeline.setHistoryKeys(keys));
   void fetchAircraftTracks().then((tracks) => {
     aircraftTracks = tracks;
+    gevHud.setVitals({ aircraft: tracks.length });
     cesiumHandle?.updateAircraft(tracks);
   });
   // Refresh aircraft snapshots every 30s when in 3D Twin mode.

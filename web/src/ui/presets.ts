@@ -12,6 +12,8 @@ export interface PresetsBarDeps {
   onToggleEngine(next: "maplibre" | "cesium"): void;
   onLayout(layout: LayoutMode): void;
   onMesh(mode: MeshMode): void;
+  onToggleHud(): void;
+  isHudOn(): boolean;
   onNearMe(): void;
   getCanvas(): HTMLCanvasElement | null;
 }
@@ -86,19 +88,43 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
       st.engine === "cesium" ? (tc ? "3D 實景 · 開" : "3D Twin ON") : tc ? "3D 實景" : "3D Twin",
     );
 
+    const LENS_CYCLE: MeshMode[] = ["building", "tilemodel", "thermal"];
+    const LENS_LABELS: Record<MeshMode, { tc: string; en: string }> = {
+      building: { tc: "數碼天際", en: "Cyber 3D" },
+      tilemodel: { tc: "實景日照", en: "Solar 3D" },
+      thermal: { tc: "微氣候熱力", en: "Thermal" },
+    };
+    const nextLens = LENS_CYCLE[(LENS_CYCLE.indexOf(st.meshMode) + 1) % LENS_CYCLE.length]!;
     const meshBtn =
       st.engine === "cesium"
         ? h(
             "button",
             {
-              class: "v2-pill",
+              class: `v2-pill${st.meshMode === "thermal" ? " is-thermal" : ""}`,
               type: "button",
-              title: tc ? "切換地政總署 3D 數碼天際（高對比光影）／實景日照模式" : "Switch Cyber Architectural 3D / Daylight Solar 3D",
-              onclick: () => deps.onMesh(st.meshMode === "building" ? "tilemodel" : "building"),
+              title: tc
+                ? "切換 3D 光學視角：數碼天際 → 實景日照 → 天文台實時微氣候熱力"
+                : "Cycle 3D lens: Cyber 3D → Solar 3D → Live HKO Microclimate Thermal",
+              onclick: () => deps.onMesh(nextLens),
             },
-            st.meshMode === "building" ? (tc ? "數碼天際" : "Cyber 3D") : tc ? "實景日照" : "Solar 3D",
+            tc ? LENS_LABELS[st.meshMode].tc : LENS_LABELS[st.meshMode].en,
           )
         : null;
+
+    const hudBtn = h(
+      "button",
+      {
+        class: `v2-pill${deps.isHudOn() ? " is-hud-on" : ""}`,
+        type: "button",
+        "aria-pressed": String(deps.isHudOn()),
+        title: tc ? "開關 God's Eye 遙測儀表框（快捷鍵 H）" : "Toggle GEV Telemetry HUD (Shortcut: H)",
+        onclick: () => {
+          deps.onToggleHud();
+          render();
+        },
+      },
+      "HUD",
+    );
 
     const layoutWrap = h(
       "div",
@@ -196,7 +222,7 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
 
     root.append(engineBtn);
     if (meshBtn) root.append(meshBtn);
-    root.append(layoutWrap, nearBtn);
+    root.append(layoutWrap, hudBtn, nearBtn);
     if (speedChip) root.append(speedChip);
     root.append(vps, share16, share916);
   };

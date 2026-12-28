@@ -73,11 +73,13 @@ export function createDossier(
   root: HTMLElement,
   cameras: { td: Camera[]; hko: Camera[] },
   store: TwinStore,
-  onOpen?: () => void,
+  onOpen?: (target: DossierTarget) => void,
+  onClose?: () => void,
 ): DossierHandle {
   const close = () => {
     root.hidden = true;
     clear(root);
+    onClose?.();
   };
 
   document.addEventListener("keydown", (e) => {
@@ -85,7 +87,7 @@ export function createDossier(
   });
 
   const open = (target: DossierTarget) => {
-    onOpen?.();
+    onOpen?.(target);
     const tc = lang() === "tc";
     const allCams = [...cameras.td, ...cameras.hko];
     const nearest = allCams

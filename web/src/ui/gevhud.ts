@@ -1,26 +1,27 @@
-// gevhud.ts — God's Eye View (GEV) Spatial-Intelligence Cockpit HUD & Asset Target-Lock Card.
-//
-// Authoritative Civic Realism: every readout is 100% real live telemetry (camera pose,
-// live ADS-B kinematics, live TD 4,512 road segment counts, harbour ferry count, and
-// 1,047 official camera sensors). Zero fake radar noise or sci-fi fabrication.
+// gevhud.ts — God's Eye View (GEV) Tactical Cockpit HUD:
+//   - Hairline 4-corner tactical viewfinder frame
+//   - 60fps Top-Center Aviation Heading Compass Tape (N · 015 · 030 · NE ...)
+//   - Universal 4-Mode Multi-Modal Follow Dock (Aircraft ✈ · Ferry ⛴ · MTR 🚇 · Bus 🚌)
+//   - Universal Asset Target-Lock Card with 3-Angle Chase Camera (Orbit / Tail / Top-Down)
 
 import { clear, h } from "../lib/dom.ts";
 import { lang, onLangChange } from "../lib/i18n.ts";
-import { deadReckonGps, type GpsTrack } from "../core/kinetics.ts";
-import type { CameraPose } from "../core/twinStore.ts";
+import type { AssetKind, CameraPose, ChaseCamMode, TrackedAsset } from "../core/twinStore.ts";
 
 export interface GevVitals {
   aircraft: number;
+  ferries: number;
+  trains: number;
+  buses: number;
   roadSegments: number;
   roadSlow: number;
-  ferries: number;
   cameras: number;
 }
 
 export interface GevHudDeps {
   mapWrap: HTMLElement;
-  onLockNextAircraft(): void;
-  onFollowLocked(track: GpsTrack, follow: boolean): void;
+  onLockNext(kind: AssetKind): void;
+  onChaseMode(asset: TrackedAsset, mode: ChaseCamMode): void;
   onUnlock(): void;
 }
 
@@ -29,18 +30,37 @@ export interface GevHudHandle {
   isVisible(): boolean;
   setPose(pose: CameraPose): void;
   setVitals(v: Partial<GevVitals>): void;
-  lockTarget(track: GpsTrack | null, following?: boolean): void;
-  getLockedId(): string | null;
+  lockTarget(asset: TrackedAsset | null, mode?: ChaseCamMode): void;
+  updateLockedTelemetry(asset: TrackedAsset): void;
+  getLocked(): TrackedAsset | null;
 }
+
+const CARDINAL: Record<number, string> = {
+  0: "N",
+  45: "NE",
+  90: "E",
+  135: "SE",
+  180: "S",
+  225: "SW",
+  270: "W",
+  315: "NW",
+};
+
+const ASSET_ICON: Record<AssetKind, string> = {
+  aircraft: "✈",
+  ferry: "⛴",
+  train: "🚇",
+  bus: "🚌",
+};
 
 export function createGevHud(deps: GevHudDeps): GevHudHandle {
   let visible = true;
   let pose: CameraPose = { lat: 22.2905, lon: 114.1675, zoom: 13.45, pitch: 52, bearing: -18, altitudeM: 2200 };
-  let vitals: GevVitals = { aircraft: 0, roadSegments: 0, roadSlow: 0, ferries: 0, cameras: 1047 };
-  let locked: GpsTrack | null = null;
-  let isFollowing = false;
+  let vitals: GevVitals = { aircraft: 0, ferries: 0, trains: 0, buses: 0, roadSegments: 0, roadSlow: 0, cameras: 1047 };
+  let locked: TrackedAsset | null = null;
+  let chaseMode: ChaseCamMode = "orbit";
 
-  // 1. Subtle 4-corner tactical viewfinder brackets (purely framing, never eats clicks)
+  // 1. Hairline tactical corner brackets
   const frameEl = h(
     "div",
     { id: "v2GevFrame", "aria-hidden": "true" },
@@ -50,47 +70,71 @@ export function createGevHud(deps: GevHudDeps): GevHudHandle {
     h("span", { class: "gev-c gev-br" }),
   );
 
-  // 2. Compact live spatial telemetry strip (pose + territory vitals + 1-click aircraft target-lock)
+  // 2. Top-Center 60fps Tactical Heading Compass Tape
+  const compassEl = h("div", { id: "v2GevCompass", "aria-hidden": "true" });
+  const compassTicks = h("div", { class: "gev-cmp-ticks" });
+  const compassVal = h("span", { class: "gev-cmp-val" }, "342°");
+  compassEl.append(compassTicks, compassVal);
+
+  // 3. Bottom-Left Live Telemetry + Multi-Modal 4-Fleet Follow Dock
   const telemEl = h("div", { id: "v2GevTelem" });
   const poseRow = h("div", { class: "gev-pose" });
   const vitalsRow = h("div", { class: "gev-vitals" });
   telemEl.append(poseRow, vitalsRow);
 
-  // 3. Target-Lock & Cockpit Chase Telemetry Card (top-right, appears when an aircraft is locked)
+  // 4. Universal Asset Target-Lock & 3-Angle Chase Card
   const lockEl = h("div", { id: "v2TargetLock", hidden: "" });
 
-  deps.mapWrap.append(frameEl, telemEl, lockEl);
+  deps.mapWrap.append(frameEl, compassEl, telemEl, lockEl);
 
   const normHdg = (b: number) => ((Math.round(b) % 360) + 360) % 360;
+
+  const paintCompass = (hdg: number) => {
+    compassVal.textContent = `${String(hdg).padStart(3, "0")}°`;
+    const base = Math.floor(hdg / 15) * 15;
+    const parts: string[] = [];
+    for (let step = -3; step <= 3; step++) {
+      const deg = (((base + step * 15) % 360) + 360) % 360;
+      const lbl = CARDINAL[deg] ?? String(deg).padStart(3, "0");
+      parts.push(lbl);
+    }
+    compassTicks.textContent = parts.join(" · ");
+  };
 
   const paintPose = () => {
     const hdg = normHdg(pose.bearing);
     const alt = Math.max(100, Math.round(pose.altitudeM)).toLocaleString("en-US");
     poseRow.textContent = `${pose.lat.toFixed(4)}°N ${pose.lon.toFixed(4)}°E · ALT ${alt}m · HDG ${String(hdg).padStart(3, "0")}° · PITCH ${Math.round(pose.pitch)}°`;
+    paintCompass(hdg);
   };
 
   const paintVitals = () => {
     const tc = lang() === "tc";
     clear(vitalsRow);
-    const acBtn = h(
-      "button",
-      {
-        class: `gev-v-btn${locked ? " is-locked" : ""}`,
-        type: "button",
-        title: tc ? "點擊鎖定並追蹤區內實時航機（God's Eye View 追蹤模式）" : "Lock & track live airborne aircraft",
-        onclick: () => deps.onLockNextAircraft(),
-      },
-      `✈ ${vitals.aircraft} ${tc ? "鎖定追蹤" : "Track"}`,
+    const followBtn = (kind: AssetKind, count: number, lblTc: string, lblEn: string) =>
+      h(
+        "button",
+        {
+          class: `gev-v-btn${locked?.kind === kind ? " is-locked" : ""}`,
+          type: "button",
+          title: tc ? `3D 鎖定並跟隨${lblTc}（點擊切換下一班）` : `Lock & follow ${lblEn} in 3D`,
+          onclick: () => deps.onLockNext(kind),
+        },
+        `${ASSET_ICON[kind]} ${count > 0 ? count : tc ? lblTc : lblEn}`,
+      );
+
+    vitalsRow.append(
+      followBtn("aircraft", vitals.aircraft, "航機", "Air"),
+      followBtn("ferry", vitals.ferries, "渡輪", "Ferry"),
+      followBtn("train", vitals.trains, "港鐵", "MTR"),
+      followBtn("bus", vitals.buses, "巴士", "Bus"),
+      h(
+        "span",
+        { class: "gev-v-chip" },
+        `🛣 ${vitals.roadSegments.toLocaleString("en-US")}`,
+        vitals.roadSlow > 0 ? h("b", { class: "gev-v-slow" }, ` · ${tc ? "慢" : "Slow"} ${vitals.roadSlow}`) : "",
+      ),
     );
-    const roadSpan = h(
-      "span",
-      { class: "gev-v-chip" },
-      `🛣 ${vitals.roadSegments.toLocaleString("en-US")}`,
-      vitals.roadSlow > 0 ? h("b", { class: "gev-v-slow" }, ` · ${tc ? "慢" : "Slow"} ${vitals.roadSlow}`) : "",
-    );
-    const ferrySpan = h("span", { class: "gev-v-chip" }, `⛴ ${vitals.ferries}`);
-    const camSpan = h("span", { class: "gev-v-chip" }, `📷 ${vitals.cameras.toLocaleString("en-US")}`);
-    vitalsRow.append(acBtn, roadSpan, ferrySpan, camSpan);
   };
 
   const paintLockCard = () => {
@@ -101,11 +145,19 @@ export function createGevHud(deps: GevHudDeps): GevHudHandle {
     }
     lockEl.hidden = false;
     const tc = lang() === "tc";
-    const kin = deadReckonGps(locked, Date.now());
-    const altFt = locked.onGround ? (tc ? "地面" : "GND") : locked.altFt !== null ? `${Math.round(locked.altFt).toLocaleString("en-US")} ft (${Math.round(kin.altM)} m)` : "—";
-    const spdKmh = Math.round(locked.speedKt * 1.852);
-    const vr = locked.verticalFpm !== undefined ? `${locked.verticalFpm > 0 ? "+" : ""}${Math.round(locked.verticalFpm)} fpm` : "—";
-    const ageLabel = kin.frozen ? (tc ? `已定格 (${Math.round(kin.ageS)}s)` : `FROZEN (${Math.round(kin.ageS)}s)`) : `${Math.round(kin.ageS)}s`;
+    const kickerText = locked.frozen
+      ? "TARGET LOCK · FROZEN (>60S)"
+      : locked.estimated
+        ? tc
+          ? "TARGET LOCK · 班次推算 [ESTIMATED]"
+          : "TARGET LOCK · ESTIMATED"
+        : "TARGET LOCK · LIVE TELEMETRY";
+
+    const chaseBtns: [ChaseCamMode, string][] = [
+      ["orbit", tc ? "3D 環繞" : "Orbit"],
+      ["tail", tc ? "尾隨視角" : "Tail Chase"],
+      ["top", tc ? "戰術俯瞰" : "Top-Down"],
+    ];
 
     lockEl.append(
       h(
@@ -114,8 +166,9 @@ export function createGevHud(deps: GevHudDeps): GevHudHandle {
         h(
           "div",
           {},
-          h("span", { class: `tlk-kicker${kin.frozen ? " is-frozen" : ""}` }, kin.frozen ? "TARGET LOCK · FROZEN (>60S)" : "TARGET LOCK · ADS-B LIVE"),
-          h("div", { class: "tlk-id" }, `✈ ${locked.id}`),
+          h("span", { class: `tlk-kicker${locked.frozen ? " is-frozen" : ""}` }, kickerText),
+          h("div", { class: "tlk-id" }, `${ASSET_ICON[locked.kind]} ${locked.title}`),
+          h("div", { class: "tlk-sub" }, locked.subtitle),
         ),
         h(
           "button",
@@ -131,46 +184,53 @@ export function createGevHud(deps: GevHudDeps): GevHudHandle {
       h(
         "div",
         { class: "tlk-grid" },
-        h("div", { class: "tlk-m" }, h("span", {}, tc ? "高度" : "ALT"), h("b", {}, altFt)),
-        h("div", { class: "tlk-m" }, h("span", {}, tc ? "地速" : "GS"), h("b", {}, `${Math.round(locked.speedKt)} kt · ${spdKmh} km/h`)),
-        h("div", { class: "tlk-m" }, h("span", {}, tc ? "航向 / 升降" : "HDG / VS"), h("b", {}, `${normHdg(locked.bearingDeg)}° · ${vr}`)),
-        h("div", { class: "tlk-m" }, h("span", {}, tc ? "實時位置" : "POS"), h("b", {}, `${kin.lat.toFixed(4)}, ${kin.lon.toFixed(4)}`)),
+        h("div", { class: "tlk-m" }, h("span", {}, tc ? "速度" : "SPEED"), h("b", {}, locked.speedKmh !== null ? `${locked.speedKmh} km/h` : "—")),
+        h("div", { class: "tlk-m" }, h("span", {}, tc ? "航向 / 高度" : "HDG / ALT"), h("b", {}, `${normHdg(locked.bearingDeg)}° · ${Math.round(locked.altM)} m`)),
+        h("div", { class: "tlk-m" }, h("span", {}, tc ? "實時坐標" : "COORDS"), h("b", {}, `${locked.lat.toFixed(4)}, ${locked.lon.toFixed(4)}`)),
+        h(
+          "div",
+          { class: "tlk-m" },
+          h("span", {}, tc ? "來源性質" : "SOURCE"),
+          h("b", {}, locked.estimated ? (tc ? "時刻／ETA 推算" : "ETA Estimated") : `ADS-B (${Math.round(locked.ageS ?? 0)}s)`),
+        ),
       ),
-      h("div", { class: "tlk-age" }, `${tc ? "數據延遲" : "Signal age"}: ${ageLabel} · ADS-B (ODbL)`),
       h(
         "div",
         { class: "tlk-acts" },
         h(
-          "button",
-          {
-            class: `v2-pill v2-pill-accent${isFollowing ? " is-on" : ""}`,
-            type: "button",
-            onclick: () => {
-              if (!locked) return;
-              isFollowing = !isFollowing;
-              deps.onFollowLocked(locked, isFollowing);
-              paintLockCard();
-            },
-          },
-          isFollowing ? (tc ? "3D 跟隨中" : "Following 3D") : tc ? "3D 駕駛艙追蹤" : "3D Cockpit Follow",
+          "div",
+          { class: "v2-seg" },
+          ...chaseBtns.map(([mode, text]) =>
+            h(
+              "button",
+              {
+                class: `v2-seg-b${chaseMode === mode ? " is-on" : ""}`,
+                type: "button",
+                onclick: () => {
+                  if (!locked) return;
+                  chaseMode = mode;
+                  deps.onChaseMode(locked, mode);
+                  paintLockCard();
+                },
+              },
+              text,
+            ),
+          ),
         ),
         h(
           "button",
           {
             class: "v2-pill",
             type: "button",
-            onclick: () => deps.onLockNextAircraft(),
+            onclick: () => {
+              if (locked) deps.onLockNext(locked.kind);
+            },
           },
-          tc ? "下一架 ✈" : "Next ✈",
+          tc ? "下一目標" : "Next",
         ),
       ),
     );
   };
-
-  // Refresh locked aircraft telemetry every 1.5s while locked
-  window.setInterval(() => {
-    if (locked && !lockEl.hidden) paintLockCard();
-  }, 1500);
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && locked) deps.onUnlock();
@@ -178,6 +238,7 @@ export function createGevHud(deps: GevHudDeps): GevHudHandle {
 
   const syncVisible = () => {
     frameEl.hidden = !visible;
+    compassEl.hidden = !visible;
     telemEl.hidden = !visible;
   };
 
@@ -203,12 +264,18 @@ export function createGevHud(deps: GevHudDeps): GevHudHandle {
       vitals = { ...vitals, ...partial };
       paintVitals();
     },
-    lockTarget(track, following = false) {
-      locked = track;
-      isFollowing = Boolean(track && following);
+    lockTarget(asset, mode = "orbit") {
+      locked = asset;
+      chaseMode = mode;
       paintVitals();
       paintLockCard();
     },
-    getLockedId: () => locked?.id ?? null,
+    updateLockedTelemetry(asset) {
+      if (locked && locked.kind === asset.kind && locked.id === asset.id) {
+        locked = asset;
+        paintLockCard();
+      }
+    },
+    getLocked: () => locked,
   };
 }

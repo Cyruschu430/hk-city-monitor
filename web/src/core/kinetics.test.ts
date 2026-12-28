@@ -2,9 +2,10 @@
 // Cross-Harbour Tunnel Live Flow Corridors, and Evidence-First Correlation Engine.
 import assert from "node:assert/strict";
 import { deadReckonGps, MAX_EXTRAPOLATE_S, samplePolyline } from "./kinetics.ts";
-import { parseHarbourTunnelStatus, ferryWakesToGeoJson, estimateHarbourFerries } from "../data/harbour_fairways.ts";
+import { ferryWakesToGeoJson, estimateHarbourFerries } from "../data/harbour_fairways.ts";
 import { detectCorrelations } from "../lib/correlation.ts";
 import { buildLiveTrafficGeoJson, parseIrnSpeedXml } from "../lib/trafficSpeed.ts";
+import { analyzeCityBrain, geocodeHkIncident } from "../lib/spatialBrain.ts";
 import type { PulseSnapshot } from "../lib/pulse.ts";
 
 const t0 = 1_700_000_000_000;
@@ -51,26 +52,59 @@ assert.ok(Math.abs(sEast.bearingDeg - 90) < 1.5, `expected ~90°, got ${sEast.be
 const sNorth = samplePolyline(route, 0.75);
 assert.ok(sNorth.bearingDeg < 1.5 || sNorth.bearingDeg > 358.5, `expected ~0°, got ${sNorth.bearingDeg}`);
 
-// 5. Cross-Harbour Tunnel status parses TD COLOUR_ID (1=red, 2=amber, 3=green) & honest spans
-const sampleJtXml = `
-  <jtis_journey_list>
-    <jtis_journey_time><LOCATION_ID>H1</LOCATION_ID><DESTINATION_ID>CH</DESTINATION_ID><JOURNEY_DATA>14</JOURNEY_DATA><COLOUR_ID>2</COLOUR_ID></jtis_journey_time>
-    <jtis_journey_time><LOCATION_ID>K01</LOCATION_ID><DESTINATION_ID>CH</DESTINATION_ID><JOURNEY_DATA>26</JOURNEY_DATA><COLOUR_ID>1</COLOUR_ID></jtis_journey_time>
-    <jtis_journey_time><LOCATION_ID>H2</LOCATION_ID><DESTINATION_ID>WH</DESTINATION_ID><JOURNEY_DATA>5</JOURNEY_DATA><COLOUR_ID>3</COLOUR_ID></jtis_journey_time>
-  </jtis_journey_list>
-`;
-const tunnels = parseHarbourTunnelStatus(sampleJtXml);
-const ch = tunnels.find((t) => t.id === "CH")!;
-const wh = tunnels.find((t) => t.id === "WH")!;
-const eh = tunnels.find((t) => t.id === "EH")!;
-assert.equal(ch.colourId, 1);
-assert.equal(ch.hex, "#ef4444");
-assert.equal(ch.label.tc, "紅隧 14–26m");
-assert.equal(wh.colourId, 3);
-assert.equal(wh.hex, "#22c55e");
-assert.equal(wh.label.tc, "西隧 5m");
-assert.equal(eh.colourId, null, "missing tunnel feed must never invent minutes");
-assert.equal(eh.label.tc, "東隧");
+// 5. Civic AI City Brain: Special Traffic News geocoding + 1.2km cross-layer spatial reasoning + decision engine
+const sampleTdnPulse: PulseSnapshot = {
+  v: 2,
+  generatedAt: new Date(t0).toISOString(),
+  okCount: 4,
+  totalCount: 4,
+  errors: {},
+  attribution: "test",
+  feeds: {
+    td_specialtrafficnews: {
+      group: "transport",
+      publisher: { tc: "TD", en: "TD" },
+      url: "",
+      observedAt: "2026-12-28 20:30",
+      format: "text",
+      data: `<messages><message><ChinText>因交通意外，龍翔道往觀塘方向近黃大仙的部份行車線現已封閉。</ChinText><EngText>Traffic accident on Lung Cheung Road near Wong Tai Sin.</EngText></message></messages>`,
+    },
+    ha_ae_waiting: {
+      group: "health",
+      publisher: { tc: "HA", en: "HA" },
+      url: "",
+      observedAt: null,
+      format: "json",
+      data: { waitTime: [{ hospName: "伊利沙伯醫院", topWait: "超過 5 小時" }, { hospName: "廣華醫院", topWait: "超過 2 小時" }] },
+    },
+  },
+};
+const mtrSample = [{ code: "WTS", name_tc: "黃大仙", name_en: "Wong Tai Sin", lat: 22.3417, lon: 114.1938 }];
+const camSample = [{ id: "K101", name: "龍翔道近黃大仙", lat: 22.3419, lon: 114.1932, img: "https://example.com/cam.jpg", kind: "td" as const }];
+const slowLungCheung: GeoJSON.FeatureCollection = {
+  type: "FeatureCollection",
+  features: Array.from({ length: 7 }, (_, i) => ({
+    type: "Feature" as const,
+    geometry: { type: "LineString" as const, coordinates: [[114.192 + i * 0.0004, 22.3418], [114.1925 + i * 0.0004, 22.3418]] },
+    properties: { id: `lc-${i}`, tc: "龍翔道", en: "LUNG CHEUNG ROAD", speed: 11.5, band: "slow", color: "#ff3b5c" },
+  })),
+};
+const geoTest = geocodeHkIncident("因交通意外，龍翔道近黃大仙封閉", [{ tc: "龍翔道", en: "LUNG CHEUNG ROAD", lat: 22.3418, lon: 114.1935, speed: 11.5, band: "slow" }], mtrSample);
+assert.ok(geoTest && Math.abs(geoTest.lat - 22.3418) < 0.01, "must geocode Lung Cheung Rd near Wong Tai Sin");
+const brainInsights = analyzeCityBrain({
+  pulse: sampleTdnPulse,
+  trafficRoads: slowLungCheung,
+  mtrStations: mtrSample,
+  cameras: camSample,
+  waterSuspensions: [],
+});
+const trafficInsight = brainInsights.find((b) => b.kind === "traffic");
+assert.ok(trafficInsight, "must produce geocoded traffic insight");
+assert.equal(trafficInsight!.severity, "critical");
+assert.ok(trafficInsight!.decision.tc.includes("黃大仙"), "must suggest nearest MTR station diversion");
+assert.equal(trafficInsight!.nearestCameras.length, 1, "must attach nearest live verification camera");
+const aeInsight = brainInsights.find((b) => b.kind === "health");
+assert.ok(aeInsight && aeInsight.decision.tc.includes("廣華醫院"), "must recommend nearest shorter-wait hospital");
 
 // 6. Ferry wakes trail behind estimated vessels
 const ferries = estimateHarbourFerries(t0);

@@ -41,10 +41,3 @@ export const VIEWPOINTS: Viewpoint[] = [
     pose: { lat: 22.5225, lon: 114.1135, zoom: 12.7, pitch: 48, bearing: 8, altitudeM: 3800 },
   },
 ];
-
-/** HKIA official 3-runway system centreline coordinates for 3D approach corridor ribbons. */
-export const HKIA_RUNWAYS = [
-  { id: "07L/25R", name: "North Runway (07L/25R)", coords: [[113.884, 22.3136], [113.930, 22.3264]] as [number, number][] },
-  { id: "07C/25C", name: "Centre Runway (07C/25C)", coords: [[113.886, 22.3049], [113.932, 22.3177]] as [number, number][] },
-  { id: "07R/25L", name: "South Runway (07R/25L)", coords: [[113.893, 22.2974], [113.939, 22.3102]] as [number, number][] },
-];

@@ -1,20 +1,19 @@
-// v2mount.ts — Orchestrates HK City Monitor 2.0 Digital Twin features cleanly alongside v0.2 panels:
-//   - Unified TwinStore (shared camera pose, engine, layout, scope, time cursor, pinned PiPs)
-//   - Lazy CesiumJS 3D Twin (LandsD 3dtiles/f2 + 3dsd, HKT sun/sky, HKO weather, 3D aircraft, ferries, lightning, honest camera cones)
-//   - Animated Victoria Harbour & Outlying Island [推算] ferry fairways on MapLibre v5
-//   - 2D honest camera FOV cone / 360° ring + My Commute (A → B) 0.5 km corridor polyline on MapLibre
-//   - Live ADS-B track polling feeding CesiumJS 3D aircraft + Tier-1 dead-reckoning
-//   - Tri-Layout switcher (Living Split / Full-Bleed Cinema / TV Kiosk Auto-Tour) + shortcuts `[`, `]`, `3`
-//   - 4D Time-Machine Scrubber (-24h R2 replay <-> LIVE <-> +2h forecast)
-//   - Pinnable Multi-Cam PiP Wall (up to 4 live cameras)
-//   - 500m Neighbourhood Dossier (click map with right-click, "Near Me", or ⌘K LandsD ALS search)
-//   - Evidence-First Deterministic Spatial Correlation strip (citing raw inputs + 1-click fly-to)
-//   - Consolidated pulse.json hydration (0 cold-load Worker /proxy quota when R2 is bound)
+// v2mount.ts — Orchestrates HK City Monitor 2.3 Digital Twin:
+//   - Unified TwinStore (shared camera pose, engine, layout, 4 optical lenses, scope, 4D timeline, PiPs)
+//   - Lazy CesiumJS 3D Twin (LandsD 3dsd 219k buildings + 1.8k bridges, 4,512 GPU live traffic roads,
+//     real PBR .glb 3D aircraft/ferries/MTR trains/HK double-deckers, 3D CCTV projectors, auto-orbit)
+//   - Universal 4-Mode Multi-Modal Chase Camera (Follow Aircraft ✈ / Ferry ⛴ / MTR 🚇 / Bus 🚌)
+//   - Civic AI City Brain Spatial Reasoning Engine (live incident geocoding + 1.2km cross-layer fusion + decisions)
+//   - God's Eye View Tactical Cockpit HUD (60fps compass tape, pose/vitals strip, corner reticle)
+//   - 500m Neighbourhood Dossier + Geo-Fence Scan Rings + Pinnable 4-Cam PiP Wall
 
 import maplibregl from "maplibre-gl";
 import { h, clear } from "../lib/dom.ts";
 import { lang, onLangChange } from "../lib/i18n.ts";
 import { fetchDataFile } from "../lib/sources.ts";
+import { fetchMtrData } from "../lib/adapters.ts";
+import { estimateMtrTrains, type MtrSchedule, type MtrStationsData } from "../lib/parsers.ts";
+import * as Bus from "../lib/bus.ts";
 import { HK_DISTRICTS } from "../data/hk_districts.ts";
 import { VIEWPOINTS } from "../data/viewpoints.ts";
 import {
@@ -22,24 +21,44 @@ import {
   fairwaysToGeoJson,
   ferriesToGeoJson,
   ferryWakesToGeoJson,
-  parseHarbourTunnelStatus,
-  tunnelsToGeoJson,
-  type HarbourTunnelStatus,
 } from "../data/harbour_fairways.ts";
 import { registerGlyphs } from "../map/symbols.ts";
 import type { LiveTrafficController } from "../map/trafficRoads.ts";
 import { cameraFovPolygon, cameraOrientation } from "../core/cameraMeta.ts";
-import { createTwinStore, encodeTwinUrl, zoomToAltitudeM, type CameraPose, type LayoutMode, type TwinStore } from "../core/twinStore.ts";
-import { deadReckonGps, type GpsTrack } from "../core/kinetics.ts";
-import { fetchHistoryIndex, fetchHistorySnapshot, fetchPulseSnapshot, parseAtmosphereFromPulse, type PulseSnapshot } from "../lib/pulse.ts";
+import {
+  createTwinStore,
+  encodeTwinUrl,
+  zoomToAltitudeM,
+  type AssetKind,
+  type CameraPose,
+  type ChaseCamMode,
+  type LayoutMode,
+  type TrackedAsset,
+  type TwinStore,
+} from "../core/twinStore.ts";
+import type { GpsTrack } from "../core/kinetics.ts";
+import {
+  fetchHistoryIndex,
+  fetchHistorySnapshot,
+  fetchPulseSnapshot,
+  parseAtmosphereFromPulse,
+  type PulseSnapshot,
+} from "../lib/pulse.ts";
 import { detectCorrelations } from "../lib/correlation.ts";
+import {
+  analyzeCityBrain,
+  type BrainInsight,
+  type BrainMtrRef,
+  type BrainWaterRef,
+} from "../lib/spatialBrain.ts";
 import { createPresetsBar } from "./presets.ts";
 import { createTimeline } from "./timeline.ts";
 import { createPipWall } from "./pipwall.ts";
 import { createDossier, type DossierHandle } from "./dossier.ts";
 import { createGevHud } from "./gevhud.ts";
+import { createCityBrainDrawer } from "./citybrain.ts";
 import type { Camera } from "../map/cameras.ts";
-import type { CesiumTwinHandle } from "../twin/cesiumTwin.ts";
+import type { CesiumTwinHandle, Transit3dVehicle } from "../twin/cesiumTwin.ts";
 
 export interface V2MountDeps {
   map: maplibregl.Map;
@@ -61,14 +80,11 @@ export interface V2Handle {
 function attachHarbourOverlays(
   map: maplibregl.Map,
   getSimTimeMs: () => number,
-): { refreshFerries(): void; updateTunnels(statuses: HarbourTunnelStatus[]): void; dispose(): void } {
+): { refreshFerries(): void; dispose(): void } {
   const fwSrc = "v2-ferry-fairways";
   const wakeSrc = "v2-ferries-wakes";
   const fSrc = "v2-ferries-live";
-  const tunLineSrc = "v2-harbour-tunnels";
-  const tunLblSrc = "v2-harbour-tunnel-labels";
   let timer: number | null = null;
-  let pendingTunnels: HarbourTunnelStatus[] = parseHarbourTunnelStatus(null);
   let activePopup: maplibregl.Popup | null = null;
 
   const refreshFerries = () => {
@@ -79,66 +95,10 @@ function attachHarbourOverlays(
     if (w) w.setData(ferryWakesToGeoJson(ferries));
   };
 
-  const updateTunnels = (statuses: HarbourTunnelStatus[]) => {
-    pendingTunnels = statuses;
-    const ls = map.getSource(tunLineSrc) as maplibregl.GeoJSONSource | undefined;
-    const ps = map.getSource(tunLblSrc) as maplibregl.GeoJSONSource | undefined;
-    if (!ls || !ps) return;
-    const geo = tunnelsToGeoJson(statuses);
-    ls.setData(geo.lines);
-    ps.setData(geo.labels);
-  };
-
   const init = () => {
     if (map.getSource(fwSrc)) return;
     registerGlyphs(map);
 
-    // 1. Cross-Harbour Tunnel Live Flow Corridors (紅隧 / 東隧 / 西隧)
-    const tunGeo = tunnelsToGeoJson(pendingTunnels);
-    map.addSource(tunLineSrc, { type: "geojson", data: tunGeo.lines });
-    map.addSource(tunLblSrc, { type: "geojson", data: tunGeo.labels });
-    map.addLayer({
-      id: `${tunLineSrc}-glow`,
-      type: "line",
-      source: tunLineSrc,
-      layout: { "line-cap": "round", "line-join": "round" },
-      paint: {
-        "line-color": ["get", "color"],
-        "line-width": ["interpolate", ["linear"], ["zoom"], 10, 5, 14, 12],
-        "line-opacity": 0.28,
-        "line-blur": 3,
-      },
-    });
-    map.addLayer({
-      id: `${tunLineSrc}-core`,
-      type: "line",
-      source: tunLineSrc,
-      layout: { "line-cap": "round", "line-join": "round" },
-      paint: {
-        "line-color": ["get", "color"],
-        "line-width": ["interpolate", ["linear"], ["zoom"], 10, 2.2, 14, 4.4],
-        "line-opacity": 0.92,
-      },
-    });
-    map.addLayer({
-      id: `${tunLblSrc}-text`,
-      type: "symbol",
-      source: tunLblSrc,
-      minzoom: 11.2,
-      layout: {
-        "text-field": ["get", lang() === "tc" ? "label_tc" : "label_en"],
-        "text-font": ["Noto Sans Regular"],
-        "text-size": 11,
-        "text-allow-overlap": true,
-      },
-      paint: {
-        "text-color": "#f8fafc",
-        "text-halo-color": "#040811",
-        "text-halo-width": 2,
-      },
-    });
-
-    // 2. Official Ferry Fairways + Wake Trails + Rotating Top-Down Vessel Icons
     map.addSource(fwSrc, { type: "geojson", data: fairwaysToGeoJson() });
     map.addLayer({
       id: `${fwSrc}-line`,
@@ -146,8 +106,8 @@ function attachHarbourOverlays(
       source: fwSrc,
       paint: {
         "line-color": ["get", "color"],
-        "line-width": 1.3,
-        "line-opacity": 0.42,
+        "line-width": 1.2,
+        "line-opacity": 0.36,
         "line-dasharray": [4, 3],
       },
     });
@@ -180,29 +140,19 @@ function attachHarbourOverlays(
       },
     });
 
-    const bindClickPopup = (layerId: string) => {
-      map.on("mouseenter", layerId, () => (map.getCanvas().style.cursor = "pointer"));
-      map.on("mouseleave", layerId, () => (map.getCanvas().style.cursor = ""));
-      map.on("click", layerId, (e) => {
-        const feat = e.features?.[0];
-        if (!feat) return;
-        const p = (feat.properties ?? {}) as Record<string, string>;
-        const title = lang() === "tc" ? p["Name"] : p["Name_en"] ?? p["Name"];
-        if (!title) return;
-        activePopup?.remove();
-        activePopup = new maplibregl.Popup({ closeButton: false, className: "cam-popup", maxWidth: "260px" })
-          .setLngLat(e.lngLat)
-          .setText(title)
-          .addTo(map);
-      });
-    };
-    bindClickPopup(`${fSrc}-vessel`);
-    bindClickPopup(`${tunLineSrc}-core`);
-
-    onLangChange(() => {
-      if (map.getLayer(`${tunLblSrc}-text`)) {
-        map.setLayoutProperty(`${tunLblSrc}-text`, "text-field", ["get", lang() === "tc" ? "label_tc" : "label_en"]);
-      }
+    map.on("mouseenter", `${fSrc}-vessel`, () => (map.getCanvas().style.cursor = "pointer"));
+    map.on("mouseleave", `${fSrc}-vessel`, () => (map.getCanvas().style.cursor = ""));
+    map.on("click", `${fSrc}-vessel`, (e) => {
+      const feat = e.features?.[0];
+      if (!feat) return;
+      const p = (feat.properties ?? {}) as Record<string, string>;
+      const title = lang() === "tc" ? p["Name"] : p["Name_en"] ?? p["Name"];
+      if (!title) return;
+      activePopup?.remove();
+      activePopup = new maplibregl.Popup({ closeButton: false, className: "cam-popup", maxWidth: "260px" })
+        .setLngLat(e.lngLat)
+        .setText(title)
+        .addTo(map);
     });
 
     timer = window.setInterval(refreshFerries, 3000);
@@ -213,7 +163,6 @@ function attachHarbourOverlays(
 
   return {
     refreshFerries,
-    updateTunnels,
     dispose: () => {
       if (timer !== null) window.clearInterval(timer);
       activePopup?.remove();
@@ -221,7 +170,7 @@ function attachHarbourOverlays(
   };
 }
 
-function circleRingPolygon(lat: number, lon: number, radiusM: number, steps = 28): [number, number][] {
+function circleRingPolygon(lat: number, lon: number, radiusM: number, steps = 32): [number, number][] {
   const toRad = Math.PI / 180;
   const kx = 111_320 * Math.cos(lat * toRad);
   const ky = 110_950;
@@ -283,8 +232,9 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   const timelineEl = h("div", { id: "v2Timeline" });
   const pipEl = h("div", { id: "v2PipWall", hidden: "" });
   const dossierEl = h("div", { id: "v2Dossier", hidden: "" });
+  const brainEl = h("div", { id: "v2CityBrain", hidden: "" });
   const noticeEl = h("div", { class: "v2-notice", hidden: "" });
-  mapWrap.append(cesiumWrap, presetsEl, timelineEl, pipEl, dossierEl, noticeEl);
+  mapWrap.append(cesiumWrap, presetsEl, timelineEl, pipEl, dossierEl, brainEl, noticeEl);
 
   const showNotice = (msg: string) => {
     noticeEl.textContent = msg;
@@ -298,37 +248,257 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   else panelCol.prepend(corrEl);
 
   const harbourCtrl = attachHarbourOverlays(map, () => Date.now() + store.get().time.offsetMin * 60_000);
-  let latestTunnels: HarbourTunnelStatus[] = parseHarbourTunnelStatus(null);
-  let latestMicroclimate: { place: string; value: number }[] = [];
-  let lockCycleIdx = 0;
 
-  // God's Eye View Cockpit Telemetry HUD + Asset Target-Lock
+  let latestPulse: PulseSnapshot | null = null;
+  let latestMicroclimate: { place: string; value: number }[] = [];
+  let latestBrainInsights: BrainInsight[] = [];
+  let mtrStationRefs: BrainMtrRef[] = [];
+  let waterRefs: BrainWaterRef[] = [];
+  let mtrLiveCache: { mtr: MtrStationsData; schedules: MtrSchedule[]; fetchedAt: number } | null = null;
+  let latest3dTrains: Transit3dVehicle[] = [];
+  let latest3dBuses: Transit3dVehicle[] = [];
+  let trainsLoading = false;
+  let busesLoading = false;
+  let show3dCams = false;
+  let activeBrainFocusId: string | null = null;
+  const lockCycleIdx: Record<AssetKind, number> = { aircraft: 0, ferry: 0, train: 0, bus: 0 };
+
+  let cesiumHandle: CesiumTwinHandle | null = null;
+  let cesiumLoading = false;
+  let kioskTimer: number | null = null;
+  let kioskIdx = 0;
+  let aircraftTracks: GpsTrack[] = [];
+  let vehicleTick: number | null = null;
+
+  // 2D camera FOV cone, My Commute corridor, 500m Dossier Geo-Fence Ring & 2D City Brain Beacons
+  const fovSrc = "v2-camera-fov";
+  const commuteSrc = "v2-commute-corridor";
+  const ringSrc = "v2-dossier-ring";
+  const brainSrc = "v2-brain-beacons";
+
+  const ensureOverlaySources = () => {
+    if (!map.isStyleLoaded()) return false;
+    if (!map.getSource(fovSrc)) {
+      map.addSource(fovSrc, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      map.addLayer({ id: `${fovSrc}-fill`, type: "fill", source: fovSrc, paint: { "fill-color": ["get", "color"], "fill-opacity": 0.18 } });
+      map.addLayer({ id: `${fovSrc}-line`, type: "line", source: fovSrc, paint: { "line-color": ["get", "color"], "line-width": 1.6, "line-opacity": 0.8 } });
+    }
+    if (!map.getSource(commuteSrc)) {
+      map.addSource(commuteSrc, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      map.addLayer({ id: `${commuteSrc}-line`, type: "line", source: commuteSrc, paint: { "line-color": "#fbbf24", "line-width": 3, "line-dasharray": [4, 2], "line-opacity": 0.9 } });
+    }
+    if (!map.getSource(ringSrc)) {
+      map.addSource(ringSrc, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      map.addLayer({ id: `${ringSrc}-fill`, type: "fill", source: ringSrc, filter: ["==", ["get", "kind"], "outer"], paint: { "fill-color": ["coalesce", ["get", "color"], "#22d3ee"], "fill-opacity": 0.09 } });
+      map.addLayer({
+        id: `${ringSrc}-line`,
+        type: "line",
+        source: ringSrc,
+        paint: {
+          "line-color": ["coalesce", ["get", "color"], "#22d3ee"],
+          "line-width": ["case", ["==", ["get", "kind"], "outer"], 2, 1],
+          "line-dasharray": [4, 3],
+          "line-opacity": ["case", ["==", ["get", "kind"], "outer"], 0.9, 0.42],
+        },
+      });
+    }
+    if (!map.getSource(brainSrc)) {
+      map.addSource(brainSrc, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      map.addLayer({
+        id: `${brainSrc}-halo`,
+        type: "circle",
+        source: brainSrc,
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 12, 14, 18],
+          "circle-color": ["get", "color"],
+          "circle-opacity": 0.22,
+          "circle-stroke-color": ["get", "color"],
+          "circle-stroke-width": 1.6,
+        },
+      });
+      map.addLayer({
+        id: `${brainSrc}-core`,
+        type: "circle",
+        source: brainSrc,
+        paint: {
+          "circle-radius": 5.5,
+          "circle-color": ["get", "color"],
+          "circle-stroke-color": "#ffffff",
+          "circle-stroke-width": 1.4,
+        },
+      });
+      map.on("mouseenter", `${brainSrc}-halo`, () => (map.getCanvas().style.cursor = "pointer"));
+      map.on("mouseleave", `${brainSrc}-halo`, () => (map.getCanvas().style.cursor = ""));
+      map.on("click", `${brainSrc}-halo`, (e) => {
+        const id = String(e.features?.[0]?.properties?.["id"] ?? "");
+        if (id) brainDrawer.open(id);
+      });
+    }
+    return true;
+  };
+
+  const paintRing = (target: { lat: number; lon: number; radiusM?: number; color?: string } | null) => {
+    if (!ensureOverlaySources()) return;
+    const src = map.getSource(ringSrc) as maplibregl.GeoJSONSource | undefined;
+    if (!src) return;
+    if (!target) {
+      src.setData({ type: "FeatureCollection", features: [] });
+      return;
+    }
+    const r = target.radiusM ?? 500;
+    const color = target.color ?? "#22d3ee";
+    src.setData({
+      type: "FeatureCollection",
+      features: [
+        { type: "Feature", geometry: { type: "Polygon", coordinates: [circleRingPolygon(target.lat, target.lon, r, 48)] }, properties: { kind: "outer", color } },
+        { type: "Feature", geometry: { type: "Polygon", coordinates: [circleRingPolygon(target.lat, target.lon, Math.round(r / 2), 36)] }, properties: { kind: "inner", color } },
+      ],
+    });
+  };
+
+  const paint2dBrainBeacons = () => {
+    if (!ensureOverlaySources()) return;
+    const src = map.getSource(brainSrc) as maplibregl.GeoJSONSource | undefined;
+    if (!src) return;
+    src.setData({
+      type: "FeatureCollection",
+      features: latestBrainInsights.map((ins) => ({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [ins.lon, ins.lat] },
+        properties: {
+          id: ins.id,
+          color: ins.severity === "critical" ? "#ff3b5c" : ins.severity === "high" ? "#f59e0b" : "#38bdf8",
+        },
+      })),
+    });
+  };
+
+  const recomputeCityBrain = () => {
+    latestBrainInsights = analyzeCityBrain({
+      pulse: latestPulse,
+      trafficRoads: deps.trafficCtrl.getLatest()?.fc ?? null,
+      mtrStations: mtrStationRefs,
+      cameras: [...cameras.td, ...cameras.hko],
+      waterSuspensions: waterRefs,
+    });
+    brainDrawer.setInsights(latestBrainInsights);
+    paint2dBrainBeacons();
+    cesiumHandle?.setBrainInsights(latestBrainInsights, activeBrainFocusId);
+    presets.sync();
+  };
+
+  // Lazy loaders for live MTR trains & live HK double-decker buses (for 3D GLB + Universal Chase Follow!)
+  const refresh3dTrains = async () => {
+    if (trainsLoading) return;
+    trainsLoading = true;
+    try {
+      const mtrSrc = { id: "mtr_next_train", name: "MTR", type: "json", url: "https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php", fetch: "browser" as const };
+      const { mtr, schedules } = await fetchMtrData(mtrSrc);
+      mtrLiveCache = { mtr, schedules, fetchedAt: Date.now() };
+      tick3dTrains();
+    } catch {
+      /* optional */
+    } finally {
+      trainsLoading = false;
+    }
+  };
+
+  const tick3dTrains = () => {
+    if (!mtrLiveCache) return;
+    const elapsedMin = (Date.now() - mtrLiveCache.fetchedAt) / 60_000;
+    const adjusted = mtrLiveCache.schedules.map((s) => ({ ...s, ttnt: Math.max(0, s.ttnt - elapsedMin) }));
+    const est = estimateMtrTrains(adjusted, mtrLiveCache.mtr);
+    latest3dTrains = est.map((t) => ({
+      id: t.id,
+      title: `${t.line} 往${t.dest_tc || t.dest}`,
+      subtitle: `${t.line} · 往 ${t.dest_tc || t.dest} (${t.ttnt.toFixed(1)}m) [推算]`,
+      lat: t.lat,
+      lon: t.lon,
+      bearingDeg: t.heading,
+      speedKmh: 55,
+    }));
+    gevHud.setVitals({ trains: latest3dTrains.length });
+    cesiumHandle?.updateTrains(latest3dTrains);
+  };
+
+  const refresh3dBuses = async () => {
+    if (busesLoading) return;
+    busesLoading = true;
+    try {
+      const [data, sample] = await Promise.all([Bus.loadBusData(), Bus.loadLiveStops()]);
+      const [kmb, ctb] = await Promise.all([
+        Promise.allSettled(sample.KMB.slice(0, 24).map((stop) => Bus.fetchStopETA(stop))),
+        Promise.allSettled(sample.CTB.slice(0, 16).map((p) => Bus.fetchCtbETA(p.stop, p.route))),
+      ]);
+      const allEtas: Bus.BusETA[] = [];
+      for (const r of [...kmb, ...ctb]) {
+        if (r.status === "fulfilled") allEtas.push(...r.value);
+      }
+      const pos = Bus.estimatePositions(allEtas, data);
+      latest3dBuses = pos.map((p, i) => ({
+        id: `${p.co}-${p.route}-${i}`,
+        title: `${p.co} ${p.route}`,
+        subtitle: `下站：${p.nextStop} (${Math.round(p.etaMin)}m) [推算]`,
+        lat: p.lat,
+        lon: p.lng,
+        bearingDeg: p.bearing,
+        speedKmh: 28,
+      }));
+      gevHud.setVitals({ buses: latest3dBuses.length });
+      cesiumHandle?.updateBuses(latest3dBuses);
+    } catch {
+      /* optional */
+    } finally {
+      busesLoading = false;
+    }
+  };
+
+  // Universal Multi-Modal Asset Lock & 3D GLB Chase Follow!
+  const engageAssetLock = async (asset: TrackedAsset, mode: ChaseCamMode = "orbit") => {
+    gevHud.lockTarget(asset, mode);
+    if (store.get().engine !== "cesium") {
+      store.patch({ engine: "cesium" });
+      await syncEngine("cesium");
+      history.replaceState(null, "", encodeTwinUrl(store.get()));
+    }
+    cesiumHandle?.lockAsset(asset.kind, asset.id, mode);
+  };
+
   const gevHud = createGevHud({
     mapWrap,
-    onLockNextAircraft: () => {
-      const inHk = (tr: GpsTrack) => tr.lat >= 22.05 && tr.lat <= 22.62 && tr.lon >= 113.75 && tr.lon <= 114.5;
-      const hkAirborne = aircraftTracks.filter((tr) => inHk(tr) && !tr.onGround);
-      const hkAny = aircraftTracks.filter(inHk);
-      const pool = hkAirborne.length > 0 ? hkAirborne : hkAny.length > 0 ? hkAny : aircraftTracks;
-      if (pool.length === 0) {
-        showNotice(lang() === "tc" ? "暫無區內實時航機可供鎖定" : "No live aircraft currently in range to lock");
-        return;
+    onLockNext: async (kind) => {
+      if (kind === "train" && latest3dTrains.length === 0) {
+        showNotice(lang() === "tc" ? "正在載入港鐵實時班次以啟動 3D 追蹤…" : "Loading live MTR schedules for 3D tracking…");
+        await refresh3dTrains();
+      } else if (kind === "bus" && latest3dBuses.length === 0) {
+        showNotice(lang() === "tc" ? "正在載入九巴／城巴實時班次以啟動 3D 追蹤…" : "Loading live KMB/CTB ETAs for 3D tracking…");
+        await refresh3dBuses();
       }
-      const next = pool[lockCycleIdx % pool.length]!;
-      lockCycleIdx = (lockCycleIdx + 1) % pool.length;
-      engageAircraftLock(next, store.get().engine === "cesium");
-    },
-    onFollowLocked: async (track, follow) => {
-      if (follow && store.get().engine !== "cesium") {
+
+      if (store.get().engine !== "cesium") {
         store.patch({ engine: "cesium" });
         await syncEngine("cesium");
         history.replaceState(null, "", encodeTwinUrl(store.get()));
       }
-      cesiumHandle?.lockAircraft(track.id, follow);
+
+      const list = cesiumHandle?.getAssetsByKind(kind) ?? [];
+      const inHk = (a: TrackedAsset) => a.lat >= 22.05 && a.lat <= 22.62 && a.lon >= 113.75 && a.lon <= 114.5;
+      const hkList = list.filter(inHk);
+      const pool = hkList.length > 0 ? hkList : list;
+      if (pool.length === 0) {
+        showNotice(lang() === "tc" ? "暫無此類實時交通目標可供 3D 追蹤" : "No live targets of this type currently available");
+        return;
+      }
+      const next = pool[lockCycleIdx[kind] % pool.length]!;
+      lockCycleIdx[kind] = (lockCycleIdx[kind] + 1) % pool.length;
+      await engageAssetLock(next, "orbit");
+    },
+    onChaseMode: (asset, mode) => {
+      cesiumHandle?.lockAsset(asset.kind, asset.id, mode);
     },
     onUnlock: () => {
-      gevHud.lockTarget(null, false);
-      cesiumHandle?.lockAircraft(null, false);
+      gevHud.lockTarget(null);
+      cesiumHandle?.lockAsset(null, null);
     },
   });
   gevHud.setPose(store.get().camera);
@@ -337,31 +507,48 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     ferries: estimateHarbourFerries().length,
   });
 
+  const brainDrawer = createCityBrainDrawer({
+    root: brainEl,
+    onFocusInsight: (ins) => {
+      activeBrainFocusId = ins.id;
+      deps.onDossierOpen?.();
+      dossier.close();
+      applyPose({ lat: ins.lat, lon: ins.lon, zoom: 14.5, pitch: 54, bearing: -14, altitudeM: 1650 });
+      paintRing({ lat: ins.lat, lon: ins.lon, radiusM: ins.radiusM, color: ins.severity === "critical" ? "#ff3b5c" : "#f59e0b" });
+      cesiumHandle?.setBrainInsights(latestBrainInsights, activeBrainFocusId);
+      if (ins.nearestCameras[0]) {
+        const cam = [...cameras.td, ...cameras.hko].find((c) => c.id === ins.nearestCameras[0]!.id);
+        if (cam) highlightCamera(cam);
+      }
+    },
+    onInspectCamera: (ref) => {
+      const cam = [...cameras.td, ...cameras.hko].find((c) => c.id === ref.id);
+      if (cam) {
+        deps.onOpenCamera(cam);
+        highlightCamera(cam);
+      }
+    },
+    onClose: () => {
+      activeBrainFocusId = null;
+      paintRing(null);
+      cesiumHandle?.setBrainInsights(latestBrainInsights, null);
+      presets.sync();
+    },
+  });
+
   deps.trafficCtrl.onUpdate((fc, summary) => {
     gevHud.setVitals({ roadSegments: summary.drawn, roadSlow: summary.slow });
     if (deps.trafficCtrl.isVisible()) {
       cesiumHandle?.setLiveTrafficRoads(fc);
     }
+    recomputeCityBrain();
   });
 
-  const engageAircraftLock = (track: GpsTrack, followIn3d = false) => {
-    const pos = deadReckonGps(track, Date.now());
-    gevHud.lockTarget(track, followIn3d);
-    if (store.get().engine === "cesium" && cesiumHandle) {
-      cesiumHandle.lockAircraft(track.id, followIn3d);
-    } else {
-      map.flyTo({ center: [pos.lon, pos.lat], zoom: Math.max(12.6, map.getZoom()), pitch: 54, duration: 900 });
-    }
-  };
-
   const applyPulseSnapshot = (snap: PulseSnapshot) => {
+    latestPulse = snap;
     const atmo = parseAtmosphereFromPulse(snap);
     store.patch({ atmosphere: atmo });
     cesiumHandle?.setAtmosphere(atmo);
-    const jtXml = typeof snap.feeds["td_journey_time_v2"]?.data === "string" ? (snap.feeds["td_journey_time_v2"]!.data as string) : null;
-    latestTunnels = parseHarbourTunnelStatus(jtXml);
-    harbourCtrl.updateTunnels(latestTunnels);
-    cesiumHandle?.setHarbourTunnels(latestTunnels);
     const spdXml = typeof snap.feeds["td_detector_avg_speed"]?.data === "string" ? (snap.feeds["td_detector_avg_speed"]!.data as string) : null;
     if (spdXml) void deps.trafficCtrl.applySpeedXml(spdXml);
     const rhr = snap.feeds["hko_rhrread"]?.data as { temperature?: { data?: { place?: string; value?: number }[] } } | undefined;
@@ -370,86 +557,8 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       .map((t) => ({ place: t.place, value: Number(t.value) }));
     cesiumHandle?.setMicroclimateTemps(latestMicroclimate);
     renderCorrelations(snap);
+    recomputeCityBrain();
     presets.sync();
-  };
-
-  // 2D camera FOV cone / 360° ring + My Commute corridor + 500m Dossier Geo-Fence Radar Ring on MapLibre.
-  const fovSrc = "v2-camera-fov";
-  const commuteSrc = "v2-commute-corridor";
-  const ringSrc = "v2-dossier-ring";
-  const ensureOverlaySources = () => {
-    if (!map.isStyleLoaded()) return false;
-    if (!map.getSource(fovSrc)) {
-      map.addSource(fovSrc, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-      map.addLayer({
-        id: `${fovSrc}-fill`,
-        type: "fill",
-        source: fovSrc,
-        paint: { "fill-color": ["get", "color"], "fill-opacity": 0.18 },
-      });
-      map.addLayer({
-        id: `${fovSrc}-line`,
-        type: "line",
-        source: fovSrc,
-        paint: { "line-color": ["get", "color"], "line-width": 1.6, "line-opacity": 0.8 },
-      });
-    }
-    if (!map.getSource(commuteSrc)) {
-      map.addSource(commuteSrc, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-      map.addLayer({
-        id: `${commuteSrc}-line`,
-        type: "line",
-        source: commuteSrc,
-        paint: { "line-color": "#fbbf24", "line-width": 3, "line-dasharray": [4, 2], "line-opacity": 0.9 },
-      });
-    }
-    if (!map.getSource(ringSrc)) {
-      map.addSource(ringSrc, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-      map.addLayer({
-        id: `${ringSrc}-fill`,
-        type: "fill",
-        source: ringSrc,
-        filter: ["==", ["get", "kind"], "outer"],
-        paint: { "fill-color": "#22d3ee", "fill-opacity": 0.08 },
-      });
-      map.addLayer({
-        id: `${ringSrc}-line`,
-        type: "line",
-        source: ringSrc,
-        paint: {
-          "line-color": "#22d3ee",
-          "line-width": ["case", ["==", ["get", "kind"], "outer"], 2, 1],
-          "line-dasharray": [4, 3],
-          "line-opacity": ["case", ["==", ["get", "kind"], "outer"], 0.88, 0.42],
-        },
-      });
-    }
-    return true;
-  };
-
-  const paintDossierRing = (target: { lat: number; lon: number } | null) => {
-    if (!ensureOverlaySources()) return;
-    const src = map.getSource(ringSrc) as maplibregl.GeoJSONSource | undefined;
-    if (!src) return;
-    if (!target) {
-      src.setData({ type: "FeatureCollection", features: [] });
-      return;
-    }
-    src.setData({
-      type: "FeatureCollection",
-      features: [
-        {
-          type: "Feature",
-          geometry: { type: "Polygon", coordinates: [circleRingPolygon(target.lat, target.lon, 500, 48)] },
-          properties: { kind: "outer" },
-        },
-        {
-          type: "Feature",
-          geometry: { type: "Polygon", coordinates: [circleRingPolygon(target.lat, target.lon, 250, 36)] },
-          properties: { kind: "inner" },
-        },
-      ],
-    });
   };
 
   const paintCommute = () => {
@@ -473,7 +582,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     }
   };
 
-  // Statusbar 18-district selector.
+  // Statusbar 18-district selector
   const sbMeta = document.querySelector("#statusbar .meta");
   if (sbMeta) {
     const distSel = h("select", { class: "dist-sel", "aria-label": "18 Districts" }) as HTMLSelectElement;
@@ -498,13 +607,6 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     });
     sbMeta.prepend(distSel);
   }
-
-  let cesiumHandle: CesiumTwinHandle | null = null;
-  let cesiumLoading = false;
-  let kioskTimer: number | null = null;
-  let kioskIdx = 0;
-  let aircraftTracks: GpsTrack[] = [];
-  let aircraftTick: number | null = null;
 
   const syncBodyLayout = () => {
     document.body.dataset["layout"] = store.get().layout;
@@ -549,15 +651,13 @@ export function mountV2(deps: V2MountDeps): V2Handle {
           gevHud.setPose(pose);
         },
         showNotice,
-        (trackId) => {
-          const found = aircraftTracks.find((t) => t.id === trackId);
-          if (found) engageAircraftLock(found, false);
-        },
+        (asset) => void engageAssetLock(asset, "orbit"),
+        (insightId) => brainDrawer.open(insightId),
       );
       cesiumHandle.setAtmosphere(store.get().atmosphere);
       cesiumHandle.setClockOffsetMinutes(store.get().time.offsetMin);
-      cesiumHandle.setHarbourTunnels(latestTunnels);
       cesiumHandle.setMicroclimateTemps(latestMicroclimate);
+      cesiumHandle.setBrainInsights(latestBrainInsights, activeBrainFocusId);
       const latestRoads = deps.trafficCtrl.getLatest();
       if (latestRoads && deps.trafficCtrl.isVisible()) {
         cesiumHandle.setLiveTrafficRoads(latestRoads.fc);
@@ -565,10 +665,23 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       if (aircraftTracks.length === 0) aircraftTracks = await fetchAircraftTracks();
       gevHud.setVitals({ aircraft: aircraftTracks.length });
       cesiumHandle.updateAircraft(aircraftTracks);
-      if (aircraftTick === null) {
-        aircraftTick = window.setInterval(() => {
-          if (store.get().engine === "cesium" && cesiumHandle && aircraftTracks.length > 0) {
-            cesiumHandle.updateAircraft(aircraftTracks);
+
+      // Hydrate live 3D MTR trains & HK double-decker buses in background!
+      if (latest3dTrains.length > 0) cesiumHandle.updateTrains(latest3dTrains);
+      else void refresh3dTrains();
+      if (latest3dBuses.length > 0) cesiumHandle.updateBuses(latest3dBuses);
+      else void refresh3dBuses();
+
+      if (vehicleTick === null) {
+        vehicleTick = window.setInterval(() => {
+          if (store.get().engine === "cesium" && cesiumHandle) {
+            if (aircraftTracks.length > 0) cesiumHandle.updateAircraft(aircraftTracks);
+            tick3dTrains();
+            const cur = gevHud.getLocked();
+            if (cur) {
+              const refreshed = cesiumHandle.getAssetsByKind(cur.kind).find((x) => x.id === cur.id);
+              if (refreshed) gevHud.updateLockedTelemetry(refreshed);
+            }
           }
         }, 1500);
       }
@@ -611,6 +724,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   };
 
   const applyPose = (pose: CameraPose) => {
+    gevHud.lockTarget(null);
     store.setCamera(pose);
     if (store.get().engine === "cesium" && cesiumHandle) cesiumHandle.flyToPose(pose, 1.3);
     else map.flyTo({ center: [pose.lon, pose.lat], zoom: pose.zoom, pitch: pose.pitch, bearing: pose.bearing, duration: 1000 });
@@ -653,9 +767,10 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     store,
     (target) => {
       deps.onDossierOpen?.();
-      paintDossierRing(target);
+      brainDrawer.close();
+      paintRing({ lat: target.lat, lon: target.lon, radiusM: 500, color: "#22d3ee" });
     },
-    () => paintDossierRing(null),
+    () => paintRing(null),
   );
 
   const onNearMe = () => {
@@ -699,6 +814,22 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     },
     onToggleHud: () => gevHud.setVisible(!gevHud.isVisible()),
     isHudOn: () => gevHud.isVisible(),
+    onToggleBrain: () => {
+      dossier.close();
+      brainDrawer.toggle();
+    },
+    getBrainCount: () => brainDrawer.count(),
+    isBrainOpen: () => brainDrawer.isOpen(),
+    onToggle3dCams: () => {
+      show3dCams = !show3dCams;
+      cesiumHandle?.set3dCameras(cameras.td, show3dCams);
+    },
+    is3dCamsOn: () => show3dCams,
+    onToggleOrbit: () => {
+      if (!cesiumHandle) return;
+      cesiumHandle.setOrbit(!cesiumHandle.isOrbiting());
+    },
+    isOrbitOn: () => Boolean(cesiumHandle?.isOrbiting()),
     onNearMe,
     getCanvas: () => (store.get().engine === "cesium" ? cesiumWrap.querySelector("canvas") : map.getCanvas()),
   });
@@ -734,7 +865,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     },
   });
 
-  // Keyboard shortcuts: `[` / `]` cycle Tri-Layout, `3` toggles Cesium 3D Twin.
+  // Keyboard shortcuts: `[` / `]` cycle Tri-Layout, `3` toggles Cesium 3D Twin, `H` HUD, `B` City Brain, `O` 3D Orbit
   const LAYOUT_ORDER: LayoutMode[] = ["split", "cinema", "kiosk"];
   document.addEventListener("keydown", (e) => {
     const tag = (e.target as HTMLElement | null)?.tagName;
@@ -753,6 +884,13 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       void syncEngine(next).then(() => history.replaceState(null, "", encodeTwinUrl(store.get())));
     } else if (e.key === "h" || e.key === "H") {
       gevHud.setVisible(!gevHud.isVisible());
+      presets.sync();
+    } else if (e.key === "b" || e.key === "B") {
+      dossier.close();
+      brainDrawer.toggle();
+      presets.sync();
+    } else if ((e.key === "o" || e.key === "O") && cesiumHandle) {
+      cesiumHandle.setOrbit(!cesiumHandle.isOrbiting());
       presets.sync();
     }
   });
@@ -780,13 +918,29 @@ export function mountV2(deps: V2MountDeps): V2Handle {
 
   syncBodyLayout();
   syncKiosk(store.get().layout);
-  if (map.isStyleLoaded()) paintCommute();
-  else map.once("load", paintCommute);
+  if (map.isStyleLoaded()) {
+    paintCommute();
+    paint2dBrainBeacons();
+  } else {
+    map.once("load", () => {
+      paintCommute();
+      paint2dBrainBeacons();
+    });
+  }
   if (store.get().engine === "cesium") void syncEngine("cesium");
+
+  // Hydrate static MTR stations & water suspension snapshots for Civic AI City Brain
+  void Promise.all([
+    fetch("data/mtr_stations.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+    fetchDataFile("data/water_suspension.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+  ]).then(([mtrJ, waterJ]) => {
+    mtrStationRefs = Object.values((mtrJ as { stations?: Record<string, BrainMtrRef> }).stations ?? {});
+    waterRefs = (waterJ as { records?: BrainWaterRef[] }).records ?? [];
+    recomputeCityBrain();
+  });
 
   void fetchPulseSnapshot().then((pulse) => {
     if (!pulse) {
-      // Fork / offline fallback: load live 4,512 traffic road speeds directly from CORS-open TD XML!
       if (deps.trafficCtrl.isVisible()) void deps.trafficCtrl.refreshDirect();
       return;
     }
@@ -798,13 +952,23 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     gevHud.setVitals({ aircraft: tracks.length });
     cesiumHandle?.updateAircraft(tracks);
   });
-  // Refresh aircraft snapshots every 30s when in 3D Twin mode.
+
+  // Periodic background refreshes for 3D multi-modal fleets
   window.setInterval(() => {
     if (store.get().engine !== "cesium") return;
     void fetchAircraftTracks().then((tracks) => {
-      if (tracks.length > 0) aircraftTracks = tracks;
+      if (tracks.length > 0) {
+        aircraftTracks = tracks;
+        gevHud.setVitals({ aircraft: tracks.length });
+      }
     });
   }, 30_000);
+
+  window.setInterval(() => {
+    if (store.get().engine !== "cesium") return;
+    void refresh3dTrains();
+    void refresh3dBuses();
+  }, 60_000);
 
   let prevEngine = store.get().engine;
   let prevScope = store.get().scope;
@@ -825,8 +989,9 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     store: () => store.get(),
     flyTo,
     openDossier: (name: string, lat: number, lon: number) => dossier.open({ name, lat, lon }),
+    openBrain: () => brainDrawer.open(),
+    brainInsights: () => latestBrainInsights,
     aircraftCount: () => aircraftTracks.length,
-    harbourTunnels: () => latestTunnels,
   };
 
   return { store, dossier, flyTo, highlightCamera };

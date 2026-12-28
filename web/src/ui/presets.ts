@@ -14,6 +14,13 @@ export interface PresetsBarDeps {
   onMesh(mode: MeshMode): void;
   onToggleHud(): void;
   isHudOn(): boolean;
+  onToggleBrain(): void;
+  getBrainCount(): number;
+  isBrainOpen(): boolean;
+  onToggle3dCams(): void;
+  is3dCamsOn(): boolean;
+  onToggleOrbit(): void;
+  isOrbitOn(): boolean;
   onNearMe(): void;
   getCanvas(): HTMLCanvasElement | null;
 }
@@ -88,11 +95,12 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
       st.engine === "cesium" ? (tc ? "3D 實景 · 開" : "3D Twin ON") : tc ? "3D 實景" : "3D Twin",
     );
 
-    const LENS_CYCLE: MeshMode[] = ["building", "tilemodel", "thermal"];
+    const LENS_CYCLE: MeshMode[] = ["building", "tilemodel", "thermal", "tactical"];
     const LENS_LABELS: Record<MeshMode, { tc: string; en: string }> = {
       building: { tc: "數碼天際", en: "Cyber 3D" },
       tilemodel: { tc: "實景日照", en: "Solar 3D" },
       thermal: { tc: "微氣候熱力", en: "Thermal" },
+      tactical: { tc: "戰術夜視", en: "Tactical" },
     };
     const nextLens = LENS_CYCLE[(LENS_CYCLE.indexOf(st.meshMode) + 1) % LENS_CYCLE.length]!;
     const meshBtn =
@@ -100,16 +108,65 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
         ? h(
             "button",
             {
-              class: `v2-pill${st.meshMode === "thermal" ? " is-thermal" : ""}`,
+              class: `v2-pill${st.meshMode === "thermal" ? " is-thermal" : st.meshMode === "tactical" ? " is-tactical" : ""}`,
               type: "button",
               title: tc
-                ? "切換 3D 光學視角：數碼天際 → 實景日照 → 天文台實時微氣候熱力"
-                : "Cycle 3D lens: Cyber 3D → Solar 3D → Live HKO Microclimate Thermal",
+                ? "切換 3D 視角光學：數碼天際 → 實景日照 → 微氣候熱力 → 戰術夜視"
+                : "Cycle 3D visual mode: Cyber 3D → Solar 3D → HKO Thermal → Tactical",
               onclick: () => deps.onMesh(nextLens),
             },
             tc ? LENS_LABELS[st.meshMode].tc : LENS_LABELS[st.meshMode].en,
           )
         : null;
+
+    const cam3dBtn =
+      st.engine === "cesium"
+        ? h(
+            "button",
+            {
+              class: `v2-pill${deps.is3dCamsOn() ? " is-hud-on" : ""}`,
+              type: "button",
+              title: tc ? "在 3D 實景投射附近運輸署實時鏡頭畫面" : "Project live 3D CCTV billboards in view",
+              onclick: () => {
+                deps.onToggle3dCams();
+                render();
+              },
+            },
+            tc ? "3D 鏡頭" : "3D Cams",
+          )
+        : null;
+
+    const orbitBtn =
+      st.engine === "cesium"
+        ? h(
+            "button",
+            {
+              class: `v2-pill${deps.isOrbitOn() ? " is-hud-on" : ""}`,
+              type: "button",
+              title: tc ? "自動 3D 環繞運鏡（快捷鍵 O）" : "Cinematic 3D auto-orbit (Shortcut: O)",
+              onclick: () => {
+                deps.onToggleOrbit();
+                render();
+              },
+            },
+            tc ? "環繞" : "Orbit",
+          )
+        : null;
+
+    const brainCnt = deps.getBrainCount();
+    const brainBtn = h(
+      "button",
+      {
+        class: `v2-pill v2-pill-brain${deps.isBrainOpen() ? " is-on" : ""}`,
+        type: "button",
+        title: tc ? "開啟城市智腦空間推理及決策建議（快捷鍵 B）" : "Open Civic AI City Brain spatial reasoning (Shortcut: B)",
+        onclick: () => {
+          deps.onToggleBrain();
+          render();
+        },
+      },
+      tc ? `智腦${brainCnt > 0 ? ` ${brainCnt}` : ""}` : `Brain${brainCnt > 0 ? ` ${brainCnt}` : ""}`,
+    );
 
     const hudBtn = h(
       "button",
@@ -222,7 +279,9 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
 
     root.append(engineBtn);
     if (meshBtn) root.append(meshBtn);
-    root.append(layoutWrap, hudBtn, nearBtn);
+    if (cam3dBtn) root.append(cam3dBtn);
+    if (orbitBtn) root.append(orbitBtn);
+    root.append(layoutWrap, brainBtn, hudBtn, nearBtn);
     if (speedChip) root.append(speedChip);
     root.append(vps, share16, share916);
   };

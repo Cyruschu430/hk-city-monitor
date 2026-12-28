@@ -4,8 +4,26 @@
 
 export type EngineMode = "maplibre" | "cesium";
 export type LayoutMode = "split" | "cinema" | "kiosk";
-export type MeshMode = "building" | "tilemodel" | "thermal";
+export type MeshMode = "building" | "tilemodel" | "thermal" | "tactical";
 export type ScopeKind = "hk" | "district" | "route";
+export type AssetKind = "aircraft" | "ferry" | "train" | "bus";
+export type ChaseCamMode = "orbit" | "tail" | "top";
+
+export interface TrackedAsset {
+  kind: AssetKind;
+  id: string;
+  title: string;
+  subtitle: string;
+  lat: number;
+  lon: number;
+  altM: number;
+  bearingDeg: number;
+  speedKmh: number | null;
+  verticalFpm?: number;
+  estimated: boolean;
+  frozen?: boolean;
+  ageS?: number;
+}
 
 export interface CameraPose {
   lat: number;
@@ -145,7 +163,10 @@ export function readInitialTwinState(search = typeof location !== "undefined" ? 
         : view === "3d"
           ? "cinema"
           : "split",
-    meshMode: mesh === "tilemodel" ? "tilemodel" : mesh === "thermal" ? "thermal" : "building",
+    meshMode:
+      mesh === "tilemodel" || mesh === "thermal" || mesh === "tactical"
+        ? mesh
+        : "building",
     camera,
     time: { mode: "live", offsetMin: 0 },
     scope: { kind: scopeKind, district: savedDistrict, route: savedRoute, routeLabel: savedRouteLabel },

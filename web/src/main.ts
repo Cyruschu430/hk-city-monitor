@@ -6,6 +6,7 @@
 // not on whatever panels happen to be visible: a rainstorm warning must be
 // able to change the screen even if its panel was never opened.
 
+import "maplibre-gl/dist/maplibre-gl.css";
 import "./styles/tokens.css";
 import "./styles/app.css";
 import "./styles/v2.css";

@@ -55,11 +55,13 @@ import {
 } from "../lib/pulse.ts";
 import { detectCorrelations } from "../lib/correlation.ts";
 import {
-  analyzeCityBrain,
+  analyzeCityBrainWithTelemetry,
   type BrainInsight,
   type BrainMtrRef,
+  type BrainTelemetry,
   type BrainWaterRef,
 } from "../lib/spatialBrain.ts";
+import type { MtrTrackIndex } from "../lib/mtrTrack.ts";
 import { createPresetsBar } from "./presets.ts";
 import { createTimeline } from "./timeline.ts";
 import { createPipWall } from "./pipwall.ts";
@@ -84,6 +86,7 @@ export interface V2Handle {
   dossier: DossierHandle;
   flyTo(lat: number, lon: number, zoom?: number): void;
   highlightCamera(cam: Camera | null): void;
+  clearCameraHighlight(kind?: "td" | "hko"): void;
 }
 
 function attachHarbourOverlays(
@@ -193,7 +196,7 @@ function circleRingPolygon(lat: number, lon: number, radiusM: number, steps = 32
 
 async function fetchAircraftTracks(): Promise<GpsTrack[]> {
   try {
-    const res = await fetchDataFile("data/aircraft.json");
+    const res = await fetchDataFile("data/aircraft.json", { cache: "no-store" });
     if (!res.ok) return [];
     const payload = (await res.json()) as {
       now?: number;
@@ -232,6 +235,65 @@ async function fetchAircraftTracks(): Promise<GpsTrack[]> {
   }
 }
 
+/** Hydrate real-time official HKSAR feeds directly from CORS-open endpoints whenever Worker /pulse.json is absent or missing feeds. */
+async function hydrateDirectLivePulse(base: PulseSnapshot | null): Promise<PulseSnapshot> {
+  const feeds: PulseSnapshot["feeds"] = { ...(base?.feeds ?? {}) };
+  const errors: Record<string, string> = { ...(base?.errors ?? {}) };
+  const nowIso = new Date().toISOString();
+
+  const tryText = async (id: string, group: string, pubTc: string, pubEn: string, url: string) => {
+    if (feeds[id]?.data !== undefined) return;
+    try {
+      const r = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
+      if (!r.ok) {
+        errors[id] = `HTTP ${r.status}`;
+        return;
+      }
+      feeds[id] = { group, publisher: { tc: pubTc, en: pubEn }, url, observedAt: nowIso, format: "text", data: await r.text() };
+      delete errors[id];
+    } catch (e) {
+      errors[id] = e instanceof Error ? e.message : "fetch failed";
+    }
+  };
+
+  const tryJson = async (id: string, group: string, pubTc: string, pubEn: string, url: string) => {
+    if (feeds[id]?.data !== undefined) return;
+    try {
+      const r = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
+      if (!r.ok) {
+        errors[id] = `HTTP ${r.status}`;
+        return;
+      }
+      const data = await r.json();
+      const obs =
+        typeof (data as { updateTime?: unknown })?.updateTime === "string"
+          ? ((data as { updateTime: string }).updateTime)
+          : nowIso;
+      feeds[id] = { group, publisher: { tc: pubTc, en: pubEn }, url, observedAt: obs, format: "json", data };
+      delete errors[id];
+    } catch (e) {
+      errors[id] = e instanceof Error ? e.message : "fetch failed";
+    }
+  };
+
+  await Promise.allSettled([
+    tryText("td_specialtrafficnews", "transport", "運輸署", "Transport Department", "https://resource.data.one.gov.hk/td/tc/specialtrafficnews.xml"),
+    tryJson("ha_ae_waiting", "civic", "醫院管理局", "Hospital Authority", "https://www.ha.org.hk/opendata/aed/aedwtdata2-tc.json"),
+    tryJson("hko_rhrread", "weather", "香港天文台", "Hong Kong Observatory", "https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=rhrread&lang=tc"),
+    tryJson("hko_warnsum", "weather", "香港天文台", "Hong Kong Observatory", "https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=warnsum&lang=tc"),
+  ]);
+
+  return {
+    v: base?.v ?? 2,
+    generatedAt: nowIso,
+    okCount: Object.keys(feeds).length,
+    totalCount: Object.keys(feeds).length + Object.keys(errors).length,
+    feeds,
+    errors,
+    attribution: base?.attribution ?? "Official open data from HKSAR Government departments & public bodies",
+  };
+}
+
 export function mountV2(deps: V2MountDeps): V2Handle {
   const { map, mapWrap, panelCol, cameras } = deps;
   const store = createTwinStore();
@@ -260,20 +322,43 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   const weatherCloudsCtrl = createWeatherCloudsController(map);
   const livingAtlasCtrl = createLivingAtlasController(map);
   let roadSnapper: RoadSnapper = createRoadSnapper(null);
+  let roadSnapperPromise: Promise<RoadSnapper> | null = null;
+  let mtrLinesFc: GeoJSON.FeatureCollection | null = null;
   let snappedBusStates: { base: Transit3dVehicle; snap: RoadSnapResult }[] = [];
+
+  const ensureRoadSnapper = async (): Promise<RoadSnapper> => {
+    if (roadSnapper.roadCount > 0) return roadSnapper;
+    const latestFc = deps.trafficCtrl.getLatest()?.fc;
+    if (latestFc && latestFc.features.length > 0) {
+      roadSnapper = createRoadSnapper(latestFc);
+      return roadSnapper;
+    }
+    if (!roadSnapperPromise) {
+      roadSnapperPromise = fetch("data/traffic_roads.geojson")
+        .then((r) => (r.ok ? (r.json() as Promise<GeoJSON.FeatureCollection>) : null))
+        .then((fc) => {
+          if (fc && roadSnapper.roadCount === 0) roadSnapper = createRoadSnapper(fc);
+          return roadSnapper;
+        })
+        .catch(() => roadSnapper);
+    }
+    return roadSnapperPromise;
+  };
 
   let latestPulse: PulseSnapshot | null = null;
   let latestMicroclimate: { place: string; value: number }[] = [];
   let latestBrainInsights: BrainInsight[] = [];
+  let latestBrainTelemetry: BrainTelemetry | null = null;
   let mtrStationRefs: BrainMtrRef[] = [];
   let waterRefs: BrainWaterRef[] = [];
-  let mtrLiveCache: { mtr: MtrStationsData; schedules: MtrSchedule[]; fetchedAt: number } | null = null;
+  let mtrLiveCache: { mtr: MtrStationsData; schedules: MtrSchedule[]; trackIndex: MtrTrackIndex; fetchedAt: number } | null = null;
   let latest3dTrains: Transit3dVehicle[] = [];
   let latest3dBuses: Transit3dVehicle[] = [];
   let trainsLoading = false;
   let busesLoading = false;
   let show3dCams = false;
   let activeBrainFocusId: string | null = null;
+  let activeHighlightedCam: Camera | null = null;
   const lockCycleIdx: Record<AssetKind, number> = { aircraft: 0, ferry: 0, train: 0, bus: 0 };
 
   let cesiumHandle: CesiumTwinHandle | null = null;
@@ -291,7 +376,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   const brainSrc = "v2-brain-beacons";
 
   const ensureOverlaySources = () => {
-    if (!map.isStyleLoaded()) return false;
+    if (!map.getStyle()) return false;
     if (!map.getSource(fovSrc)) {
       map.addSource(fovSrc, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       map.addLayer({ id: `${fovSrc}-fill`, type: "fill", source: fovSrc, paint: { "fill-color": ["get", "color"], "fill-opacity": 0.18 } });
@@ -388,17 +473,48 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   };
 
   const recomputeCityBrain = () => {
-    latestBrainInsights = analyzeCityBrain({
+    const res = analyzeCityBrainWithTelemetry({
       pulse: latestPulse,
       trafficRoads: deps.trafficCtrl.getLatest()?.fc ?? null,
       mtrStations: mtrStationRefs,
       cameras: [...cameras.td, ...cameras.hko],
       waterSuspensions: waterRefs,
     });
-    brainDrawer.setInsights(latestBrainInsights);
+    latestBrainInsights = res.insights;
+    latestBrainTelemetry = res.telemetry;
+    brainDrawer.setInsights(latestBrainInsights, latestBrainTelemetry);
     paint2dBrainBeacons();
     cesiumHandle?.setBrainInsights(latestBrainInsights, activeBrainFocusId);
     presets?.sync();
+  };
+
+  let liveBrainRefreshing = false;
+  const refreshLiveCityBrain = async (manual = false) => {
+    if (liveBrainRefreshing) return;
+    liveBrainRefreshing = true;
+    try {
+      const pulse = await fetchPulseSnapshot();
+      const hydrated = await hydrateDirectLivePulse(pulse);
+      if (hydrated.okCount > 0) applyPulseSnapshot(hydrated);
+      if (!hydrated.feeds["td_detector_avg_speed"]?.data) {
+        await deps.trafficCtrl.refreshDirect();
+      }
+      const waterRes = await fetchDataFile("data/water_suspension.json", { cache: "no-store" }).catch(() => null);
+      if (waterRes?.ok) {
+        const wj = (await waterRes.json().catch(() => ({}))) as { records?: BrainWaterRef[] };
+        if (Array.isArray(wj.records)) waterRefs = wj.records;
+      }
+      recomputeCityBrain();
+      if (manual) {
+        showNotice(
+          lang() === "tc"
+            ? `城市智腦已同步最新官方實時數據（${latestBrainTelemetry?.liveFeedIds.length ?? 0} 個數據源 · ${latestBrainInsights.length} 項分析）`
+            : `City Brain synced live official feeds (${latestBrainTelemetry?.liveFeedIds.length ?? 0} feeds · ${latestBrainInsights.length} insights)`,
+        );
+      }
+    } finally {
+      liveBrainRefreshing = false;
+    }
   };
 
   // Lazy loaders for live MTR trains & live HK double-decker buses (for 3D GLB + Universal Chase Follow!)
@@ -407,11 +523,11 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     trainsLoading = true;
     try {
       const mtrSrc = { id: "mtr_next_train", name: "MTR", type: "json", url: "https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php", fetch: "browser" as const };
-      const { mtr, schedules } = await fetchMtrData(mtrSrc);
-      mtrLiveCache = { mtr, schedules, fetchedAt: Date.now() };
+      const { mtr, schedules, trackIndex } = await fetchMtrData(mtrSrc);
+      mtrLiveCache = { mtr, schedules, trackIndex, fetchedAt: Date.now() };
       tick3dTrains();
-    } catch {
-      /* optional */
+    } catch (err) {
+      console.warn("[hkcm] refresh3dTrains failed:", err);
     } finally {
       trainsLoading = false;
     }
@@ -421,7 +537,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     if (!mtrLiveCache) return;
     const elapsedMin = (Date.now() - mtrLiveCache.fetchedAt) / 60_000;
     const adjusted = mtrLiveCache.schedules.map((s) => ({ ...s, ttnt: Math.max(0, s.ttnt - elapsedMin) }));
-    const est = estimateMtrTrains(adjusted, mtrLiveCache.mtr);
+    const est = estimateMtrTrains(adjusted, mtrLiveCache.mtr, mtrLiveCache.trackIndex);
     const tc = lang() === "tc";
     latest3dTrains = est.map((t) => {
       const elev = classifyMtrSection(t.line, t.fromSta, t.toSta);
@@ -445,7 +561,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   const tick3dBuses = (dtSec = 1.5) => {
     if (snappedBusStates.length === 0) return;
     latest3dBuses = snappedBusStates.map((entry) => {
-      entry.snap = advanceAlongRoad(entry.snap, dtSec, entry.base.speedKmh ?? 28);
+      entry.snap = advanceAlongRoad(entry.snap, dtSec, entry.base.speedKmh ?? 28, roadSnapper);
       return {
         ...entry.base,
         lat: entry.snap.lat,
@@ -463,7 +579,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     if (busesLoading) return;
     busesLoading = true;
     try {
-      const [data, sample] = await Promise.all([Bus.loadBusData(), Bus.loadLiveStops()]);
+      const [data, sample, snapper] = await Promise.all([Bus.loadBusData(), Bus.loadLiveStops(), ensureRoadSnapper()]);
       const [kmb, ctb] = await Promise.all([
         Promise.allSettled(sample.KMB.slice(0, 24).map((stop) => Bus.fetchStopETA(stop))),
         Promise.allSettled(sample.CTB.slice(0, 16).map((p) => Bus.fetchCtbETA(p.stop, p.route))),
@@ -474,7 +590,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       }
       const pos = Bus.estimatePositions(allEtas, data);
       snappedBusStates = pos.map((p, i) => {
-        const snap = roadSnapper.snap(p.lat, p.lng, p.bearing, 145);
+        const snap = snapper.snap(p.lat, p.lng, p.bearing, 180);
         const speedKmh = snap.speedKmh ?? 28;
         const base: Transit3dVehicle = {
           id: `${p.co}-${p.route}-${i}`,
@@ -482,7 +598,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
           subtitle: `${snap.roadName ? `${snap.roadName} · ` : ""}下站：${p.nextStop} (${Math.round(p.etaMin)}m) [推算]`,
           lat: snap.lat,
           lon: snap.lon,
-          altM: 3.5,
+          altM: 1.5,
           bearingDeg: snap.bearingDeg,
           speedKmh,
           roadName: snap.roadName,
@@ -514,7 +630,12 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   const gevHud = createGevHud({
     mapWrap,
     onLockNext: async (kind) => {
-      if (kind === "train" && latest3dTrains.length === 0) {
+      if (kind === "aircraft" && aircraftTracks.length === 0) {
+        showNotice(lang() === "tc" ? "正在載入香港空域 ADS-B 航機以啟動 3D 追蹤…" : "Loading HK airspace ADS-B aircraft for 3D tracking…");
+        aircraftTracks = await fetchAircraftTracks();
+        gevHud.setVitals({ aircraft: aircraftTracks.length });
+        cesiumHandle?.updateAircraft(aircraftTracks);
+      } else if (kind === "train" && latest3dTrains.length === 0) {
         showNotice(lang() === "tc" ? "正在載入港鐵實時班次以啟動 3D 追蹤…" : "Loading live MTR schedules for 3D tracking…");
         await refresh3dTrains();
       } else if (kind === "bus" && latest3dBuses.length === 0) {
@@ -526,6 +647,10 @@ export function mountV2(deps: V2MountDeps): V2Handle {
         store.patch({ engine: "cesium" });
         await syncEngine("cesium");
         history.replaceState(null, "", encodeTwinUrl(store.get()));
+      }
+
+      if (kind === "aircraft" && aircraftTracks.length > 0) {
+        cesiumHandle?.updateAircraft(aircraftTracks);
       }
 
       const list = cesiumHandle?.getAssetsByKind(kind) ?? [];
@@ -575,9 +700,13 @@ export function mountV2(deps: V2MountDeps): V2Handle {
         highlightCamera(cam);
       }
     },
+    onRefresh: () => {
+      void refreshLiveCityBrain(true);
+    },
     onClose: () => {
       activeBrainFocusId = null;
       paintRing(null);
+      highlightCamera(null);
       cesiumHandle?.setBrainInsights(latestBrainInsights, null);
       presets?.sync();
     },
@@ -723,6 +852,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
         showNotice,
         (asset) => void engageAssetLock(asset, "orbit"),
         (insightId) => brainDrawer.open(insightId),
+        (cam) => deps.onOpenCamera(cam),
       );
       cesiumHandle.setAtmosphere(store.get().atmosphere);
       cesiumHandle.setClockOffsetMinutes(store.get().time.offsetMin);
@@ -734,15 +864,35 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       if (latestRoads && deps.trafficCtrl.isVisible()) {
         cesiumHandle.setLiveTrafficRoads(latestRoads.fc);
       }
-      if (aircraftTracks.length === 0) aircraftTracks = await fetchAircraftTracks();
-      gevHud.setVitals({ aircraft: aircraftTracks.length });
-      cesiumHandle.updateAircraft(aircraftTracks);
-
-      // Hydrate live 3D MTR trains & road-snapped HK double-decker buses in background!
+      if (mtrLinesFc) {
+        cesiumHandle.setMtrTracks(mtrLinesFc);
+      } else {
+        void fetch("data/mtr_lines.json")
+          .then((r) => (r.ok ? (r.json() as Promise<GeoJSON.FeatureCollection>) : null))
+          .then((fc) => {
+            if (fc) {
+              mtrLinesFc = fc;
+              cesiumHandle?.setMtrTracks(fc);
+            }
+          })
+          .catch(() => {});
+      }
+      void ensureRoadSnapper();
+      // Hydrate live 3D MTR trains, road-snapped buses, and ADS-B aircraft in parallel!
       if (latest3dTrains.length > 0) cesiumHandle.updateTrains(latest3dTrains);
       else void refresh3dTrains();
       if (latest3dBuses.length > 0) cesiumHandle.updateBuses(latest3dBuses);
       else void refresh3dBuses();
+      if (aircraftTracks.length === 0) {
+        void fetchAircraftTracks().then((tracks) => {
+          aircraftTracks = tracks;
+          gevHud.setVitals({ aircraft: aircraftTracks.length });
+          cesiumHandle?.updateAircraft(aircraftTracks);
+        });
+      } else {
+        gevHud.setVitals({ aircraft: aircraftTracks.length });
+        cesiumHandle.updateAircraft(aircraftTracks);
+      }
 
       if (vehicleTick === null) {
         vehicleTick = window.setInterval(() => {
@@ -809,6 +959,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   };
 
   const highlightCamera = (cam: Camera | null) => {
+    activeHighlightedCam = cam;
     cesiumHandle?.highlightCamera(cam);
     if (!ensureOverlaySources()) return;
     const src = map.getSource(fovSrc) as maplibregl.GeoJSONSource | undefined;
@@ -832,6 +983,12 @@ export function mountV2(deps: V2MountDeps): V2Handle {
         },
       ],
     });
+  };
+
+  const clearCameraHighlight = (kind?: "td" | "hko") => {
+    if (!kind || activeHighlightedCam?.kind === kind) {
+      highlightCamera(null);
+    }
   };
 
   const dossier = createDossier(
@@ -902,7 +1059,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     isBrainOpen: () => brainDrawer.isOpen(),
     onToggle3dCams: () => {
       show3dCams = !show3dCams;
-      cesiumHandle?.set3dCameras(cameras.td, show3dCams);
+      cesiumHandle?.set3dCameras([...cameras.td, ...cameras.hko], show3dCams);
     },
     is3dCamsOn: () => show3dCams,
     onToggleOrbit: () => {
@@ -959,8 +1116,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
         const snap = await fetchHistorySnapshot(cursor.historyKey);
         if (snap) applyPulseSnapshot(snap);
       } else if (cursor.mode === "live") {
-        const snap = await fetchPulseSnapshot();
-        if (snap) applyPulseSnapshot(snap);
+        await refreshLiveCityBrain(false);
       } else if (cursor.mode === "forecast") {
         showNotice(
           lang() === "tc"
@@ -1048,23 +1204,23 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   }
   if (store.get().engine === "cesium") void syncEngine("cesium");
 
-  // Hydrate static MTR stations & water suspension snapshots for Civic AI City Brain
+  // Hydrate static MTR stations & water suspension snapshots, then run real-time multi-source City Brain
   void Promise.all([
     fetch("data/mtr_stations.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
-    fetchDataFile("data/water_suspension.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+    fetchDataFile("data/water_suspension.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
   ]).then(([mtrJ, waterJ]) => {
     mtrStationRefs = Object.values((mtrJ as { stations?: Record<string, BrainMtrRef> }).stations ?? {});
     waterRefs = (waterJ as { records?: BrainWaterRef[] }).records ?? [];
     recomputeCityBrain();
   });
 
-  void fetchPulseSnapshot().then((pulse) => {
-    if (!pulse) {
-      if (deps.trafficCtrl.isVisible()) void deps.trafficCtrl.refreshDirect();
-      return;
+  void refreshLiveCityBrain(false);
+  window.setInterval(() => {
+    if (store.get().time.mode === "live") {
+      void refreshLiveCityBrain(false);
     }
-    applyPulseSnapshot(pulse);
-  });
+  }, 120_000);
+
   void fetchHistoryIndex().then((keys) => timeline.setHistoryKeys(keys));
   void fetchAircraftTracks().then((tracks) => {
     aircraftTracks = tracks;
@@ -1109,9 +1265,12 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     flyTo,
     openDossier: (name: string, lat: number, lon: number) => dossier.open({ name, lat, lon }),
     openBrain: () => brainDrawer.open(),
+    refreshBrain: () => refreshLiveCityBrain(false),
     brainInsights: () => latestBrainInsights,
+    brainTelemetry: () => latestBrainTelemetry,
+    highlightedCam: () => activeHighlightedCam?.id ?? null,
     aircraftCount: () => aircraftTracks.length,
   };
 
-  return { store, dossier, flyTo, highlightCamera };
+  return { store, dossier, flyTo, highlightCamera, clearCameraHighlight };
 }

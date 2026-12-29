@@ -19,6 +19,7 @@ import { hkToday } from "./format.ts";
 import type { PanelData, StatusCell } from "./render.ts";
 import * as Bus from "./bus.ts";
 import { createRoadSnapper, type RoadSnapper } from "./roadSnap.ts";
+import { createMtrTrackIndex, type MtrTrackIndex } from "./mtrTrack.ts";
 
 let _busRoadSnapperPromise: Promise<RoadSnapper> | null = null;
 function loadBusRoadSnapper(): Promise<RoadSnapper> {
@@ -29,6 +30,17 @@ function loadBusRoadSnapper(): Promise<RoadSnapper> {
       .catch(() => createRoadSnapper(null));
   }
   return _busRoadSnapperPromise;
+}
+
+let _mtrTrackPromise: Promise<MtrTrackIndex> | null = null;
+export function loadMtrTrackIndex(): Promise<MtrTrackIndex> {
+  if (!_mtrTrackPromise) {
+    _mtrTrackPromise = fetch("data/mtr_lines.json")
+      .then((r) => (r.ok ? (r.json() as Promise<GeoJSON.FeatureCollection>) : null))
+      .then((fc) => createMtrTrackIndex(fc))
+      .catch(() => createMtrTrackIndex(null));
+  }
+  return _mtrTrackPromise;
 }
 
 export interface AdapterResult {
@@ -226,8 +238,11 @@ async function liveWall(src: SourceDef, panel: PanelDefRaw): Promise<AdapterResu
     adapter and the map layer's animation loop, so the layer and the panel can
     never disagree about where the trains are. ~20 keyless calls; a failed
     terminus is skipped, not fatal. */
-export async function fetchMtrData(src: SourceDef): Promise<{ mtr: P.MtrStationsData; schedules: P.MtrSchedule[] }> {
-  const mtr = (await json(await fetch("data/mtr_stations.json"))) as P.MtrStationsData;
+export async function fetchMtrData(src: SourceDef): Promise<{ mtr: P.MtrStationsData; schedules: P.MtrSchedule[]; trackIndex: MtrTrackIndex }> {
+  const [mtr, trackIndex] = await Promise.all([
+    fetch("data/mtr_stations.json").then((r) => json(r)) as Promise<P.MtrStationsData>,
+    loadMtrTrackIndex(),
+  ]);
   const schedules: P.MtrSchedule[] = [];
   const queue: { line: string; url: string }[] = [];
   for (const [line, def] of Object.entries(mtr.lines)) {
@@ -245,7 +260,10 @@ export async function fetchMtrData(src: SourceDef): Promise<{ mtr: P.MtrStations
       const item = queue[cursor++];
       if (!item) break;
       try {
-        const res = await fetchSource(withUrl(src, item.url));
+        const res = await Promise.race([
+          fetchSource(withUrl(src, item.url)),
+          new Promise<never>((_, rej) => setTimeout(() => rej(new Error("MTR terminus timeout")), 7_000)),
+        ]);
         if (!res.ok) continue;
         const payload = await json(res);
         const block = Object.values(payload?.data ?? {})[0] as { UP?: unknown[]; DOWN?: unknown[] } | undefined;
@@ -256,12 +274,12 @@ export async function fetchMtrData(src: SourceDef): Promise<{ mtr: P.MtrStations
           }
         }
       } catch {
-        /* rt.data.gov.hk 429 lacks ACAO — skip rate-limited terminus instead of failing layer */
+        /* rt.data.gov.hk 429 or slow terminus — skip instead of stalling all other lines */
       }
     }
   };
-  await Promise.all(Array.from({ length: 4 }, () => worker()));
-  return { mtr, schedules };
+  await Promise.all(Array.from({ length: 6 }, () => worker()));
+  return { mtr, schedules, trackIndex };
 }
 
 /** The AQHI layer's geometry: live readings merged onto the official CSDI
@@ -1083,8 +1101,8 @@ const ADAPTERS: Record<string, Adapter> = {
     // places each by linear interpolation along its line. The `state` carries the
     // raw mtr + schedules so the map layer's animation loop can re-run the
     // estimate continuously (ttnt decremented by wall-clock) between 30s refetches.
-    const { mtr, schedules } = await fetchMtrData(src);
-    const trains = P.estimateMtrTrains(schedules, mtr);
+    const { mtr, schedules, trackIndex } = await fetchMtrData(src);
+    const trains = P.estimateMtrTrains(schedules, mtr, trackIndex);
     return {
       data: { kind: "status_grid", cells: P.mtrStatus(trains) },
       observedAt: new Date(),

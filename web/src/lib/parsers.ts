@@ -17,6 +17,7 @@ import { lang } from "./i18n.ts";
 // every row eight hours early — see `hkWallTime` in format.ts.
 import { hkWallTime } from "./format.ts";
 import type { ListItem, StatusCell, Gauge } from "./render.ts";
+import type { MtrTrackIndex } from "./mtrTrack.ts";
 
 // --- tiny flat-XML helpers ---------------------------------------------------
 // Ceiling: single-level tags, no attributes needed, CDATA not used by these
@@ -633,6 +634,7 @@ function bearingDeg(aLat: number, aLon: number, bLat: number, bLon: number): num
 export function estimateMtrTrains(
   schedules: MtrSchedule[],
   mtr: MtrStationsData,
+  trackIndex?: MtrTrackIndex,
 ): MtrTrain[] {
   const out: MtrTrain[] = [];
   const travel = mtr.travel_min || 2.5;
@@ -659,11 +661,21 @@ export function estimateMtrTrains(
     const b = mtr.stations[c1];
     if (!a?.lat || !a?.lon || !b?.lat || !b?.lon) continue;
     const t = Math.max(0, Math.min(1, back - i0));
-    const lat = a.lat + (b.lat - a.lat) * t;
-    const lon = a.lon + (b.lon - a.lon) * t;
-    // ponytail: nose along the CURRENT segment (a→b), not at the far terminus —
-    // a curved line pointing at its destination reads as drifting sideways off the track.
-    const heading = (bearingDeg(a.lat, a.lon, b.lat, b.lon) + 360) % 360;
+    let lat: number;
+    let lon: number;
+    let heading: number;
+    if (trackIndex && c0 !== c1) {
+      const sampled = trackIndex.sampleBetween(s.line, a.lat, a.lon, b.lat, b.lon, t);
+      lat = sampled.lat;
+      lon = sampled.lon;
+      heading = sampled.bearingDeg;
+    } else {
+      lat = a.lat + (b.lat - a.lat) * t;
+      lon = a.lon + (b.lon - a.lon) * t;
+      // ponytail: nose along the CURRENT segment (a→b), not at the far terminus —
+      // a curved line pointing at its destination reads as drifting sideways off the track.
+      heading = (bearingDeg(a.lat, a.lon, b.lat, b.lon) + 360) % 360;
+    }
     out.push({
       id: `${s.line}-${s.dest}-${Math.round(s.ttnt * 10)}`,
       line: s.line,

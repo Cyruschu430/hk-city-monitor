@@ -14,6 +14,7 @@ import "cesium/Build/Cesium/Widgets/widgets.css";
 import * as Cesium from "cesium";
 import { WORKER_BASE, hasWorker, proxied } from "../config.ts";
 import { cameraFovPolygon, cameraOrientation } from "../core/cameraMeta.ts";
+import { filterNonOverlappingBoxes, selectDeclutteredCameras } from "../core/cameraDeclutter.ts";
 import { deadReckonGps, type GpsTrack } from "../core/kinetics.ts";
 import type { AssetKind, CameraPose, ChaseCamMode, MeshMode, TrackedAsset, TwinAtmosphere } from "../core/twinStore.ts";
 import { HARBOUR_FAIRWAYS, estimateHarbourFerries } from "../data/harbour_fairways.ts";
@@ -22,6 +23,7 @@ import { hkoStandardUrl, type Camera } from "../map/cameras.ts";
 import type { WeatherCloudState } from "../map/weatherClouds.ts";
 import type { LivingAtlasSnapshot } from "../lib/livingAtlas.ts";
 import { addHkWater, type HkWaterHandle } from "./hkWater.ts";
+import { createHkTerrainProvider, WORLD_TERRAIN_URL } from "./hkTerrain.ts";
 import { createTrafficFlow3d } from "./trafficFlow3d.ts";
 
 export interface Transit3dVehicle {
@@ -46,6 +48,7 @@ export interface CesiumTwinHandle {
   setClockOffsetMinutes(offsetMin: number): void;
   setAtmosphere(atmo: TwinAtmosphere): void;
   setLiveTrafficRoads(fc: GeoJSON.FeatureCollection | null): void;
+  setMtrTracks(fc: GeoJSON.FeatureCollection | null): void;
   setWeatherClouds(state: WeatherCloudState): void;
   setLivingAtlas(snap: LivingAtlasSnapshot | null, visible: boolean): void;
   setTrafficFlow(on: boolean): void;
@@ -66,6 +69,10 @@ export interface CesiumTwinHandle {
 
 const DEFAULT_BUILDING_URL = "https://data.map.gov.hk/api/3d-data/3dsd/WGS84/building/tileset.json";
 const DEFAULT_INFRA_URL = "https://data.map.gov.hk/api/3d-data/3dsd/WGS84/infrastructure/tileset.json";
+// Hong Kong EGM96 geoid undulation is ~-2.5 m: LandsD 3dsd buildings use WGS84 ellipsoidal
+// heights while Terrain3D provides orthometric (MSL) heights, so shift tilesets by +2.5 m
+// along the local vertical to seat building bases flush on the DTM terrain.
+const HK_GEOID_OFFSET_M = 2.5;
 
 const LIGHTNING_REGIONS: Record<string, [number, number]> = {
   "新界西": [22.43, 113.99],
@@ -120,6 +127,18 @@ function glbOrientation(pos: Cesium.Cartesian3, bearingDeg: number, pitchRad = 0
   return Cesium.Transforms.headingPitchRollQuaternion(pos, new Cesium.HeadingPitchRoll(headingRad, pitchRad, 0));
 }
 
+/** Shift a Cesium3DTileset vertically along its bounding sphere's local surface normal. */
+function shiftTilesetHeight(tileset: Cesium.Cesium3DTileset, heightOffsetM: number): void {
+  if (!Number.isFinite(heightOffsetM) || Math.abs(heightOffsetM) < 0.05) return;
+  const center = tileset.boundingSphere.center;
+  const carto = Cesium.Cartographic.fromCartesian(center);
+  if (!carto) return;
+  const surface = Cesium.Cartesian3.fromRadians(carto.longitude, carto.latitude, 0.0);
+  const offset = Cesium.Cartesian3.fromRadians(carto.longitude, carto.latitude, heightOffsetM);
+  const translation = Cesium.Cartesian3.subtract(offset, surface, new Cesium.Cartesian3());
+  tileset.modelMatrix = Cesium.Matrix4.fromTranslation(translation);
+}
+
 async function resolve3dsdUrls(): Promise<{ building: string; infrastructure: string }> {
   if (!hasWorker()) return { building: DEFAULT_BUILDING_URL, infrastructure: DEFAULT_INFRA_URL };
   try {
@@ -143,16 +162,22 @@ export async function mountCesiumTwin(
   onNotice?: (message: string) => void,
   onSelectAsset?: (asset: TrackedAsset) => void,
   onSelectBrainInsight?: (insightId: string) => void,
+  onSelectCamera?: (cam: Camera) => void,
 ): Promise<CesiumTwinHandle> {
   (window as unknown as Record<string, unknown>)["CESIUM_BASE_URL"] = "./cesium/";
 
-  const imageryProvider = await Cesium.ArcGisMapServerImageryProvider.fromUrl(
-    "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer",
-  );
+  const imageryProvider = new Cesium.UrlTemplateImageryProvider({
+    url: "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    tilingScheme: new Cesium.WebMercatorTilingScheme(),
+    maximumLevel: 19,
+    credit: "Powered by Esri — Esri, Maxar, Earthstar Geographics",
+  });
+  const terrainProvider = createHkTerrainProvider(WORLD_TERRAIN_URL, 15);
   const baseImageryLayer = new Cesium.ImageryLayer(imageryProvider);
 
   const viewer = new Cesium.Viewer(container, {
     baseLayer: baseImageryLayer,
+    terrainProvider,
     animation: false,
     timeline: false,
     baseLayerPicker: false,
@@ -165,7 +190,7 @@ export async function mountCesiumTwin(
     navigationHelpButton: false,
     creditContainer: document.createElement("div"),
     shadows: false,
-    msaaSamples: 4,
+    msaaSamples: 1,
     requestRenderMode: false,
     contextOptions: {
       webgl: {
@@ -174,7 +199,17 @@ export async function mountCesiumTwin(
     },
   });
 
+  const glCtx = (viewer.scene.canvas as HTMLCanvasElement).getContext("webgl2")
+    ?? (viewer.scene.canvas as HTMLCanvasElement).getContext("webgl");
+  const dbgExt = glCtx?.getExtension("WEBGL_debug_renderer_info");
+  const glRenderer = dbgExt && glCtx ? String(glCtx.getParameter(dbgExt.UNMASKED_RENDERER_WEBGL) ?? "") : "";
+  const isSoftwareGl = /swiftshader|llvmpipe|softpipe|mesa offscreen|microsoft basic render/i.test(glRenderer);
+
   viewer.scene.highDynamicRange = false;
+  viewer.scene.postProcessStages.fxaa.enabled = !isSoftwareGl;
+  viewer.scene.globe.depthTestAgainstTerrain = true;
+  viewer.scene.globe.preloadAncestors = false;
+  viewer.scene.globe.maximumScreenSpaceError = 2.0;
   viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#011222");
   viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#010a14");
   viewer.scene.screenSpaceCameraController.maximumZoomDistance = 18_500_000;
@@ -185,17 +220,25 @@ export async function mountCesiumTwin(
     viewer.scene.skyAtmosphere.brightnessShift = -0.18;
   }
 
-  // Photorealistic CesiumJS Post-Processing Bloom (from kwai-tsing-occ) + HK Ocean Water + Traffic Light Trails
+  const terrainCartoScratch = new Cesium.Cartographic();
+  const groundHeightAt = (lon: number, lat: number): number => {
+    terrainCartoScratch.longitude = Cesium.Math.toRadians(lon);
+    terrainCartoScratch.latitude = Cesium.Math.toRadians(lat);
+    const h = viewer.scene.globe.getHeight(terrainCartoScratch);
+    return Number.isFinite(h) ? Math.max(0, h!) : 0;
+  };
+
+  // Photorealistic CesiumJS Post-Processing Bloom (hardware GPU) + HK Ocean Water + Traffic Light Trails
   const bloomStage = viewer.scene.postProcessStages.bloom;
   const syncBloom = (mode: MeshMode) => {
-    const on = mode !== "tilemodel";
+    const on = mode !== "tilemodel" && !isSoftwareGl;
     bloomStage.enabled = on;
     if (on) {
       bloomStage.uniforms.contrast = 96;
       bloomStage.uniforms.brightness = -0.22;
       bloomStage.uniforms.delta = 1.0;
-      bloomStage.uniforms.sigma = 2.5;
-      bloomStage.uniforms.stepSize = 3.0;
+      bloomStage.uniforms.sigma = 2.0;
+      bloomStage.uniforms.stepSize = 2.0;
     }
   };
   let waterHandle: HkWaterHandle | null = null;
@@ -438,9 +481,9 @@ export async function mountCesiumTwin(
     syncTrafficFlow();
     updateSceneLighting();
     if (mode === "building") {
-      baseImageryLayer.brightness = 0.28;
-      baseImageryLayer.contrast = 1.38;
-      baseImageryLayer.saturation = 0.32;
+      baseImageryLayer.brightness = 0.44;
+      baseImageryLayer.contrast = 1.28;
+      baseImageryLayer.saturation = 0.48;
       if (buildingTileset) {
         buildingTileset.style = undefined;
         buildingTileset.customShader = novaBuildingShader;
@@ -493,9 +536,11 @@ export async function mountCesiumTwin(
       }).catch(() => null),
     ]);
     buildingTileset = bldg;
+    shiftTilesetHeight(bldg, HK_GEOID_OFFSET_M);
     viewer.scene.primitives.add(bldg);
     if (infra) {
       infraTileset = infra;
+      shiftTilesetHeight(infra, HK_GEOID_OFFSET_M);
       viewer.scene.primitives.add(infra);
     }
     applyVisualStyle(initialMesh);
@@ -505,14 +550,15 @@ export async function mountCesiumTwin(
     onNotice?.(`地政總署 3D 建築圖磚暫時未能載入：${msg}`);
   }
 
-  // GPU-batched 4,512 Live Traffic Road Network (single draw call at 60 FPS)
+  // GPU-batched 4,512 Live Traffic Road Network draped onto DTM terrain (single draw call at 60 FPS)
   let trafficPrimitive: Cesium.Primitive | null = null;
-  const setLiveTrafficRoads = (fc: GeoJSON.FeatureCollection | null) => {
-    trafficFlow.setRoads(fc);
+  let lastTrafficFc: GeoJSON.FeatureCollection | null = null;
+  const rebuildTrafficRoads = () => {
     if (trafficPrimitive) {
       viewer.scene.primitives.remove(trafficPrimitive);
       trafficPrimitive = null;
     }
+    const fc = lastTrafficFc;
     if (!fc || !fc.features.length) return;
     const instances: Cesium.GeometryInstance[] = [];
     const pushLine = (coords: number[][], hex: string, width: number) => {
@@ -524,7 +570,7 @@ export async function mountCesiumTwin(
         const lat = pt[1];
         if (typeof lon !== "number" || typeof lat !== "number" || !Number.isFinite(lon) || !Number.isFinite(lat)) continue;
         if (Math.abs(lon - prevLon) < 1e-6 && Math.abs(lat - prevLat) < 1e-6) continue;
-        flat.push(lon, lat, 4.5);
+        flat.push(lon, lat, groundHeightAt(lon, lat) + 2.6);
         prevLon = lon;
         prevLat = lat;
       }
@@ -563,6 +609,67 @@ export async function mountCesiumTwin(
     });
     viewer.scene.primitives.add(trafficPrimitive);
   };
+  const setLiveTrafficRoads = (fc: GeoJSON.FeatureCollection | null) => {
+    lastTrafficFc = fc;
+    trafficFlow.setRoads(fc);
+    rebuildTrafficRoads();
+  };
+
+  // Curved Hong Kong MTR railway corridors draped onto DTM terrain
+  let mtrTrackPrimitive: Cesium.Primitive | null = null;
+  let lastMtrTracksFc: GeoJSON.FeatureCollection | null = null;
+  const rebuildMtrTracks = () => {
+    if (mtrTrackPrimitive) {
+      viewer.scene.primitives.remove(mtrTrackPrimitive);
+      mtrTrackPrimitive = null;
+    }
+    const fc = lastMtrTracksFc;
+    if (!fc || !fc.features.length) return;
+    const instances: Cesium.GeometryInstance[] = [];
+    for (const f of fc.features) {
+      if (f.geometry?.type !== "LineString") continue;
+      const p = (f.properties ?? {}) as Record<string, string>;
+      const hex = p["color"] || "#38bdf8";
+      const flat: number[] = [];
+      let prevLon = NaN;
+      let prevLat = NaN;
+      for (const pt of f.geometry.coordinates as number[][]) {
+        const lon = pt[0];
+        const lat = pt[1];
+        if (typeof lon !== "number" || typeof lat !== "number" || !Number.isFinite(lon) || !Number.isFinite(lat)) continue;
+        if (Math.abs(lon - prevLon) < 1e-6 && Math.abs(lat - prevLat) < 1e-6) continue;
+        flat.push(lon, lat, groundHeightAt(lon, lat) + 4.0);
+        prevLon = lon;
+        prevLat = lat;
+      }
+      if (flat.length < 6) continue;
+      instances.push(
+        new Cesium.GeometryInstance({
+          geometry: new Cesium.PolylineGeometry({
+            positions: Cesium.Cartesian3.fromDegreesArrayHeights(flat),
+            width: 5.0,
+            vertexFormat: Cesium.PolylineColorAppearance.VERTEX_FORMAT,
+          }),
+          attributes: {
+            color: Cesium.ColorGeometryInstanceAttribute.fromColor(
+              Cesium.Color.fromCssColorString(hex).withAlpha(0.90),
+            ),
+          },
+        }),
+      );
+    }
+    if (instances.length === 0) return;
+    mtrTrackPrimitive = new Cesium.Primitive({
+      geometryInstances: instances,
+      appearance: new Cesium.PolylineColorAppearance({ translucent: true }),
+      asynchronous: true,
+    });
+    viewer.scene.primitives.add(mtrTrackPrimitive);
+  };
+  const setMtrTracks = (fc: GeoJSON.FeatureCollection | null) => {
+    lastMtrTracksFc = fc;
+    rebuildMtrTracks();
+  };
 
   // Real HKO Regional Microclimate Thermal Plumes
   const setMicroclimateTemps = (temps: { place: string; value: number }[]) => {
@@ -572,16 +679,17 @@ export async function mountCesiumTwin(
       if (!coords || !Number.isFinite(item.value)) continue;
       const hex = tempToThermalHex(item.value);
       const col = Cesium.Color.fromCssColorString(hex);
+      const gH = groundHeightAt(coords[1], coords[0]);
       thermalSource.entities.add({
         id: `th-${item.place}`,
-        position: Cesium.Cartesian3.fromDegrees(coords[1], coords[0], 35),
+        position: Cesium.Cartesian3.fromDegrees(coords[1], coords[0], gH + 35),
         ellipse: {
           semiMajorAxis: 1450,
           semiMinorAxis: 1450,
           material: col.withAlpha(0.24),
           outline: true,
           outlineColor: col.withAlpha(0.75),
-          height: 20,
+          classificationType: Cesium.ClassificationType.TERRAIN,
         },
         label: {
           text: `${item.place} ${item.value.toFixed(1)}°C`,
@@ -607,7 +715,8 @@ export async function mountCesiumTwin(
       const hex = ins.severity === "critical" ? "#ff3b5c" : ins.severity === "high" ? "#f59e0b" : "#38bdf8";
       const col = Cesium.Color.fromCssColorString(hex);
       const isFocused = ins.id === focusId;
-      const topH = isFocused ? 240 : 165;
+      const gH = groundHeightAt(ins.lon, ins.lat);
+      const topH = gH + (isFocused ? 210 : 145);
       brainSource.entities.add({
         id: `brain-${ins.id}`,
         name: ins.title.tc,
@@ -634,7 +743,7 @@ export async function mountCesiumTwin(
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
         },
         polyline: {
-          positions: Cesium.Cartesian3.fromDegreesArrayHeights([ins.lon, ins.lat, 4, ins.lon, ins.lat, topH]),
+          positions: Cesium.Cartesian3.fromDegreesArrayHeights([ins.lon, ins.lat, gH + 2, ins.lon, ins.lat, topH]),
           width: isFocused ? 3 : 2,
           material: new Cesium.PolylineGlowMaterialProperty({ glowPower: 0.35, color: col }),
         },
@@ -642,14 +751,14 @@ export async function mountCesiumTwin(
       if (isFocused || ins.severity === "critical") {
         brainSource.entities.add({
           id: `brain-ring-${ins.id}`,
-          position: Cesium.Cartesian3.fromDegrees(ins.lon, ins.lat, 8),
+          position: Cesium.Cartesian3.fromDegrees(ins.lon, ins.lat, gH + 4),
           ellipse: {
             semiMajorAxis: ins.radiusM,
             semiMinorAxis: ins.radiusM,
             material: col.withAlpha(isFocused ? 0.16 : 0.08),
             outline: true,
             outlineColor: col.withAlpha(isFocused ? 0.92 : 0.55),
-            height: 8,
+            classificationType: Cesium.ClassificationType.TERRAIN,
           },
         });
       }
@@ -791,39 +900,174 @@ export async function mountCesiumTwin(
     }
   };
 
-  // Interactive 3D CCTV Live Video Billboards + Frustums (God's Eye View Spatial Camera Fusion)
+  // Interactive 3D CCTV Live Video Billboards with Geographic + Screen-Space Decluttering
   let show3dCams = false;
-  const set3dCameras = (cams: Camera[], show: boolean) => {
-    show3dCams = show;
+  let all3dCameras: Camera[] = [];
+  const camById = new Map<string, Camera>();
+  let camRefreshTimer = 0;
+
+  const camCardCache = new Map<string, string>();
+  const make3dCameraCard = (cam: Camera): string => {
+    const cached = camCardCache.get(cam.id);
+    if (cached) return cached;
+    const c = document.createElement("canvas");
+    c.width = 240;
+    c.height = 104;
+    const ctx = c.getContext("2d");
+    if (ctx) {
+      const accent = cam.kind === "hko" ? "#a855f7" : "#22d3ee";
+      const tag = cam.kind === "hko" ? "HKO 天文台" : "TD 交通鏡頭";
+      ctx.fillStyle = "rgba(6, 14, 28, 0.92)";
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(3, 3, 234, 98, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.arc(20, 24, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = "700 13px sans-serif";
+      ctx.fillStyle = accent;
+      ctx.fillText(`LIVE · ${tag}`, 32, 29);
+
+      const shortName = cam.name.length > 13 ? `${cam.name.slice(0, 13)}…` : cam.name;
+      ctx.font = "700 17px sans-serif";
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillText(shortName, 16, 62);
+
+      ctx.font = "500 12px monospace";
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillText(cam.district ? `${cam.district} · 點擊預覽實景` : "點擊開啟即時畫面", 16, 86);
+    }
+    const url = c.toDataURL("image/png");
+    camCardCache.set(cam.id, url);
+    return url;
+  };
+
+  const refresh3dCameras = () => {
     camWallSource.entities.removeAll();
-    if (!show) return;
-    // Project up to 18 strategic cameras closest to the current camera viewport center so GPU stays 60fps!
+    if (!show3dCams || all3dCameras.length === 0) return;
     const pose = getPose();
-    const nearby = [...cams]
-      .map((c) => ({ c, d: Math.hypot(c.lat - pose.lat, c.lon - pose.lon) }))
-      .sort((a, b) => a.d - b.d)
-      .slice(0, 18);
-    for (const { c } of nearby) {
-      const thumbUrl = c.kind === "hko" && hasWorker() ? proxied(hkoStandardUrl(c.img)) : c.img;
+    const canvasW = viewer.scene.canvas.clientWidth || container.clientWidth || 1280;
+    const canvasH = viewer.scene.canvas.clientHeight || container.clientHeight || 720;
+    // Focus decluttering around what the camera is actually looking at (viewport center),
+    // not directly underneath the tilted camera eye position.
+    let focusLat = pose.lat;
+    let focusLon = pose.lon;
+    const centerRay = viewer.camera.getPickRay(new Cesium.Cartesian2(canvasW * 0.5, canvasH * 0.5));
+    const hitPt = centerRay
+      ? viewer.scene.globe.pick(centerRay, viewer.scene) ?? viewer.camera.pickEllipsoid(new Cesium.Cartesian2(canvasW * 0.5, canvasH * 0.5))
+      : undefined;
+    if (hitPt) {
+      const hc = Cesium.Cartographic.fromCartesian(hitPt);
+      if (hc) {
+        focusLat = Cesium.Math.toDegrees(hc.latitude);
+        focusLon = Cesium.Math.toDegrees(hc.longitude);
+      }
+    }
+    const candidates = selectDeclutteredCameras(all3dCameras, focusLat, focusLon, pose.altitudeM, 36);
+    const camPos = viewer.camera.positionWC;
+    const scratchWin = new Cesium.Cartesian2();
+
+    // Project candidate pole tops to screen space and filter out overlapping billboards
+    const projected: {
+      id: string;
+      cam: Camera;
+      gH: number;
+      poleTopH: number;
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    }[] = [];
+
+    const useLiveThumb = hasWorker();
+    const cardW = useLiveThumb ? 104 : 132;
+    const cardH = useLiveThumb ? 76 : 58;
+
+    for (const cam of candidates) {
+      const gH = groundHeightAt(cam.lon, cam.lat);
+      const poleTopH = gH + 115;
+      const worldPt = Cesium.Cartesian3.fromDegrees(cam.lon, cam.lat, poleTopH);
+      const win = Cesium.SceneTransforms.worldToWindowCoordinates(viewer.scene, worldPt, scratchWin);
+      if (!win || !Number.isFinite(win.x) || !Number.isFinite(win.y)) continue;
+      // Reject points behind camera plane
+      const toPt = Cesium.Cartesian3.subtract(worldPt, camPos, new Cesium.Cartesian3());
+      if (Cesium.Cartesian3.dot(toPt, viewer.camera.directionWC) <= 0) continue;
+      const dist = Cesium.Cartesian3.magnitude(toPt);
+      if (dist > 14_000) continue;
+      const t = Math.max(0, Math.min(1, (dist - 500) / (9500 - 500)));
+      const scale = 1.0 + (0.62 - 1.0) * t;
+      projected.push({
+        id: cam.id,
+        cam,
+        gH,
+        poleTopH,
+        x: win.x,
+        y: win.y,
+        width: cardW * scale,
+        height: cardH * scale + (useLiveThumb ? 18 : 6),
+      });
+    }
+
+    const placed = filterNonOverlappingBoxes(projected, canvasW, canvasH, 18).slice(0, 12);
+    for (const item of placed) {
+      const { cam, gH, poleTopH } = item;
+      const accent = cam.kind === "hko" ? "#a855f7" : "#22d3ee";
+      const image = useLiveThumb
+        ? proxied(cam.kind === "hko" ? hkoStandardUrl(cam.img) : cam.img)
+        : make3dCameraCard(cam);
+      const shortName = cam.name.length > 14 ? `${cam.name.slice(0, 14)}…` : cam.name;
       camWallSource.entities.add({
-        id: `cam3d-${c.id}`,
-        name: c.name,
-        position: Cesium.Cartesian3.fromDegrees(c.lon, c.lat, 95),
+        id: `cam3d-${cam.id}`,
+        name: cam.name,
+        position: Cesium.Cartesian3.fromDegrees(cam.lon, cam.lat, poleTopH),
         billboard: {
-          image: thumbUrl,
-          width: 112,
-          height: 84,
+          image,
+          width: cardW,
+          height: cardH,
           verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
-          distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 9500),
+          scaleByDistance: new Cesium.NearFarScalar(500, 1.0, 9500, 0.62),
+          translucencyByDistance: new Cesium.NearFarScalar(9000, 1.0, 14_000, 0.4),
+          distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 14_000),
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
         },
+        label: useLiveThumb
+          ? {
+              text: shortName,
+              font: "600 10px JetBrains Mono, sans-serif",
+              fillColor: Cesium.Color.WHITE,
+              outlineColor: Cesium.Color.BLACK,
+              outlineWidth: 2,
+              style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+              showBackground: true,
+              backgroundColor: Cesium.Color.fromCssColorString("#060c16").withAlpha(0.82),
+              backgroundPadding: new Cesium.Cartesian2(5, 2),
+              verticalOrigin: Cesium.VerticalOrigin.TOP,
+              pixelOffset: new Cesium.Cartesian2(0, 4),
+              scaleByDistance: new Cesium.NearFarScalar(500, 1.0, 7500, 0.72),
+              distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 8000),
+              disableDepthTestDistance: Number.POSITIVE_INFINITY,
+            }
+          : undefined,
         polyline: {
-          positions: Cesium.Cartesian3.fromDegreesArrayHeights([c.lon, c.lat, 4, c.lon, c.lat, 95]),
-          width: 1.5,
-          material: Cesium.Color.fromCssColorString("#22d3ee").withAlpha(0.75),
+          positions: Cesium.Cartesian3.fromDegreesArrayHeights([cam.lon, cam.lat, gH, cam.lon, cam.lat, poleTopH]),
+          width: 1.8,
+          material: Cesium.Color.fromCssColorString(accent).withAlpha(0.82),
         },
       });
     }
+  };
+
+  const set3dCameras = (cams: Camera[], show: boolean) => {
+    show3dCams = show;
+    all3dCameras = cams;
+    camById.clear();
+    for (const c of cams) camById.set(c.id, c);
+    refresh3dCameras();
   };
 
   // ---- Multi-Modal 3D GLB Vehicle State & Universal Chase Camera ----
@@ -842,7 +1086,7 @@ export async function mountCesiumTwin(
     for (const f of ferries) {
       const entId = `ferry-${f.id}`;
       keepIds.add(entId);
-      const pos = Cesium.Cartesian3.fromDegrees(f.lon, f.lat, 2.5);
+      const pos = Cesium.Cartesian3.fromDegrees(f.lon, f.lat, 1.2);
       const ori = glbOrientation(pos, f.bearingDeg, 0);
       const existing = ferrySource.entities.getById(entId);
       if (existing) {
@@ -884,10 +1128,10 @@ export async function mountCesiumTwin(
     if (undergroundXrayActive === on) return;
     undergroundXrayActive = on;
     viewer.scene.globe.translucency.enabled = on;
+    viewer.scene.globe.depthTestAgainstTerrain = !on;
     if (on) {
       viewer.scene.globe.translucency.frontFaceAlpha = 0.44;
       viewer.scene.globe.translucency.backFaceAlpha = 0.25;
-      viewer.scene.globe.depthTestAgainstTerrain = false;
     }
     waterHandle?.setVisible(!on);
     syncTrafficFlow();
@@ -898,6 +1142,15 @@ export async function mountCesiumTwin(
     }
   };
 
+  const trainElevationM = (tr: Transit3dVehicle): number => {
+    const gH = groundHeightAt(tr.lon, tr.lat);
+    if (tr.underground) return gH - 18;
+    const rel = tr.altM ?? 3.5;
+    // Tsing Ma / Kap Shui Mun bridge deck sits ~42m above sea level even over water (gH = 0)
+    if (rel >= 30) return Math.max(gH + 8, rel);
+    return gH + rel;
+  };
+
   const updateTrains = (trains: Transit3dVehicle[]) => {
     latestTrains = trains;
     const keep = new Set<string>();
@@ -905,7 +1158,7 @@ export async function mountCesiumTwin(
       const entId = `train-${tr.id}`;
       keep.add(entId);
       const isUg = Boolean(tr.underground);
-      const altM = tr.altM ?? (isUg ? -16 : 6);
+      const altM = trainElevationM(tr);
       const pos = Cesium.Cartesian3.fromDegrees(tr.lon, tr.lat, altM);
       const ori = glbOrientation(pos, tr.bearingDeg, 0);
       const shouldShow = !isUg || undergroundXrayActive;
@@ -923,9 +1176,10 @@ export async function mountCesiumTwin(
           orientation: ori,
           model: {
             uri: "./models/mtr_train.glb",
-            scale: 1.5,
-            minimumPixelSize: 28,
-            maximumScale: 110,
+            scale: 2.2,
+            minimumPixelSize: 40,
+            maximumScale: 130,
+            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 18_000),
           },
           label: {
             text: isUg ? `🚇 [地下] ${tr.title}` : `🚇 ${tr.title}`,
@@ -951,7 +1205,8 @@ export async function mountCesiumTwin(
     for (const b of buses.slice(0, 140)) {
       const entId = `bus-${b.id}`;
       keep.add(entId);
-      const pos = Cesium.Cartesian3.fromDegrees(b.lon, b.lat, 3.5);
+      const gH = groundHeightAt(b.lon, b.lat);
+      const pos = Cesium.Cartesian3.fromDegrees(b.lon, b.lat, gH + 0.5);
       const ori = glbOrientation(pos, b.bearingDeg, 0);
       const existing = busSource.entities.getById(entId);
       if (existing) {
@@ -968,6 +1223,7 @@ export async function mountCesiumTwin(
             scale: 1.8,
             minimumPixelSize: 24,
             maximumScale: 90,
+            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 7500),
           },
           label: {
             text: `🚌 ${b.title}`,
@@ -987,25 +1243,38 @@ export async function mountCesiumTwin(
     }
   };
 
+  const formatAgeTag = (ageS: number): string => {
+    if (ageS < 90) return "";
+    const mins = Math.round(ageS / 60);
+    if (mins < 60) return `快照 ${mins}m前`;
+    const hrs = Math.round(mins / 60);
+    if (hrs < 48) return `快照 ${hrs}h前`;
+    return `快照 ${Math.round(hrs / 24)}d前`;
+  };
+
   const updateAircraft = (tracks: GpsTrack[]) => {
     latestTracks = tracks;
     const nowMs = Date.now();
     const keep = new Set<string>();
     for (const tr of latestTracks) {
       const pos = deadReckonGps(tr, nowMs);
-      if (pos.ageS > 1800) continue;
       const entId = `aircraft-${tr.id}`;
       keep.add(entId);
-      const altM = Math.max(25, pos.altM);
+      const gH = groundHeightAt(pos.lon, pos.lat);
+      const altM = tr.onGround ? gH + 4 : Math.max(gH + 45, pos.altM);
       const top = Cesium.Cartesian3.fromDegrees(pos.lon, pos.lat, altM);
-      const ground = Cesium.Cartesian3.fromDegrees(pos.lon, pos.lat, 0);
-      const pitchRad = tr.verticalFpm ? Math.max(-0.18, Math.min(0.18, tr.verticalFpm / 14000)) : 0;
+      const ground = Cesium.Cartesian3.fromDegrees(pos.lon, pos.lat, gH);
+      const pitchRad = !pos.frozen && tr.verticalFpm ? Math.max(-0.18, Math.min(0.18, tr.verticalFpm / 14000)) : 0;
       const ori = glbOrientation(top, tr.bearingDeg, pitchRad);
       const isLocked = lockedKey?.kind === "aircraft" && lockedKey.id === tr.id;
+      const ageTag = pos.frozen ? formatAgeTag(pos.ageS) : "";
+      const flText = tr.onGround ? "地面" : tr.altFt ? `FL${Math.round(tr.altFt / 100)}` : "";
+      const labelText = `✈ ${tr.id}${flText ? ` · ${flText}` : ""}${ageTag ? ` [${ageTag}]` : ""}`;
       const existing = aircraftSource.entities.getById(entId);
       if (existing) {
         existing.position = new Cesium.ConstantPositionProperty(top);
         existing.orientation = new Cesium.ConstantProperty(ori);
+        if (existing.label) existing.label.text = new Cesium.ConstantProperty(labelText);
         if (existing.polyline) {
           existing.polyline.positions = new Cesium.ConstantProperty([ground, top]);
         }
@@ -1022,19 +1291,21 @@ export async function mountCesiumTwin(
             maximumScale: 180,
           },
           label: {
-            text: tr.altFt ? `✈ ${tr.id} · FL${Math.round(tr.altFt / 100)}` : `✈ ${tr.id}`,
+            text: labelText,
             font: isLocked ? "700 12px JetBrains Mono, monospace" : "600 11px JetBrains Mono, monospace",
-            fillColor: Cesium.Color.fromCssColorString(isLocked ? "#fecdd3" : "#e0f2fe"),
+            fillColor: Cesium.Color.fromCssColorString(isLocked ? "#fecdd3" : pos.frozen ? "#cbd5e1" : "#e0f2fe"),
             outlineColor: Cesium.Color.BLACK,
             outlineWidth: 2.5,
             style: Cesium.LabelStyle.FILL_AND_OUTLINE,
             pixelOffset: new Cesium.Cartesian2(0, -24),
-            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 65_000),
+            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 85_000),
           },
           polyline: {
             positions: [ground, top],
             width: isLocked ? 2.4 : 1.4,
-            material: Cesium.Color.fromCssColorString(isLocked ? "#f43f5e" : "#22d3ee").withAlpha(isLocked ? 0.72 : 0.32),
+            material: Cesium.Color.fromCssColorString(isLocked ? "#f43f5e" : pos.frozen ? "#64748b" : "#22d3ee").withAlpha(
+              isLocked ? 0.72 : pos.frozen ? 0.25 : 0.34,
+            ),
           },
         });
       }
@@ -1047,26 +1318,28 @@ export async function mountCesiumTwin(
   const getAssetsByKind = (kind: AssetKind): TrackedAsset[] => {
     const nowMs = Date.now();
     if (kind === "aircraft") {
-      return latestTracks
-        .map((tr) => {
-          const k = deadReckonGps(tr, nowMs);
-          return {
-            kind: "aircraft" as const,
-            id: tr.id,
-            title: tr.id,
-            subtitle: tr.onGround ? "地面滑行" : tr.altFt ? `FL${Math.round(tr.altFt / 100)} · ${Math.round(tr.altFt)} ft` : "空中",
-            lat: k.lat,
-            lon: k.lon,
-            altM: k.altM,
-            bearingDeg: tr.bearingDeg,
-            speedKmh: Math.round(tr.speedKt * 1.852),
-            verticalFpm: tr.verticalFpm,
-            estimated: false,
-            frozen: k.frozen,
-            ageS: k.ageS,
-          };
-        })
-        .filter((a) => (a.ageS ?? 0) <= 1800);
+      return latestTracks.map((tr) => {
+        const k = deadReckonGps(tr, nowMs);
+        const gH = groundHeightAt(k.lon, k.lat);
+        const altM = tr.onGround ? gH + 4 : Math.max(gH + 45, k.altM);
+        const ageTag = k.frozen ? formatAgeTag(k.ageS) : "";
+        const baseSub = tr.onGround ? "地面滑行" : tr.altFt ? `FL${Math.round(tr.altFt / 100)} · ${Math.round(tr.altFt)} ft` : "空中";
+        return {
+          kind: "aircraft" as const,
+          id: tr.id,
+          title: tr.id,
+          subtitle: ageTag ? `${baseSub} · ${ageTag}` : baseSub,
+          lat: k.lat,
+          lon: k.lon,
+          altM,
+          bearingDeg: tr.bearingDeg,
+          speedKmh: Math.round(tr.speedKt * 1.852),
+          verticalFpm: tr.verticalFpm,
+          estimated: false,
+          frozen: k.frozen,
+          ageS: k.ageS,
+        };
+      });
     }
     if (kind === "ferry") {
       return estimateHarbourFerries(nowMs + clockOffsetMin * 60_000).map((f) => ({
@@ -1076,7 +1349,7 @@ export async function mountCesiumTwin(
         subtitle: f.name.tc,
         lat: f.lat,
         lon: f.lon,
-        altM: 2.5,
+        altM: 1.5,
         bearingDeg: f.bearingDeg,
         speedKmh: 22,
         estimated: true,
@@ -1090,7 +1363,7 @@ export async function mountCesiumTwin(
         subtitle: t.subtitle,
         lat: t.lat,
         lon: t.lon,
-        altM: t.altM ?? (t.underground ? -16 : 6),
+        altM: trainElevationM(t),
         bearingDeg: t.bearingDeg,
         speedKmh: t.speedKmh ?? 55,
         underground: t.underground,
@@ -1105,7 +1378,7 @@ export async function mountCesiumTwin(
       subtitle: b.subtitle,
       lat: b.lat,
       lon: b.lon,
-      altM: b.altM ?? 3.5,
+      altM: groundHeightAt(b.lon, b.lat) + 1.5,
       bearingDeg: b.bearingDeg,
       speedKmh: b.speedKmh ?? 28,
       roadName: b.roadName,
@@ -1121,7 +1394,8 @@ export async function mountCesiumTwin(
       if (a) {
         const isUg = Boolean(a.underground);
         setUndergroundXray(isUg);
-        const targetH = isUg ? a.altM : Math.max(12, a.altM);
+        const gH = groundHeightAt(a.lon, a.lat);
+        const targetH = isUg ? a.altM : Math.max(gH + 6, a.altM);
         const target = Cesium.Cartesian3.fromDegrees(a.lon, a.lat, targetH);
         const baseRange = lockedKey.kind === "aircraft" ? 1350 : lockedKey.kind === "ferry" ? 340 : lockedKey.kind === "train" ? (isUg ? 290 : 320) : 210;
         const isStreetAsset = lockedKey.kind === "bus" || lockedKey.kind === "train";
@@ -1139,19 +1413,28 @@ export async function mountCesiumTwin(
           pitchRad = Cesium.Math.toRadians(isUg ? -48 : isStreetAsset ? -44 : -24);
         }
         viewer.camera.lookAt(target, new Cesium.HeadingPitchRange(headingRad, pitchRad, baseRange));
-        // Keep glowing target-lock ring beneath tracked asset (or subterranean tunnel beacon at -16m!)
+        // Keep glowing target-lock ring beneath tracked asset (draped on terrain for surface assets!)
         lockVectorSource.entities.removeAll();
         lockVectorSource.entities.add({
           id: "lock-ring",
-          position: Cesium.Cartesian3.fromDegrees(a.lon, a.lat, isUg ? a.altM : 3),
-          ellipse: {
-            semiMajorAxis: lockedKey.kind === "aircraft" ? 360 : 85,
-            semiMinorAxis: lockedKey.kind === "aircraft" ? 360 : 85,
-            material: Cesium.Color.fromCssColorString(isUg ? "#38bdf8" : "#22d3ee").withAlpha(0.16),
-            outline: true,
-            outlineColor: Cesium.Color.fromCssColorString(isUg ? "#38bdf8" : "#22d3ee"),
-            height: isUg ? a.altM : 3,
-          },
+          position: Cesium.Cartesian3.fromDegrees(a.lon, a.lat, isUg ? a.altM : gH + 1),
+          ellipse: isUg
+            ? {
+                semiMajorAxis: 85,
+                semiMinorAxis: 85,
+                material: Cesium.Color.fromCssColorString("#38bdf8").withAlpha(0.16),
+                outline: true,
+                outlineColor: Cesium.Color.fromCssColorString("#38bdf8"),
+                height: a.altM,
+              }
+            : {
+                semiMajorAxis: lockedKey.kind === "aircraft" ? 360 : 85,
+                semiMinorAxis: lockedKey.kind === "aircraft" ? 360 : 85,
+                material: Cesium.Color.fromCssColorString("#22d3ee").withAlpha(0.16),
+                outline: true,
+                outlineColor: Cesium.Color.fromCssColorString("#22d3ee"),
+                classificationType: Cesium.ClassificationType.TERRAIN,
+              },
         });
         return;
       }
@@ -1176,12 +1459,18 @@ export async function mountCesiumTwin(
     applyChaseFrame();
   };
 
-  // Click any 3D GLB vehicle OR City Brain beacon to interact!
+  // Click any 3D GLB vehicle, 3D CCTV billboard, OR City Brain beacon to interact!
   const pickHandler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
   pickHandler.setInputAction((click: Cesium.ScreenSpaceEventHandler.PositionedEvent) => {
     const picked = viewer.scene.pick(click.position);
     const entId = typeof picked?.id?.id === "string" ? (picked.id.id as string) : "";
     if (!entId) return;
+    if (entId.startsWith("cam3d-")) {
+      const cid = entId.slice("cam3d-".length);
+      const cam = camById.get(cid);
+      if (cam) onSelectCamera?.(cam);
+      return;
+    }
     if (entId.startsWith("brain-")) {
       const bid = entId.replace(/^brain-(ring-)?/, "");
       onSelectBrainInsight?.(bid);
@@ -1249,7 +1538,8 @@ export async function mountCesiumTwin(
     const pitchRad = Cesium.Math.toRadians(Math.max(-88, Math.min(-18, -90 + pose.pitch)));
     const headingRad = Cesium.Math.toRadians(pose.bearing);
     const rangeM = Math.max(350, Math.min(5_500_000, pose.altitudeM));
-    const target = Cesium.Cartesian3.fromDegrees(pose.lon, pose.lat, 35);
+    const targetH = groundHeightAt(pose.lon, pose.lat) + 25;
+    const target = Cesium.Cartesian3.fromDegrees(pose.lon, pose.lat, targetH);
     viewer.camera.flyToBoundingSphere(new Cesium.BoundingSphere(target, 10), {
       duration: durationS,
       offset: new Cesium.HeadingPitchRange(headingRad, pitchRad, rangeM),
@@ -1273,10 +1563,17 @@ export async function mountCesiumTwin(
     viewer.camera.moveEnd.addEventListener(() => onCameraChange(getPose()));
   }
 
+  viewer.camera.moveEnd.addEventListener(() => {
+    if (!show3dCams) return;
+    window.clearTimeout(camRefreshTimer);
+    camRefreshTimer = window.setTimeout(refresh3dCameras, 350);
+  });
+
   const highlightCamera = (cam: Camera | null) => {
     frustumSource.entities.removeAll();
     if (!cam) return;
     const ori = cameraOrientation(cam);
+    const gH = groundHeightAt(cam.lon, cam.lat);
     if (ori.mode === "directional") {
       const poly = cameraFovPolygon(cam.lat, cam.lon, ori.bearingDeg, ori.fovDeg, ori.rangeM);
       frustumSource.entities.add({
@@ -1286,27 +1583,28 @@ export async function mountCesiumTwin(
           material: Cesium.Color.fromCssColorString("#22d3ee").withAlpha(0.24),
           outline: true,
           outlineColor: Cesium.Color.fromCssColorString("#22d3ee").withAlpha(0.88),
-          height: 18,
+          classificationType: Cesium.ClassificationType.TERRAIN,
         },
       });
     } else {
       frustumSource.entities.add({
         name: cam.name,
-        position: Cesium.Cartesian3.fromDegrees(cam.lon, cam.lat, 12),
+        position: Cesium.Cartesian3.fromDegrees(cam.lon, cam.lat, gH + 2),
         ellipse: {
           semiMajorAxis: ori.rangeM,
           semiMinorAxis: ori.rangeM,
           material: Cesium.Color.fromCssColorString("#a855f7").withAlpha(0.16),
           outline: true,
           outlineColor: Cesium.Color.fromCssColorString("#a855f7").withAlpha(0.8),
-          height: 12,
+          classificationType: Cesium.ClassificationType.TERRAIN,
         },
       });
     }
     const thumbUrl = cam.kind === "hko" && hasWorker() ? proxied(hkoStandardUrl(cam.img)) : cam.img;
+    const previewH = gH + 90;
     frustumSource.entities.add({
       name: `${cam.name} (Preview)`,
-      position: Cesium.Cartesian3.fromDegrees(cam.lon, cam.lat, 110),
+      position: Cesium.Cartesian3.fromDegrees(cam.lon, cam.lat, previewH),
       billboard: {
         image: thumbUrl,
         width: 140,
@@ -1315,7 +1613,7 @@ export async function mountCesiumTwin(
         disableDepthTestDistance: Number.POSITIVE_INFINITY,
       },
       polyline: {
-        positions: Cesium.Cartesian3.fromDegreesArrayHeights([cam.lon, cam.lat, 0, cam.lon, cam.lat, 110]),
+        positions: Cesium.Cartesian3.fromDegreesArrayHeights([cam.lon, cam.lat, gH, cam.lon, cam.lat, previewH]),
         width: 1.8,
         material: Cesium.Color.fromCssColorString("#22d3ee").withAlpha(0.85),
       },
@@ -1337,16 +1635,17 @@ export async function mountCesiumTwin(
       if (count <= 0) continue;
       const coords = LIGHTNING_REGIONS[region];
       if (!coords) continue;
+      const gH = groundHeightAt(coords[1], coords[0]);
       lightningSource.entities.add({
         name: `${region} 閃電 (${count}/h)`,
-        position: Cesium.Cartesian3.fromDegrees(coords[1], coords[0], 50),
+        position: Cesium.Cartesian3.fromDegrees(coords[1], coords[0], gH + 50),
         ellipse: {
           semiMajorAxis: 3500 + Math.min(4500, count * 220),
           semiMinorAxis: 3500 + Math.min(4500, count * 220),
           material: Cesium.Color.fromCssColorString("#fbbf24").withAlpha(0.18),
           outline: true,
           outlineColor: Cesium.Color.fromCssColorString("#fef08a"),
-          height: 50,
+          classificationType: Cesium.ClassificationType.TERRAIN,
         },
         label: {
           text: `⚡ ${region} ${count} 次/小時`,
@@ -1374,6 +1673,7 @@ export async function mountCesiumTwin(
     setClockOffsetMinutes,
     setAtmosphere,
     setLiveTrafficRoads,
+    setMtrTracks,
     setWeatherClouds,
     setLivingAtlas,
     setTrafficFlow: (on) => {
@@ -1395,6 +1695,8 @@ export async function mountCesiumTwin(
     lockAsset,
     highlightCamera,
     dispose() {
+      window.clearTimeout(camRefreshTimer);
+      window.clearTimeout(terrainRedrapeTimer);
       pickHandler.destroy();
       window.clearInterval(ferryTimer);
       cancelAnimationFrame(rainRaf);
@@ -1404,11 +1706,15 @@ export async function mountCesiumTwin(
       if (!viewer.isDestroyed()) viewer.destroy();
     },
   };
+  let terrainRedrapeTimer = 0;
   (window as unknown as Record<string, unknown>)["__cesiumTwin"] = {
     mesh: () => currentMesh,
+    hasTerrain: () => !(viewer.terrainProvider instanceof Cesium.EllipsoidTerrainProvider),
+    sampleGroundHeight: (lon: number, lat: number) => groundHeightAt(lon, lat),
     hasBuildings: () => Boolean(buildingTileset),
     hasInfrastructure: () => Boolean(infraTileset),
     hasWater: () => Boolean(waterHandle),
+    hasMtrTracks: () => Boolean(mtrTrackPrimitive),
     hasCyberShader: () => Boolean(buildingTileset?.customShader),
     bloomEnabled: () => Boolean(bloomStage.enabled),
     trafficFlowOn: () => trafficFlow.isEnabled(),
@@ -1428,5 +1734,22 @@ export async function mountCesiumTwin(
     show3dCams: () => show3dCams,
     clockIso: () => Cesium.JulianDate.toIso8601(viewer.clock.currentTime),
   };
+  viewer.scene.globe.tileLoadProgressEvent.addEventListener((queued: number) => {
+    if (queued === 0 && !viewer.isDestroyed()) {
+      window.clearTimeout(terrainRedrapeTimer);
+      terrainRedrapeTimer = window.setTimeout(() => {
+        if (viewer.isDestroyed()) return;
+        if (lastTrafficFc) rebuildTrafficRoads();
+        if (lastMtrTracksFc) rebuildMtrTracks();
+        if (latestBuses.length > 0) updateBuses(latestBuses);
+        if (latestTrains.length > 0) updateTrains(latestTrains);
+        if (latestTracks.length > 0) updateAircraft(latestTracks);
+        if (show3dCams) refresh3dCameras();
+      }, 350);
+    }
+  });
+  terrainProvider.errorEvent?.addEventListener((e: unknown) => {
+    console.warn("[hkcm] terrainProvider errorEvent:", e);
+  });
   return handle;
 }

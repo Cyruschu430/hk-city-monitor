@@ -13,6 +13,7 @@
 import * as Cesium from "cesium";
 
 interface FlowRoad {
+  lonLats: [number, number][];
   cartesians: Cesium.Cartesian3[];
   cum: Float64Array;
   speed: number; // visual m/s along road
@@ -23,6 +24,7 @@ interface FlowRoad {
 
 export interface TrafficFlow3dHandle {
   setRoads(fc: GeoJSON.FeatureCollection | null): void;
+  refreshTerrainHeights(): void;
   setEnabled(on: boolean): void;
   isEnabled(): boolean;
   dispose(): void;
@@ -36,7 +38,19 @@ const SLOW_CRIMSON: [number, number, number] = [255, 76, 98];
 const M_PER_LON_HK = 102_900;
 const M_PER_LAT = 110_540;
 
-function extractFlowRoads(fc: GeoJSON.FeatureCollection): FlowRoad[] {
+function sampleFlowCartesians(viewer: Cesium.Viewer, lonLats: [number, number][]): Cesium.Cartesian3[] {
+  const globe = viewer.scene.globe;
+  const carto = new Cesium.Cartographic();
+  return lonLats.map(([lon, lat]) => {
+    carto.longitude = Cesium.Math.toRadians(lon);
+    carto.latitude = Cesium.Math.toRadians(lat);
+    const h = globe.getHeight(carto);
+    const alt = Number.isFinite(h) ? Math.max(0, h!) + 3.2 : 4.5;
+    return Cesium.Cartesian3.fromDegrees(lon, lat, alt);
+  });
+}
+
+function extractFlowRoads(viewer: Cesium.Viewer, fc: GeoJSON.FeatureCollection): FlowRoad[] {
   const candidates: { coords: number[][]; lenM: number; speedKmh: number; band: string; isRoute: boolean; idx: number }[] = [];
 
   for (let i = 0; i < fc.features.length; i++) {
@@ -90,7 +104,7 @@ function extractFlowRoads(fc: GeoJSON.FeatureCollection): FlowRoad[] {
     const last = c.coords[c.coords.length - 1]!;
     sampled.push([last[0]!, last[1]!]);
 
-    const cartesians = sampled.map(([lon, lat]) => Cesium.Cartesian3.fromDegrees(lon, lat, 5.8));
+    const cartesians = sampleFlowCartesians(viewer, sampled);
     const cum = new Float64Array(sampled.length);
     for (let k = 1; k < sampled.length; k++) {
       cum[k] =
@@ -115,6 +129,7 @@ function extractFlowRoads(fc: GeoJSON.FeatureCollection): FlowRoad[] {
     const dash = c.band === "slow" ? 360 : c.isRoute ? 720 : 540;
 
     out.push({
+      lonLats: sampled,
       cartesians,
       cum,
       speed: visualSpeed,
@@ -161,6 +176,21 @@ export function createTrafficFlow3d(viewer: Cesium.Viewer): TrafficFlow3dHandle 
   const scene = viewer.scene;
   const scratch = new Cesium.Cartesian2();
   const t0 = performance.now();
+
+  const refreshTerrainHeights = () => {
+    if (disposed || roads.length === 0) return;
+    for (const road of roads) {
+      road.cartesians = sampleFlowCartesians(viewer, road.lonLats);
+    }
+  };
+
+  let tileDebounce = 0;
+  const stopTileProgress = viewer.scene.globe.tileLoadProgressEvent.addEventListener((remaining: number) => {
+    if (remaining === 0 && roads.length > 0 && !disposed) {
+      window.clearTimeout(tileDebounce);
+      tileDebounce = window.setTimeout(refreshTerrainHeights, 350);
+    }
+  });
 
   const stop = scene.postRender.addEventListener(() => {
     if (!enabled || disposed || !ctx || !gctx || roads.length === 0) return;
@@ -253,8 +283,9 @@ export function createTrafficFlow3d(viewer: Cesium.Viewer): TrafficFlow3dHandle 
 
   return {
     setRoads(fc) {
-      roads = fc ? extractFlowRoads(fc) : [];
+      roads = fc ? extractFlowRoads(viewer, fc) : [];
     },
+    refreshTerrainHeights,
     setEnabled(on) {
       enabled = on;
       canvas.style.display = on ? "block" : "none";
@@ -263,6 +294,8 @@ export function createTrafficFlow3d(viewer: Cesium.Viewer): TrafficFlow3dHandle 
     isEnabled: () => enabled,
     dispose() {
       disposed = true;
+      window.clearTimeout(tileDebounce);
+      stopTileProgress();
       stop();
       ro?.disconnect();
       canvas.remove();

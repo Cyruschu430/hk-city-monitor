@@ -7,7 +7,7 @@
 import type maplibregl from "maplibre-gl";
 import { clear, h } from "../lib/dom.ts";
 import { lang } from "../lib/i18n.ts";
-import { proxied } from "../config.ts";
+import { hasWorker, proxied } from "../config.ts";
 import { hkoStandardUrl, type Camera } from "../map/cameras.ts";
 
 export interface FocusHud {
@@ -15,7 +15,7 @@ export interface FocusHud {
   clear(): void;
 }
 
-export function createFocusHud(map: maplibregl.Map, container: HTMLElement): FocusHud {
+export function createFocusHud(map: maplibregl.Map, container: HTMLElement, onClose?: () => void): FocusHud {
   let camera: Camera | null = null;
 
   const hud = h("div", { class: "focus-hud", hidden: "" });
@@ -23,14 +23,18 @@ export function createFocusHud(map: maplibregl.Map, container: HTMLElement): Foc
   container.append(hud, leader);
 
   function thumbSrc(cam: Camera): string {
-    return cam.kind === "hko" ? proxied(hkoStandardUrl(cam.img)) : cam.img;
+    if (cam.kind !== "hko") return cam.img;
+    const u = hkoStandardUrl(cam.img);
+    return hasWorker() ? proxied(u) : u;
   }
 
   function close(ev?: Event): void {
     if (ev) ev.stopPropagation();
+    const hadCamera = camera !== null;
     hud.hidden = true;
     leader.hidden = true;
     camera = null;
+    if (hadCamera) onClose?.();
   }
 
   /** Recompute the box + leader geometry from the camera's projected position. */

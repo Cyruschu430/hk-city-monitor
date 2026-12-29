@@ -26,7 +26,7 @@ const browser = await chromium.launch({ executablePath: exe, headless: true });
 // (HKCM_VP=390x844 > the shell at 1920x1080). The mobile pass is not a second
 // harness: the geometry complaints are identical, only the numbers differ.
 const VP = (process.env.HKCM_VP ?? "1920x1080").split("x").map(Number);
-await browser.newPage({ viewport: { width: VP[0] ?? 1920, height: VP[1] ?? 1080 }, locale: "zh-HK" });
+const page = await browser.newPage({ viewport: { width: VP[0] ?? 1920, height: VP[1] ?? 1080 }, locale: "zh-HK" });
 await page.goto(BASE, { waitUntil: "domcontentloaded" });
 // A swallowed readiness timeout measures an EMPTY shell and then reports LAYOUT OK. MEASURED
 // 2026-09-27: a cold preview start produced "panels 0/0 ... LAYOUT OK" while the same server

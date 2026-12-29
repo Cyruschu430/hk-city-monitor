@@ -60,6 +60,18 @@ export interface BrainInsight {
   observedAt: string | null;
 }
 
+export interface BrainTelemetry {
+  liveFeedIds: string[];
+  roadSegments: number;
+  cityAvgKmh: number | null;
+  slowSegments: number;
+  aeHospitals: number;
+  maxAeWaitHrs: number | null;
+  activeWarnings: number;
+  maxRainMm: number;
+  computedAt: string;
+}
+
 export interface SpatialBrainInput {
   pulse: PulseSnapshot | null;
   trafficRoads: GeoJSON.FeatureCollection | null;
@@ -400,12 +412,15 @@ export function analyzeCityBrain(input: SpatialBrainInput): BrainInsight[] {
 
   // 3. Hospital Authority A&E Surge Diversion Reasoning (>4h wait -> suggest nearest shorter-wait hospital)
   const aeFeed = pulse?.feeds["ha_ae_waiting"];
-  const aeRows = ((aeFeed?.data as { waitTime?: { hospName?: string; topWait?: string }[] } | undefined)?.waitTime ?? []).map((w) => ({
-    name: String(w.hospName ?? ""),
-    topWait: String(w.topWait ?? ""),
-    hrs: parseWaitHours(String(w.topWait ?? "")),
-    geo: HA_HOSPITAL_COORDS[String(w.hospName ?? "")],
-  }));
+  const aeRows = ((aeFeed?.data as { waitTime?: { hospName?: string; topWait?: string; t45p95?: string; t45p50?: string }[] } | undefined)?.waitTime ?? []).map((w) => {
+    const waitStr = String(w.topWait ?? w.t45p95 ?? w.t45p50 ?? "");
+    return {
+      name: String(w.hospName ?? ""),
+      topWait: waitStr,
+      hrs: parseWaitHours(waitStr),
+      geo: HA_HOSPITAL_COORDS[String(w.hospName ?? "")],
+    };
+  });
   const surged = aeRows.filter((h) => h.hrs >= 4 && h.geo).sort((a, b) => b.hrs - a.hrs).slice(0, 2);
   for (const h of surged) {
     const alts = aeRows
@@ -473,6 +488,78 @@ export function analyzeCityBrain(input: SpatialBrainInput): BrainInsight[] {
     });
   }
 
+  // 5. Live HKO Weather Warnings & Heavy Rainfall Spatial Alerts
+  const warnsObj = pulse?.feeds["hko_warnsum"]?.data as Record<string, { name?: string; type?: string; issueTime?: string }> | undefined;
+  const warnEntries = warnsObj && typeof warnsObj === "object" ? Object.entries(warnsObj).filter(([, v]) => v && typeof v === "object") : [];
+  if (warnEntries.length > 0) {
+    const names = warnEntries.map(([k, v]) => v.name || k);
+    const severeWarn = warnEntries.some(([k]) => /WRAINR|WRAINB|WTCSGNL|WL|WFNTSA/.test(k));
+    insights.push({
+      id: "hko-warnsum-live",
+      kind: "weather",
+      severity: severeWarn ? "critical" : "advisory",
+      lat: 22.3019,
+      lon: 114.1742,
+      radiusM: 4500,
+      title: {
+        tc: `天文台生效警告：${names.slice(0, 2).join(" · ")}${names.length > 2 ? ` 等 ${names.length} 項` : ""}`,
+        en: `Active HKO Warning(s): ${names.slice(0, 2).join(" · ")}${names.length > 2 ? ` (+${names.length - 2})` : ""}`,
+      },
+      location: { tc: "全港（香港天文台）", en: "Territory-wide (HKO)" },
+      reasoning: {
+        tc: `香港天文台現正發出 ${names.join("、")}${atmo.maxDistrictRainMm > 0 ? `；各區過去一小時最高雨量 ${atmo.maxDistrictRainMm}mm` : ""}。`,
+        en: `Hong Kong Observatory active warnings: ${names.join(", ")}${atmo.maxDistrictRainMm > 0 ? `; peak district rainfall ${atmo.maxDistrictRainMm}mm/h` : ""}.`,
+      },
+      decision: {
+        tc: severeWarn
+          ? "建議留意最新公共交通及航班安排，避免前往低窪水浸黑點及高危斜坡。"
+          : "外出請留意天文台最新天氣更新及路面安全。",
+        en: severeWarn
+          ? "Monitor MTR/bus/flight advisories and avoid flood-prone roads or steep slopes."
+          : "Monitor HKO updates and take standard weather precautions.",
+      },
+      evidence: [`香港天文台實時警告 (${names.length} 項)`, ...(atmo.maxDistrictRainMm > 0 ? [`最高雨量 ${atmo.maxDistrictRainMm}mm/h`] : [])],
+      nearestCameras: nearestCamsFor(22.3019, 114.1742, cameras, 2.5),
+      observedAt: warnEntries[0]?.[1]?.issueTime ?? pulse?.feeds["hko_warnsum"]?.observedAt ?? pulse?.generatedAt ?? null,
+    });
+  }
+
   const rank: Record<BrainInsight["severity"], number> = { critical: 0, high: 1, advisory: 2 };
   return insights.sort((a, b) => rank[a.severity] - rank[b.severity]);
+}
+
+export function analyzeCityBrainWithTelemetry(input: SpatialBrainInput): {
+  insights: BrainInsight[];
+  telemetry: BrainTelemetry;
+} {
+  const insights = analyzeCityBrain(input);
+  const roads = extractRoadSamples(input.trafficRoads);
+  const slowSegments = roads.filter((r) => r.speed > 0 && r.speed < 20).length;
+  const cityAvgKmh = roads.length > 0 ? Math.round((roads.reduce((s, r) => s + r.speed, 0) / roads.length) * 10) / 10 : null;
+  const atmo = parseAtmosphereFromPulse(input.pulse);
+
+  const aeFeed = input.pulse?.feeds["ha_ae_waiting"];
+  const aeRows = ((aeFeed?.data as { waitTime?: { topWait?: string; t45p95?: string; t45p50?: string }[] } | undefined)?.waitTime ?? [])
+    .map((w) => parseWaitHours(String(w.topWait ?? w.t45p95 ?? w.t45p50 ?? "")))
+    .filter((h) => h > 0);
+  const maxAeWaitHrs = aeRows.length > 0 ? Math.max(...aeRows) : null;
+
+  const liveFeedIds = new Set<string>(Object.keys(input.pulse?.feeds ?? {}));
+  if (roads.length > 0) liveFeedIds.add("td_detector_avg_speed");
+  if (input.waterSuspensions.length > 0) liveFeedIds.add("wsd_water_suspension");
+
+  return {
+    insights,
+    telemetry: {
+      liveFeedIds: [...liveFeedIds],
+      roadSegments: roads.length,
+      cityAvgKmh,
+      slowSegments,
+      aeHospitals: aeRows.length,
+      maxAeWaitHrs,
+      activeWarnings: atmo.warnings.length,
+      maxRainMm: atmo.maxDistrictRainMm,
+      computedAt: new Date().toISOString(),
+    },
+  };
 }

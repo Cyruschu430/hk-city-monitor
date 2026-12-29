@@ -10,7 +10,9 @@
 import * as Cesium from "cesium";
 import type { MeshMode } from "../core/twinStore.ts";
 
-const HEIGHT = 3.2;
+// Align with Terrain3D harbour sea level (~0.5 m MSL quantization) + 0.55 m clearance
+// so depth-tested water ripples render across Victoria Harbour while coastal land (>=3 m) stays dry.
+const HEIGHT = 1.05;
 
 const OCEAN_SOURCE = `
   uniform float uTime;
@@ -241,11 +243,11 @@ export async function addHkWater(viewer: Cesium.Viewer): Promise<HkWaterHandle |
               if (!hole || hole.length < 4) continue;
               shoreDs.entities.add({
                 polyline: {
-                  positions: Cesium.Cartesian3.fromDegreesArrayHeights(
-                    hole.flatMap(([lon, lat]) => [lon!, lat!, HEIGHT - 1.2]),
+                  positions: Cesium.Cartesian3.fromDegreesArray(
+                    hole.flatMap(([lon, lat]) => [lon!, lat!]),
                   ),
                   width: 1.8,
-                  arcType: Cesium.ArcType.GEODESIC,
+                  clampToGround: true,
                   material: new Cesium.PolylineGlowMaterialProperty({
                     color: new Cesium.Color(0.22, 0.86, 1.0, 0.34),
                     glowPower: 0.22,

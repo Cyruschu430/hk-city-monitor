@@ -31,9 +31,17 @@ export interface RoadSnapResult {
 export interface RoadSnapper {
   readonly roadCount: number;
   snap(lat: number, lon: number, approxBearingDeg: number, maxDistM?: number): RoadSnapResult;
+  findConnectedRoad(
+    lat: number,
+    lon: number,
+    bearingDeg: number,
+    excludeRoadId?: string,
+    maxDistM?: number,
+  ): { road: RoadPolyline; distAlongM: number; reversed: boolean } | null;
 }
 
 const CELL_DEG = 0.004; // ~420 m grid cell at 22.3°N
+const NODE_CELL_DEG = 0.0005; // ~55 m endpoint connectivity grid cell
 const M_PER_LAT = 110_950;
 const M_PER_LON_HK = 111_320 * Math.cos((22.3193 * Math.PI) / 180);
 
@@ -53,10 +61,29 @@ function angleDiffDeg(a: number, b: number): number {
   return d;
 }
 
+interface RoadEndRef {
+  roadIdx: number;
+  atEnd: boolean; // false = start (coords[0]), true = end (coords[last])
+  lon: number;
+  lat: number;
+  outBearingDeg: number; // bearing when ENTERING this road from this endpoint
+}
+
 /** Build a fast grid-indexed road snapper from `traffic_roads.geojson` (or live speed FC). */
 export function createRoadSnapper(fc: GeoJSON.FeatureCollection | null): RoadSnapper {
   const roads: RoadPolyline[] = [];
   const grid = new Map<string, number[]>();
+  const endGrid = new Map<string, RoadEndRef[]>();
+
+  const pushEndRef = (ref: RoadEndRef) => {
+    const k = cellKey(Math.floor(ref.lon / NODE_CELL_DEG), Math.floor(ref.lat / NODE_CELL_DEG));
+    let bucket = endGrid.get(k);
+    if (!bucket) {
+      bucket = [];
+      endGrid.set(k, bucket);
+    }
+    bucket.push(ref);
+  };
 
   const addRoad = (id: string, nameTc: string, nameEn: string, speedKmh: number, raw: number[][]) => {
     const coords: [number, number][] = [];
@@ -90,6 +117,26 @@ export function createRoadSnapper(fc: GeoJSON.FeatureCollection | null): RoadSna
       }
       bucket.push(rIdx);
     }
+
+    // Index both endpoints for seamless segment-to-segment vehicle routing
+    const c0 = coords[0]!;
+    const c1 = coords[1]!;
+    const cn = coords[coords.length - 1]!;
+    const cPrev = coords[coords.length - 2]!;
+    pushEndRef({
+      roadIdx: rIdx,
+      atEnd: false,
+      lon: c0[0],
+      lat: c0[1],
+      outBearingDeg: segBearingDeg(c0[0], c0[1], c1[0], c1[1]),
+    });
+    pushEndRef({
+      roadIdx: rIdx,
+      atEnd: true,
+      lon: cn[0],
+      lat: cn[1],
+      outBearingDeg: segBearingDeg(cn[0], cn[1], cPrev[0], cPrev[1]),
+    });
   };
 
   if (fc) {
@@ -182,6 +229,39 @@ export function createRoadSnapper(fc: GeoJSON.FeatureCollection | null): RoadSna
 
       return best ?? { lat, lon, bearingDeg: normBearing, snapped: false, distM: Infinity };
     },
+    findConnectedRoad(lat, lon, bearingDeg, excludeRoadId, maxDistM = 48) {
+      if (roads.length === 0) return null;
+      const normBearing = ((bearingDeg % 360) + 360) % 360;
+      const cx0 = Math.floor(lon / NODE_CELL_DEG);
+      const cy0 = Math.floor(lat / NODE_CELL_DEG);
+      let bestScore = Infinity;
+      let best: { road: RoadPolyline; distAlongM: number; reversed: boolean } | null = null;
+
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          const bucket = endGrid.get(cellKey(cx0 + dx, cy0 + dy));
+          if (!bucket) continue;
+          for (const ref of bucket) {
+            const road = roads[ref.roadIdx]!;
+            if (excludeRoadId && road.id === excludeRoadId) continue;
+            const dM = Math.hypot((ref.lon - lon) * M_PER_LON_HK, (ref.lat - lat) * M_PER_LAT);
+            if (dM > maxDistM) continue;
+            const angDiff = angleDiffDeg(normBearing, ref.outBearingDeg);
+            if (angDiff > 78) continue;
+            const score = dM + (angDiff / 90) * 35;
+            if (score < bestScore) {
+              bestScore = score;
+              best = {
+                road,
+                distAlongM: ref.atEnd ? road.totalLenM : 0,
+                reversed: ref.atEnd,
+              };
+            }
+          }
+        }
+      }
+      return best;
+    },
   };
 }
 
@@ -209,25 +289,52 @@ export function sampleRoadAtDistance(
   };
 }
 
-/** Advance a road-snapped vehicle smoothly along its TD road polyline for `dtSec` seconds. */
+/** Advance a road-snapped vehicle smoothly along its TD road polyline (and across connected segments). */
 export function advanceAlongRoad(
   snap: RoadSnapResult,
   dtSec: number,
   fallbackSpeedKmh = 26,
+  snapper?: RoadSnapper,
 ): RoadSnapResult {
   if (!snap.snapped || !snap.road || snap.distAlongM === undefined) return snap;
   const speedKmh = Math.max(6, Math.min(75, snap.speedKmh ?? fallbackSpeedKmh));
-  const deltaM = (speedKmh / 3.6) * dtSec * (snap.reversed ? -1 : 1);
-  let nextDist = snap.distAlongM + deltaM;
-  // Smoothly wrap within long segments or clamp gently at road end until next ETA refresh
-  if (nextDist < 0) nextDist = 0;
-  if (nextDist > snap.road.totalLenM) nextDist = snap.road.totalLenM;
-  const pt = sampleRoadAtDistance(snap.road, nextDist, snap.reversed);
+  let remainingM = (speedKmh / 3.6) * Math.max(0, dtSec);
+  let curRoad = snap.road;
+  let curDist = snap.distAlongM;
+  let curReversed = Boolean(snap.reversed);
+
+  for (let hops = 0; hops < 4; hops++) {
+    const dir = curReversed ? -1 : 1;
+    const candidate = curDist + remainingM * dir;
+    if (candidate >= 0 && candidate <= curRoad.totalLenM) {
+      curDist = candidate;
+      break;
+    }
+    const overflow = candidate < 0 ? -candidate : candidate - curRoad.totalLenM;
+    const endDist = candidate < 0 ? 0 : curRoad.totalLenM;
+    const endPt = sampleRoadAtDistance(curRoad, endDist, curReversed);
+    const next = snapper?.findConnectedRoad(endPt.lat, endPt.lon, endPt.bearingDeg, curRoad.id);
+    if (!next) {
+      // No downstream TD link indexed — stay cleanly at the end of the carriageway
+      curDist = endDist;
+      break;
+    }
+    curRoad = next.road;
+    curDist = next.distAlongM;
+    curReversed = next.reversed;
+    remainingM = overflow;
+  }
+
+  const pt = sampleRoadAtDistance(curRoad, curDist, curReversed);
   return {
     ...snap,
     lat: pt.lat,
     lon: pt.lon,
     bearingDeg: pt.bearingDeg,
+    road: curRoad,
+    roadName: curRoad.nameTc || curRoad.nameEn || snap.roadName,
+    speedKmh: curRoad.speedKmh,
     distAlongM: pt.clampedDistM,
+    reversed: curReversed,
   };
 }

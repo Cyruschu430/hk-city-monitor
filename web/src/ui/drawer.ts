@@ -5,7 +5,7 @@
 import { clear, h, icon } from "../lib/dom.ts";
 import { stamp } from "../lib/format.ts";
 import { lang } from "../lib/i18n.ts";
-import { proxied } from "../config.ts";
+import { hasWorker, proxied } from "../config.ts";
 import { liveThumb } from "../lib/live.ts";
 import { hkoHdUrl, type Camera } from "../map/cameras.ts";
 
@@ -19,13 +19,15 @@ export interface Drawer {
   isOpen(): boolean;
 }
 
-export function createDrawer(root: HTMLElement): Drawer {
+export function createDrawer(root: HTMLElement, onClose?: () => void): Drawer {
   let open = false;
 
   const close = () => {
+    const wasOpen = open;
     open = false;
     root.hidden = true;
     clear(root);
+    if (wasOpen) onClose?.();
   };
 
   document.addEventListener("keydown", (e) => {
@@ -124,7 +126,8 @@ export function createDrawer(root: HTMLElement): Drawer {
       const isHko = cam.kind === "hko";
       // The wall uses the small HKO frame; the drawer is where the HD one is
       // worth its 462 KB. TD snapshots are 320×240 originals, hotlinked.
-      const src = isHko ? proxied(hkoHdUrl(cam.img)) : `${cam.img}?t=${Date.now()}`;
+      const hkoUrl = hasWorker() ? proxied(hkoHdUrl(cam.img)) : hkoHdUrl(cam.img);
+      const src = isHko ? hkoUrl : `${cam.img}?t=${Date.now()}`;
       const sourceUrl = isHko ? "https://www.hko.gov.hk/en/wxinfo/ts/index_webcam.htm" : "https://www.td.gov.hk/tc/special_news/trafficnews/index.html";
       const taken = new Date();
 
@@ -141,7 +144,9 @@ export function createDrawer(root: HTMLElement): Drawer {
             {
               type: "button",
               onclick: () => {
-                const fresh = h("img", { class: "hero", src: `${isHko ? proxied(hkoHdUrl(cam.img)) : cam.img}?t=${Date.now()}`, alt: cam.name }) as HTMLImageElement;
+                const retryBase = isHko ? hkoUrl : cam.img;
+                const sep = retryBase.includes("?") ? "&" : "?";
+                const fresh = h("img", { class: "hero", src: `${retryBase}${sep}t=${Date.now()}`, alt: cam.name }) as HTMLImageElement;
                 fresh.addEventListener("error", () => {
                   const host = img.parentElement;
                   host?.replaceWith(deadState());

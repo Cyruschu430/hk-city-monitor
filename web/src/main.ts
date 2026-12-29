@@ -261,13 +261,22 @@ async function boot(): Promise<void> {
   // exposed explicitly (measured pitfall).
   (window as unknown as Record<string, unknown>)["__map"] = map;
 
-  const drawer = createDrawer(drawerEl);
+  let v2Highlight: ((cam: Camera | null) => void) | null = null;
+  let v2ClearCamKind: ((kind?: "td" | "hko") => void) | null = null;
+  let activeDrawerCamKind: "td" | "hko" | null = null;
+  const drawer = createDrawer(drawerEl, () => {
+    activeDrawerCamKind = null;
+    v2Highlight?.(null);
+    focusHud.clear();
+  });
   // GEV grammar: clicking a camera tethers a compact HUD label to the point
   // (name + coords + thumbnail) while the full drawer opens beneath.
-  const focusHud = createFocusHud(map, mapEl.parentElement ?? mapEl);
-  let v2Highlight: ((cam: Camera | null) => void) | null = null;
+  const focusHud = createFocusHud(map, mapEl.parentElement ?? mapEl, () => {
+    v2Highlight?.(null);
+  });
   addCameraLayers(map, cameras, {
     onSelect: (cam: Camera) => {
+      activeDrawerCamKind = cam.kind;
       focusHud.show(cam);
       drawer.openCamera(cam);
       v2Highlight?.(cam);
@@ -889,11 +898,25 @@ async function boot(): Promise<void> {
             const lid = `${TD_SRC}-${suffix}`;
             if (map.getLayer(lid)) map.setLayoutProperty(lid, "visibility", on ? "visible" : "none");
           }
+          if (!on) {
+            v2ClearCamKind?.("td");
+            if (activeDrawerCamKind === "td") {
+              focusHud.clear();
+              drawer.close();
+            }
+          }
           break;
         case "cameras_hko":
           for (const suffix of ["cluster", "count", "point"]) {
             const lid = `${HKO_SRC}-${suffix}`;
             if (map.getLayer(lid)) map.setLayoutProperty(lid, "visibility", on ? "visible" : "none");
+          }
+          if (!on) {
+            v2ClearCamKind?.("hko");
+            if (activeDrawerCamKind === "hko") {
+              focusHud.clear();
+              drawer.close();
+            }
           }
           break;
         case "landsd_topo":
@@ -1091,12 +1114,14 @@ async function boot(): Promise<void> {
     trafficCtrl,
     onDossierOpen: () => layerControl.collapse(),
     onOpenCamera: (cam) => {
+      activeDrawerCamKind = cam.kind;
       focusHud.show(cam);
       drawer.openCamera(cam);
       v2.highlightCamera(cam);
     },
   });
   v2Highlight = v2.highlightCamera;
+  v2ClearCamKind = v2.clearCameraHighlight;
 
   // ⌘K command palette — jump to any mode / panel / camera / LandsD ALS address.
   createPalette({
@@ -1104,6 +1129,7 @@ async function boot(): Promise<void> {
     cameras,
     onMode: (id) => activateMode(id, true),
     onCamera: (cam) => {
+      activeDrawerCamKind = cam.kind;
       map.flyTo({ center: [cam.lon, cam.lat], zoom: 15, duration: 600 });
       drawer.openCamera(cam);
       v2.highlightCamera(cam);

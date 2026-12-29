@@ -121,7 +121,7 @@ function stopMtrAnimation(): void {
 async function startMtrAnimation(
   map: maplibregl.Map,
   sourceId: string,
-  refetch: () => Promise<{ mtr: MtrStationsData; schedules: MtrSchedule[] }>,
+  refetch: () => Promise<{ mtr: MtrStationsData; schedules: MtrSchedule[]; trackIndex?: import("../lib/mtrTrack.ts").MtrTrackIndex }>,
 ): Promise<void> {
   stopMtrAnimation();
   let data = await refetch();
@@ -137,7 +137,11 @@ async function startMtrAnimation(
     if (now - lastSet >= 250) {
       lastSet = now;
       const elapsedMin = (now - lastFetch) / 60_000;
-      const trains = estimateMtrTrains(data.schedules.map((s) => ({ ...s, ttnt: s.ttnt - elapsedMin })), data.mtr);
+      const trains = estimateMtrTrains(
+        data.schedules.map((s) => ({ ...s, ttnt: s.ttnt - elapsedMin })),
+        data.mtr,
+        data.trackIndex,
+      );
       (map.getSource(sourceId) as unknown as { setData: (d: GeoJSON.FeatureCollection) => void }).setData(mtrToGeoJson(trains));
     }
     mtrAnim.raf = requestAnimationFrame(tick);

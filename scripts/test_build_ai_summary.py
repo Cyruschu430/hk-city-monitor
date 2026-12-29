@@ -82,4 +82,19 @@ except SystemExit as exc:
 else:
     raise AssertionError("400 should be fatal, but the chain swallowed it")
 
-print("build_ai_summary: 402/404 walk the chain, 400 stays fatal — ok")
+# 4. Bilingual hospital name grounding: official EN names are emitted in slim_api, and known
+#    mistranslations ("Christian Alliance Hospital", bare "Margaret Hospital") are rejected.
+slimmed = bas.slim_api("ae_waiting", {
+    "updateTime": "2026年10月14日 上午10時30分",
+    "waitTime": [
+        {"hospName": "基督教聯合醫院", "t45p50": "4.5 小時"},
+        {"hospName": "瑪嘉烈醫院", "t45p50": "5 小時"},
+    ],
+})
+assert slimmed["longest"][0]["hosp_en"] == "Princess Margaret Hospital", slimmed
+assert slimmed["longest"][1]["hosp_en"] == "United Christian Hospital", slimmed
+assert bas._check_en_hospital_names("Longest wait at Princess Margaret Hospital and United Christian Hospital.") is None
+assert bas._check_en_hospital_names("Longest wait at Christian Alliance Hospital.") == "Christian Alliance Hospital"
+assert bas._check_en_hospital_names("Longest wait at Margaret Hospital.") == "Margaret Hospital"
+
+print("build_ai_summary: 402/404 walk the chain, 400 stays fatal, hospital EN names grounded — ok")

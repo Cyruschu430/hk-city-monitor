@@ -156,14 +156,13 @@ async function startMtrAnimation(
 }
 
 /**
- * Generic refresh loop for a point layer whose DATA changes on a cadence
- * (the carpark vacancy layer: positions are static, vacancies are not). One
- * global loop, mirroring mtrAnim's lifecycle — stopped in clearVerticalLayers
- * before its source goes away, and self-stopping if the source is already gone.
- * `refresh_ms` is the layer's own knob (config-not-code: it lives in
- * layers.json, not as a per-layer branch here).
+ * Generic refresh loops for point layers whose DATA changes on a cadence
+ * (carpark vacancy, AQHI, beach grading, AI CCTV, sensor parking, feeder buses).
+ * Keyed by sourceId (mirroring frameTimers) so enabling a second live layer
+ * never cancels the first layer's refresh timer. Self-stops if its source is
+ * removed; also cleared explicitly in clearVerticalLayers.
  */
-let layerRefresh: { timer: number; sourceId: string } | null = null;
+const layerRefreshTimers = new Map<string, number>();
 
 function startLayerRefresh(
   map: maplibregl.Map,
@@ -171,11 +170,10 @@ function startLayerRefresh(
   refreshMs: number,
   refetch: () => Promise<GeoJSON.FeatureCollection>,
 ): void {
-  stopLayerRefresh();
-  layerRefresh = { timer: 0, sourceId };
+  stopLayerRefresh(sourceId);
   const tick = async () => {
     if (!map.getSource(sourceId)) {
-      stopLayerRefresh();
+      stopLayerRefresh(sourceId);
       return;
     }
     try {
@@ -187,17 +185,19 @@ function startLayerRefresh(
       // keep the last data; the panel's own freshness state covers staleness
     }
   };
-  layerRefresh.timer = window.setInterval(() => void tick(), refreshMs);
+  const timer = window.setInterval(() => void tick(), refreshMs);
+  layerRefreshTimers.set(sourceId, timer);
   // And once NOW, not only after the first interval: the layer is added with the snapshot baked
   // into the build, and waiting 15 minutes for the first real number is what left the AI-analytics
   // popups printing 「流量 —」 on every camera — a field that only ever fills on a refresh.
   void tick();
 }
 
-function stopLayerRefresh(): void {
-  if (!layerRefresh) return;
-  window.clearInterval(layerRefresh.timer);
-  layerRefresh = null;
+function stopLayerRefresh(sourceId: string): void {
+  const timer = layerRefreshTimers.get(sourceId);
+  if (timer === undefined) return;
+  window.clearInterval(timer);
+  layerRefreshTimers.delete(sourceId);
 }
 
 /** Every layer id a vertical layer may create. Removal must cover all of them:
@@ -244,8 +244,8 @@ export function clearVerticalLayers(map: maplibregl.Map, defs: LayerDefRaw[]): v
     // The MTR train slide loop owns its source too; stop it before removal or its
     // rAF ticks keep calling setData on a source that no longer exists.
     if (mtrAnim?.sourceId === `${PREFIX}${def.id}`) stopMtrAnimation();
-    // Same for the generic refresh loop (carpark vacancy).
-    if (layerRefresh?.sourceId === `${PREFIX}${def.id}`) stopLayerRefresh();
+    // Same for the generic refresh loops (carpark vacancy, AQHI, sensor parking, etc.).
+    stopLayerRefresh(`${PREFIX}${def.id}`);
     for (const id of layersOf(def)) if (map.getLayer(id)) map.removeLayer(id);
     if (map.getSource(`${PREFIX}${def.id}`)) map.removeSource(`${PREFIX}${def.id}`);
     // The suspension pins are a SECOND source under the same layer definition,

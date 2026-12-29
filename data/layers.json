@@ -470,6 +470,25 @@
    "popup": "sensor_popup",
    "_comment": "Live O/V per space. The occupancy feed carries no coordinates — only ParkingSpaceId — so the positions come from the metered-spaces layer and the two are joined on that id: MEASURED 2026-10-13, 20,702 of the 20,705 live ids match a metered space. The disc is red (occupied) or green (vacant); a space with no live row draws grey rather than a colour the feed did not report.",
    "adapter": "sensor_live"
+  },
+  {
+   "id": "traffic_roads",
+   "title": {
+    "tc": "即時道路車速（全港 4,512 路段）",
+    "en": "Live traffic road speed (4,512 segments)"
+   },
+   "source": "td_detector_avg_speed",
+   "geom": "line",
+   "symbol": "traffic-road",
+   "render": "status_grid",
+   "refresh_ms": 120000,
+   "popup": null,
+   "legend": [
+    { "tc": "暢順 ≥45 km/h", "en": "Smooth ≥45", "color": "#10b981" },
+    { "tc": "繁忙 20–44", "en": "Busy 20–44", "color": "#f59e0b" },
+    { "tc": "緩慢 <20", "en": "Slow <20", "color": "#ff3b5c" }
+   ],
+   "_comment": "4,512 official HKSAR Transport Department Road Network (2nd Gen) CENTERLINE segments joined live by ROUTE_ID == segment_id to irnAvgSpeed-all.xml (2-minute cadence, hydrated via pulse.json). Drawn at street level beneath 3D buildings in MapLibre and GPU-batched in CesiumJS."
   }
  ]
 }

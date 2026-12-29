@@ -605,6 +605,8 @@ export interface MtrTrain {
   dest: string;
   dest_tc: string;
   dest_en: string;
+  fromSta?: string;
+  toSta?: string;
   lat: number;
   lon: number;
   heading: number; // degrees, along the current segment (a→b), not at the terminus
@@ -668,6 +670,8 @@ export function estimateMtrTrains(
       dest: s.dest,
       dest_tc: destSta.name_tc,
       dest_en: destSta.name_en,
+      fromSta: c0,
+      toSta: c1,
       lat, lon, heading, ttnt: s.ttnt,
     });
   }

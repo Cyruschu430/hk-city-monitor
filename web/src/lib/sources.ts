@@ -8,6 +8,7 @@ import { proxied, LIVE_BASE } from "../config.ts";
 import { hkToday } from "./format.ts";
 import { lang } from "./i18n.ts";
 import { windLattice } from "./windgrid.ts";
+import { getPulseResponse } from "./pulse.ts";
 
 export interface SourceDef {
   id: string;
@@ -266,6 +267,9 @@ async function doFetchSource(src: SourceDef, url: string): Promise<Response> {
 }
 
 export async function fetchSource(src: SourceDef): Promise<Response> {
+  // Prefer consolidated pulse.json when fresh (<180s): drops cold Worker /proxy calls to 0!
+  const pulseHit = getPulseResponse(src.id);
+  if (pulseHit) return pulseHit;
   const url = fetchUrl(src);
   const hit = memo.get(url);
   if (hit && Date.now() - hit.at < MEMO_MS) return hit.response.clone();

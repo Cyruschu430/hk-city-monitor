@@ -1,0 +1,161 @@
+// correlation.ts — Deterministic Evidence-First Spatial Correlation Engine.
+//
+// Why `analysis_brief` was withdrawn in v0.2: "it stated a conclusion without stating
+// what it looked at." Every alert produced here ALWAYS carries its exact raw evidence
+// citations, publisher timestamps, and a 1-click geographic fly-to target. Zero LLM calls.
+
+import type { PulseSnapshot } from "./pulse.ts";
+import { parseAtmosphereFromPulse } from "./pulse.ts";
+
+export interface CorrelationEvidence {
+  source: string;
+  label: { tc: string; en: string };
+  value: string;
+  observedAt: string | null;
+  url?: string;
+}
+
+export interface CorrelationCard {
+  id: string;
+  severity: "warn" | "alert";
+  title: { tc: string; en: string };
+  summary: { tc: string; en: string };
+  lat: number;
+  lon: number;
+  evidence: CorrelationEvidence[];
+}
+
+export function detectCorrelations(pulse: PulseSnapshot | null): CorrelationCard[] {
+  if (!pulse) return [];
+  const cards: CorrelationCard[] = [];
+  const atmo = parseAtmosphereFromPulse(pulse);
+
+  // 1) Storm + Traffic Co-occurrence (heavy rain or actual storm/wind/rain/flood hazard + special traffic news).
+  // Dry-weather warnings (WFIRE / WFROST / WCOLD / WHOT) with 0 mm rain are excluded so we never
+  // fire false-positive road-weather alerts on clear winter or dry days.
+  const STORM_WARN_RE = /^(WTCSGNL|TC\d|WRAIN|WL$|WFNTSA|WMSGNL|WTS)/i;
+  const stormWarns = atmo.warnings.filter((w) => STORM_WARN_RE.test(w));
+  const tdnFeed = pulse.feeds["td_specialtrafficnews"];
+  const tdnXml = typeof tdnFeed?.data === "string" ? tdnFeed.data : "";
+  const tdnCount = (tdnXml.match(/<message>/g) ?? []).length;
+
+  if ((atmo.maxDistrictRainMm >= 10 || stormWarns.length > 0) && tdnCount >= 1) {
+    cards.push({
+      id: "weather-traffic",
+      severity: atmo.maxDistrictRainMm >= 30 ? "alert" : "warn",
+      title: { tc: "惡劣天氣與特別交通消息同時出現", en: "Adverse weather & traffic alerts co-occurring" },
+      summary: {
+        tc: `錄得 ${stormWarns.length} 項風暴／暴雨警告、最高降雨 ${atmo.maxDistrictRainMm} 毫米，同期有 ${tdnCount} 則特別交通消息。`,
+        en: `${stormWarns.length} storm/rain warning(s) / max ${atmo.maxDistrictRainMm} mm rain co-occurring with ${tdnCount} special traffic notice(s).`,
+      },
+      lat: 22.302,
+      lon: 114.174,
+      evidence: [
+        {
+          source: "hko_rhrread",
+          label: { tc: "天文台本港現況", en: "HKO Current Weather" },
+          value: `最高降雨 ${atmo.maxDistrictRainMm} mm · 風雨警告 ${stormWarns.join(", ") || "無"}`,
+          observedAt: pulse.feeds["hko_rhrread"]?.observedAt ?? pulse.generatedAt,
+          url: pulse.feeds["hko_rhrread"]?.url,
+        },
+        {
+          source: "td_specialtrafficnews",
+          label: { tc: "運輸署特別交通消息", en: "TD Special Traffic News" },
+          value: `${tdnCount} 則訊息`,
+          observedAt: tdnFeed?.observedAt ?? pulse.generatedAt,
+          url: tdnFeed?.url,
+        },
+      ],
+    });
+  }
+
+  // 2) Lightning / Low-Visibility Aviation Caution
+  if ((atmo.visibilityKm !== null && atmo.visibilityKm <= 5) || atmo.lightningPastHour >= 5) {
+    cards.push({
+      id: "aviation-visibility",
+      severity: atmo.lightningPastHour >= 20 || (atmo.visibilityKm !== null && atmo.visibilityKm <= 2) ? "alert" : "warn",
+      title: { tc: "低能見度或閃電活躍", en: "Low visibility or active lightning" },
+      summary: {
+        tc: `最低能見度 ${atmo.visibilityKm ?? "—"} 公里，過去一小時錄得 ${atmo.lightningPastHour} 次雲對地閃電。`,
+        en: `Min visibility ${atmo.visibilityKm ?? "—"} km with ${atmo.lightningPastHour} cloud-to-ground lightning strokes in past hour.`,
+      },
+      lat: 22.308,
+      lon: 113.9185,
+      evidence: [
+        {
+          source: "hko_visibility",
+          label: { tc: "天文台 10 分鐘能見度", en: "HKO 10-min Visibility" },
+          value: `${atmo.visibilityKm ?? "—"} km`,
+          observedAt: pulse.feeds["hko_visibility"]?.observedAt ?? pulse.generatedAt,
+          url: pulse.feeds["hko_visibility"]?.url,
+        },
+        {
+          source: "hko_lightning",
+          label: { tc: "天文台閃電次數", en: "HKO Lightning Count" },
+          value: `${atmo.lightningPastHour} / 小時`,
+          observedAt: pulse.feeds["hko_lightning"]?.observedAt ?? pulse.generatedAt,
+          url: pulse.feeds["hko_lightning"]?.url,
+        },
+      ],
+    });
+  }
+
+  // 3) Elevated Border Queue Detection (>= 30 min)
+  const cpFeed = pulse.feeds["immd_cp_queue"];
+  const cp = (cpFeed?.data ?? {}) as Record<string, { arrQueue?: number; depQueue?: number }>;
+  const busyCps = Object.entries(cp).filter(([, v]) => {
+    const a = v.arrQueue ?? 0;
+    const d = v.depQueue ?? 0;
+    return (a >= 30 && a < 95) || (d >= 30 && d < 95);
+  });
+  if (busyCps.length > 0) {
+    cards.push({
+      id: "border-congestion",
+      severity: busyCps.some(([, v]) => (v.arrQueue ?? 0) >= 60 || (v.depQueue ?? 0) >= 60) ? "alert" : "warn",
+      title: { tc: "口岸輪候時間偏長", en: "Elevated border crossing queues" },
+      summary: {
+        tc: `${busyCps.length} 個管制站輪候達 30 分鐘或以上。`,
+        en: `${busyCps.length} control point(s) reporting 30+ min queues.`,
+      },
+      lat: 22.528,
+      lon: 114.113,
+      evidence: busyCps.map(([code, v]) => ({
+        source: "immd_cp_queue",
+        label: { tc: `入境處 ${code}`, en: `ImmD ${code}` },
+        value: `入境 ${v.arrQueue ?? "—"}m · 出境 ${v.depQueue ?? "—"}m`,
+        observedAt: cpFeed?.observedAt ?? pulse.generatedAt,
+        url: cpFeed?.url,
+      })),
+    });
+  }
+
+  // 4) High AQHI Alert (>= 7 High / Very High / Serious)
+  const aqhiFeed = pulse.feeds["aqhi_city_dashboard"];
+  const aqhiRows = Array.isArray(aqhiFeed?.data) ? (aqhiFeed.data as { station?: string; aqhi?: number; health_risk?: string }[]) : [];
+  const highAqhi = aqhiRows.filter((r) => Number(r.aqhi) >= 7);
+  if (highAqhi.length > 0) {
+    const peak = highAqhi.reduce((b, r) => (Number(r.aqhi) > Number(b.aqhi) ? r : b), highAqhi[0]!);
+    cards.push({
+      id: "air-quality-high",
+      severity: Number(peak.aqhi) >= 10 ? "alert" : "warn",
+      title: { tc: "空氣質素健康風險偏高", en: "Elevated AQHI health risk" },
+      summary: {
+        tc: `${highAqhi.length} 個監測站達 AQHI 7 或以上，最高為 ${peak.station ?? "—"}（${peak.aqhi}）。`,
+        en: `${highAqhi.length} station(s) at AQHI ≥ 7; highest ${peak.station ?? "—"} (${peak.aqhi}).`,
+      },
+      lat: 22.281,
+      lon: 114.158,
+      evidence: [
+        {
+          source: "aqhi_city_dashboard",
+          label: { tc: "環保署 AQHI", en: "EPD AQHI" },
+          value: `${peak.station ?? "—"}: ${peak.aqhi} (${peak.health_risk ?? ""})`,
+          observedAt: aqhiFeed?.observedAt ?? pulse.generatedAt,
+          url: aqhiFeed?.url,
+        },
+      ],
+    });
+  }
+
+  return cards;
+}

@@ -44,6 +44,8 @@ export interface LayerControl {
   setRows(rows: LayerRow[]): void;
   /** Hide the whole control (no drawable layers in this mode). */
   hide(): void;
+  /** Collapse the layer list (e.g. when the 500m Dossier opens over the left edge). */
+  collapse(): void;
   /** Mirror the rail's on/off state onto the rail-kind rows, so the button and
       the row can never disagree about what is switched on. */
   syncRail(on: string[]): void;
@@ -64,6 +66,7 @@ export interface LayerControl {
  * swatch, which is honest about being "some raster", rather than the wrong icon. */
 const GLYPH_BY_ID: Record<string, GlyphId> = {
   // rail toggles (synthetic defs — no layers.json entry)
+  traffic_roads: "traffic-road",
   cameras_td: "cam-td",
   cameras_hko: "cam-hko",
   // layers.json ids
@@ -104,15 +107,11 @@ let collapsed = ((): boolean => {
   try {
     const stored = localStorage.getItem(COLLAPSE_KEY);
     if (stored !== null) return stored === "1";
-    // No stored preference: a NARROW screen opens collapsed.
-    // MEASURED 2026-10-13 at 390x700: expanded, this control is 230x396px and covers 51% of the
-    // map — a reader who opens the page on a phone sees the layer list instead of the city. The
-    // breakpoint is the same 880px the shell's own media query uses, so the two agree by
-    // construction. A deliberate toggle still wins, because it is stored above.
-    return globalThis.matchMedia?.("(max-width:880px)").matches ?? false;
+    // Default collapsed on first visit so the 230x471px checklist never blocks 64% of Victoria Harbour;
+    // the pill head ("圖層 27") stays one click away at bottom-left.
+    return true;
   } catch {
-    /* private mode — start expanded, which is the safe default */
-    return false;
+    return true;
   }
 })();
 
@@ -181,21 +180,25 @@ export function createLayerControl(el: HTMLElement, onToggle: (row: LayerRow, on
     // counts. A first-time user sees unexplained integers floating over the
     // territory. Only shown when a camera row is actually present, so the key
     // never describes something that is not drawn.
-    const hasClusters = rows.some((r) => r.mapLayerIds.some((id) => /cluster/.test(id)));
-    if (hasClusters) {
-      body.append(
-        h(
-          "div",
-          { class: "lyr-key" },
-          h("span", { class: "lyr-key-n" }, "101"),
-          h(
-            "span",
-            { class: "lyr-key-t" },
-            lang() === "tc" ? "圓圈數字＝該區鏡頭數目，撳一下會展開" : "Circle number = cameras in that area; click to expand",
-          ),
-        ),
-      );
-    }
+    const clusterKeyEl = h(
+      "div",
+      { class: "lyr-key", hidden: "true" },
+      h("span", { class: "lyr-key-n" }, "101"),
+      h(
+        "span",
+        { class: "lyr-key-t" },
+        lang() === "tc" ? "圓圈數字＝該區鏡頭數目，點擊展開" : "Circle number = cameras in that area; click to expand",
+      ),
+    );
+    const syncClusterKey = () => {
+      const anyCamOn = rows.some((r) => {
+        if (!r.mapLayerIds.some((id) => /cluster/.test(id))) return false;
+        const btn = el.querySelector<HTMLElement>(`.lyr-item[data-row="${r.def.id}"] .lyr-row`);
+        return btn?.getAttribute("aria-checked") === "true";
+      });
+      clusterKeyEl.hidden = !anyCamOn;
+    };
+    body.append(clusterKeyEl);
 
     // QUICK SEARCH AND FILTER (requested feature in the layer legend: quick
     // search and filter 仲好)"). Both were needed the moment the rail's layer icons
@@ -210,8 +213,8 @@ export function createLayerControl(el: HTMLElement, onToggle: (row: LayerRow, on
       class: "lyr-q",
       type: "search",
       value: query,
-      placeholder: lang() === "tc" ? "搵圖層…" : "Search layers…",
-      "aria-label": lang() === "tc" ? "搵圖層" : "Search layers",
+      placeholder: lang() === "tc" ? "搜尋圖層…" : "Search layers…",
+      "aria-label": lang() === "tc" ? "搜尋圖層" : "Search layers",
     }) as HTMLInputElement;
     // One filter, not three tabs: with the ✕ per row already handling "I do not want
     // this", the only remaining question is "what is on right now" — which is the one
@@ -222,14 +225,14 @@ export function createLayerControl(el: HTMLElement, onToggle: (row: LayerRow, on
         class: "lyr-f",
         type: "button",
         "aria-pressed": String(onOnly),
-        title: lang() === "tc" ? "只顯示已開嘅圖層" : "Only layers that are on",
+        title: lang() === "tc" ? "僅顯示已開啟的圖層" : "Only layers that are on",
       },
-      lang() === "tc" ? "只顯示已開" : "On only",
+      lang() === "tc" ? "僅已開啟" : "On only",
     ) as HTMLButtonElement;
     const shownCount = h("span", { class: "lyr-shown" });
     const controls = h("div", { class: "lyr-filter" }, search, onOnlyBtn, shownCount);
     const empty = h("div", { class: "lyr-empty", hidden: "true" },
-      lang() === "tc" ? "冇符合嘅圖層" : "No layer matches");
+      lang() === "tc" ? "無符合的圖層" : "No layer matches");
     body.append(controls, empty);
 
     /** Row elements in paint order, with the text the search reads and the state the
@@ -267,6 +270,7 @@ export function createLayerControl(el: HTMLElement, onToggle: (row: LayerRow, on
         const next = btn.getAttribute("aria-checked") !== "true";
         btn.setAttribute("aria-checked", next ? "true" : "false");
         btn.classList.toggle("off", !next);
+        syncClusterKey();
         // A rail row delegates to the SAME callback the rail button uses, so
         // there is one toggle implementation rather than two that can drift.
         onToggle(row, next);
@@ -392,6 +396,7 @@ export function createLayerControl(el: HTMLElement, onToggle: (row: LayerRow, on
 
     el.append(head, body);
     paintCollapsed();
+    syncClusterKey();
 
     // The glyphs are drawn from the same primitives the map uses, so a legend
     // row can never drift from the symbol actually drawn on the map.
@@ -423,6 +428,10 @@ export function createLayerControl(el: HTMLElement, onToggle: (row: LayerRow, on
     hide() {
       el.hidden = true;
     },
+    collapse() {
+      collapsed = true;
+      paintCollapsed();
+    },
     syncRail(on: string[]) {
       const set = new Set(on);
       for (const btn of el.querySelectorAll<HTMLElement>(".lyr-row[data-rail]")) {
@@ -430,6 +439,13 @@ export function createLayerControl(el: HTMLElement, onToggle: (row: LayerRow, on
         const isOn = set.has(id);
         btn.setAttribute("aria-checked", isOn ? "true" : "false");
         btn.classList.toggle("off", !isOn);
+      }
+      const keyEl = el.querySelector<HTMLElement>(".lyr-key");
+      if (keyEl) {
+        const anyCamOn = [...el.querySelectorAll<HTMLElement>('.lyr-row[data-rail^="cameras_"]')].some(
+          (b) => b.getAttribute("aria-checked") === "true",
+        );
+        keyEl.hidden = !anyCamOn;
       }
     },
   };

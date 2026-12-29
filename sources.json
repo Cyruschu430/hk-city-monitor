@@ -3642,6 +3642,36 @@
       "notes": "KMB/LWB/CTB ETA API. Search by route or stop. Live tracking layer estimated from ETA.",
       "fetch": "browser",
       "cost": "free"
+    },
+    {
+      "id": "esri_nova_basemap",
+      "group": "geospatial",
+      "name": "Esri Nova 賽博龐克向量底圖（World Basemap v2）",
+      "name_en": "Esri Nova Cyberpunk Vector Basemap (World Basemap v2)",
+      "type": "tiles",
+      "url": "https://basemaps.arcgis.com/arcgis/rest/services/World_Basemap_v2/VectorTileServer/tile/13/3575/6693.pbf",
+      "auth": "none",
+      "cadence": "continuous",
+      "todo": false,
+      "fetch": "browser",
+      "notes": "VERIFIED 200, ACAO=* — Esri Production World_Basemap_v2 vector tiles styled with Esri Nova's futuristic dark-obsidian and luminous cyan palette (item 75f4dfdff19e445395653121a95a85db).",
+      "cost": "free",
+      "license": "Esri — ArcGIS Online public vector basemap services (Esri Terms of Use)"
+    },
+    {
+      "id": "esri_living_atlas_live",
+      "group": "weather",
+      "name": "Esri ArcGIS Living Atlas 全球實時情報（颱風／地震／山火／氣象站）",
+      "name_en": "Esri ArcGIS Living Atlas Global Live Feeds (Cyclones / Quakes / VIIRS Fire / METAR)",
+      "type": "geojson",
+      "url": "https://services9.arcgis.com/RHVPKKiFTONKtxq3/arcgis/rest/services/USGS_Seismic_Data_v1/FeatureServer/0/query?where=mag%3E%3D4.0&f=geojson&resultRecordCount=1",
+      "auth": "none",
+      "cadence": "continuous",
+      "todo": false,
+      "fetch": "browser",
+      "notes": "VERIFIED 200, ACAO=* — Public keyless Esri ArcGIS Living Atlas Live Feeds hosting NOAA/JTWC Active Hurricanes, USGS Recent Earthquakes, NASA VIIRS Satellite Thermal Hotspots, and NOAA METAR Live Weather Stations.",
+      "cost": "free",
+      "license": "Esri ArcGIS Living Atlas Live Feeds (public domain / Esri Terms of Use)"
     }
   ]
 }

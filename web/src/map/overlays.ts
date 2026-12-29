@@ -555,21 +555,28 @@ async function pointLayer(map: maplibregl.Map, def: LayerDefRaw, args: LayerArgs
   });
 
   if (moving && def.symbol !== "meter") {
-    // Aircraft get a dark halo disc under the glyph. The first version drew the
-    // bare plane outline, which on the dark basemap is a faint white speck you
-    // have to hunt for (caught in a screenshot review) — the camera layers had
-    // the same problem and solved it the same way. `icon-halo` is not a
-    // MapLibre property, so the disc is a separate circle layer.
+    // Altitude-coded tactical radar halo under aircraft; crisp obsidian halo under trains/vessels/buses.
+    const haloStroke =
+      glyph === "plane"
+        ? ([
+            "case",
+            ["==", ["get", "onGround"], true],
+            "#fbbf24",
+            ["<", ["coalesce", ["get", "altFt"], 10000], 5000],
+            "#22d3ee",
+            "#60a5fa",
+          ] as never)
+        : "rgba(56,189,248,.55)";
+
     map.addLayer({
       id: `${id}-halo`,
       type: "circle",
       source: id,
       paint: {
-        "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 5.5, 12, 7.5, 16, 10] as never,
-        "circle-color": "rgba(8,14,24,.62)",
-        "circle-stroke-color": "rgba(56,189,248,.4)",
-        "circle-stroke-width": 1,
-        "circle-blur": 0.5,
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 6.5, 12, 9, 16, 12] as never,
+        "circle-color": "rgba(5,10,18,.78)",
+        "circle-stroke-color": haloStroke,
+        "circle-stroke-width": glyph === "plane" ? 1.5 : 1.1,
       },
     });
     map.addLayer({
@@ -594,18 +601,36 @@ async function pointLayer(map: maplibregl.Map, def: LayerDefRaw, args: LayerArgs
                 "bus",
               ]
             : glyph) as never,
-          "icon-size": ["interpolate", ["linear"], ["zoom"], 8, 0.32, 12, 0.46, 16, 0.64] as never,
-          // Every moving glyph reads `bearing` now. The bus used to be pinned to 0 because it
-          // was drawn as a SIDE PROFILE, and rotating a side view stands it on its nose. It is
-          // drawn top-down and nose-up as of the bus redraw (see drawBus in symbols.ts), so it
-          // rotates exactly like the plane, the vessel and the train — a northbound bus no
-          // longer travels sideways across the map.
+          "icon-size": ["interpolate", ["linear"], ["zoom"], 8, 0.36, 12, 0.52, 16, 0.72] as never,
+          // Every moving glyph reads `bearing` now.
           "icon-rotate": ["get", "bearing"] as never,
           "icon-rotation-alignment": "map",
           "icon-allow-overlap": true,
           "icon-ignore-placement": true,
         },
     });
+    // Inline tactical aviation callsign tags at z >= 11.0 (Flightradar24 / God's Eye View style).
+    if (glyph === "plane") {
+      map.addLayer({
+        id: `${id}-label`,
+        type: "symbol",
+        source: id,
+        minzoom: 10.8,
+        layout: {
+          "text-field": ["get", "flight"],
+          "text-font": ["Noto Sans Regular"],
+          "text-size": 10,
+          "text-offset": [1.3, -0.9],
+          "text-anchor": "left",
+          "text-optional": true,
+        },
+        paint: {
+          "text-color": "#e0f2fe",
+          "text-halo-color": "#040811",
+          "text-halo-width": 1.8,
+        },
+      });
+    }
     // Attributes on the moving path too. The aircraft layer was withdrawn, but the
     // vessel one is coming and it draws exactly here — leaving this branch without
     // a popup would recreate the weather-station bug on a brand new layer.
@@ -652,16 +677,16 @@ async function pointLayer(map: maplibregl.Map, def: LayerDefRaw, args: LayerArgs
     return;
   }
 
-  const size: unknown = ["interpolate", ["linear"], ["zoom"], 9, 0.4, 13, 0.55, 16, 0.7];
+  const size: unknown = ["interpolate", ["linear"], ["zoom"], 9, 0.44, 13, 0.58, 16, 0.74];
   map.addLayer({
     id: `${id}-circle`,
     type: "circle",
     source: id,
     filter: ["has", "point_count"],
     paint: {
-      "circle-color": "rgba(34,211,238,.10)",
+      "circle-color": "rgba(6,12,22,.86)",
       "circle-stroke-color": glyphColor(glyph),
-      "circle-stroke-width": ["step", ["get", "point_count"], 1.1, 10, 1.6, 25, 2.2] as never,
+      "circle-stroke-width": ["step", ["get", "point_count"], 1.5, 10, 1.9, 25, 2.3] as never,
       "circle-radius": ["step", ["get", "point_count"], 13, 10, 18, 25, 24] as never,
     },
   });

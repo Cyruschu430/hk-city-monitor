@@ -18,6 +18,18 @@ import { liveThumb, probeLive } from "./live.ts";
 import { hkToday } from "./format.ts";
 import type { PanelData, StatusCell } from "./render.ts";
 import * as Bus from "./bus.ts";
+import { createRoadSnapper, type RoadSnapper } from "./roadSnap.ts";
+
+let _busRoadSnapperPromise: Promise<RoadSnapper> | null = null;
+function loadBusRoadSnapper(): Promise<RoadSnapper> {
+  if (!_busRoadSnapperPromise) {
+    _busRoadSnapperPromise = fetch("data/traffic_roads.geojson")
+      .then((r) => (r.ok ? (r.json() as Promise<GeoJSON.FeatureCollection>) : null))
+      .then((fc) => createRoadSnapper(fc))
+      .catch(() => createRoadSnapper(null));
+  }
+  return _busRoadSnapperPromise;
+}
 
 export interface AdapterResult {
   data: PanelData;
@@ -217,27 +229,38 @@ async function liveWall(src: SourceDef, panel: PanelDefRaw): Promise<AdapterResu
 export async function fetchMtrData(src: SourceDef): Promise<{ mtr: P.MtrStationsData; schedules: P.MtrSchedule[] }> {
   const mtr = (await json(await fetch("data/mtr_stations.json"))) as P.MtrStationsData;
   const schedules: P.MtrSchedule[] = [];
-  const jobs: Promise<void>[] = [];
+  const queue: { line: string; url: string }[] = [];
   for (const [line, def] of Object.entries(mtr.lines)) {
     const termini = new Set([def.DT[0], def.DT[def.DT.length - 1]].filter(Boolean));
     for (const sta of termini) {
-      const url = `https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php?line=${encodeURIComponent(line)}&sta=${encodeURIComponent(sta as string)}`;
-      jobs.push(
-        json(await fetchSource(withUrl(src, url)))
-          .then((payload) => {
-            const block = Object.values(payload?.data ?? {})[0] as { UP?: unknown[]; DOWN?: unknown[] } | undefined;
-            for (const dir of ["UP", "DOWN"] as const) {
-              for (const r of (block?.[dir] ?? []) as Record<string, unknown>[]) {
-                if (String(r["valid"] ?? "Y") === "N") continue;
-                schedules.push({ line, dir, dest: String(r["dest"] ?? ""), ttnt: Number(r["ttnt"]) });
-              }
-            }
-          })
-          .catch(() => {}),
-      );
+      queue.push({
+        line,
+        url: `https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php?line=${encodeURIComponent(line)}&sta=${encodeURIComponent(sta as string)}`,
+      });
     }
   }
-  await Promise.all(jobs);
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < queue.length) {
+      const item = queue[cursor++];
+      if (!item) break;
+      try {
+        const res = await fetchSource(withUrl(src, item.url));
+        if (!res.ok) continue;
+        const payload = await json(res);
+        const block = Object.values(payload?.data ?? {})[0] as { UP?: unknown[]; DOWN?: unknown[] } | undefined;
+        for (const dir of ["UP", "DOWN"] as const) {
+          for (const r of (block?.[dir] ?? []) as Record<string, unknown>[]) {
+            if (String(r["valid"] ?? "Y") === "N") continue;
+            schedules.push({ line: item.line, dir, dest: String(r["dest"] ?? ""), ttnt: Number(r["ttnt"]) });
+          }
+        }
+      } catch {
+        /* rt.data.gov.hk 429 lacks ACAO — skip rate-limited terminus instead of failing layer */
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: 4 }, () => worker()));
   return { mtr, schedules };
 }
 
@@ -781,19 +804,26 @@ const ADAPTERS: Record<string, Adapter> = {
       if (r.status === "fulfilled") allEtas.push(...r.value);
     }
 
-    const positions = Bus.estimatePositions(allEtas, data);
-    const features = positions.map((p) => ({
-      type: "Feature" as const,
-      geometry: { type: "Point" as const, coordinates: [p.lng, p.lat] },
-      properties: {
-        route: p.route,
-        co: p.co,
-        nextStop: p.nextStop,
-        etaMin: Math.round(p.etaMin),
-        bearing: p.bearing,
-        color: Bus.COMPANIES.find((c) => c.id === p.co)?.color ?? "#666666",
-      },
-    }));
+    const [positions, snapper] = await Promise.all([
+      Promise.resolve(Bus.estimatePositions(allEtas, data)),
+      loadBusRoadSnapper(),
+    ]);
+    const features = positions.map((p) => {
+      const snapped = snapper.snap(p.lat, p.lng, p.bearing, 145);
+      return {
+        type: "Feature" as const,
+        geometry: { type: "Point" as const, coordinates: [snapped.lon, snapped.lat] },
+        properties: {
+          route: p.route,
+          co: p.co,
+          nextStop: p.nextStop,
+          roadName: snapped.roadName ?? "",
+          etaMin: Math.round(p.etaMin),
+          bearing: snapped.bearingDeg,
+          color: Bus.COMPANIES.find((c) => c.id === p.co)?.color ?? "#666666",
+        },
+      };
+    });
 
     return {
       data: {
@@ -1527,10 +1557,9 @@ const ADAPTERS: Record<string, Adapter> = {
     // expressions — the "coloured circle + minutes" look (the tunnel signs'
     // own look) is just a text layer reading per-feature `label_color`.
     const [xmlRes, locRes] = await Promise.all([
-      fetch(src.url, { signal: AbortSignal.timeout(25_000) }),
+      get(src),
       get(ctx.registry.byId.get("td_journey_time_locations")!),
     ]);
-    if (!xmlRes.ok) throw new Error(`HTTP ${xmlRes.status}`);
     const readings = P.parseJourneyTime(await xmlRes.text());
     const locs = (await json(locRes)) as GeoJSON.FeatureCollection;
     const tc = lang() === "tc";

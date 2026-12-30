@@ -705,6 +705,26 @@
     "tc": "即時",
     "en": "Live"
    }
+  },
+  {
+   "id": "road_events_list",
+   "source": "td_roadworks",
+   "render": "list",
+   "title": {
+    "tc": "道路工程事件鏈（推算）",
+    "en": "Road Event Chain (Estimated)"
+   },
+   "params": {
+    "max": 12
+   },
+   "cadence_note": {
+    "tc": "推算 · 每 2 分鐘",
+    "en": "Estimated · every 2 min"
+   },
+   "disclaimer": {
+    "tc": "推算事件鏈：結合路政署道路工程位置、300 米內運輸署車速路段（低於該時段 7 日中位數）及特別交通消息，非官方封路公告。",
+    "en": "Estimated event chain: links HyD roadworks with TD speed segments within 300 m below their 7-day hourly median and matching Special Traffic News; not an official closure notice."
+   }
   }
  ]
 }

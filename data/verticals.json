@@ -180,6 +180,7 @@
       "panels": [
         "ai_brief",
         "special_traffic_list",
+        "road_events_list",
         "mtr_next_train_list",
         "mtr_trains",
         "carpark_vacancy_list",
@@ -202,6 +203,7 @@
       "order": [
         "ai_brief",
         "special_traffic_list",
+        "road_events_list",
         "mtr_next_train_list",
         "mtr_trains",
         "carpark_vacancy_list",

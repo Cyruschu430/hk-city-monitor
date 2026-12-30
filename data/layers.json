@@ -489,6 +489,23 @@
     { "tc": "緩慢 <20", "en": "Slow <20", "color": "#ff3b5c" }
    ],
    "_comment": "4,512 official HKSAR Transport Department Road Network (2nd Gen) CENTERLINE segments joined live by ROUTE_ID == segment_id to irnAvgSpeed-all.xml (2-minute cadence, hydrated via pulse.json). Drawn at street level beneath 3D buildings in MapLibre and GPU-batched in CesiumJS."
+  },
+  {
+   "id": "road_events",
+   "source": "td_roadworks",
+   "render": "list",
+   "geom": "point",
+   "symbol": "roadworks",
+   "title": {
+    "tc": "道路工程事件鏈（推算）",
+    "en": "Road event chain (estimated)"
+   },
+   "popup": "road_event_popup",
+   "refresh_ms": 120000,
+   "filters": {
+    "scope": "hk"
+   },
+   "_comment": "Deterministic derived layer. Links TD/HyD roadworks locations within 300 m of TD speed segments whose live speed dropped below their 7-day hourly median, attaching matching Special Traffic News items. Labelled 推算 / Estimated; ships OFF by default. Produces zero events when the roadworks feed is empty."
   }
  ]
 }

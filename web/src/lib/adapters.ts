@@ -20,6 +20,13 @@ import type { PanelData, StatusCell } from "./render.ts";
 import * as Bus from "./bus.ts";
 import { createRoadSnapper, type RoadSnapper } from "./roadSnap.ts";
 import { createMtrTrackIndex, type MtrTrackIndex } from "./mtrTrack.ts";
+import { getCachedPulse } from "./pulse.ts";
+import {
+  buildRoadEvents,
+  extractRoadworksObservedAt,
+  type RoadEventChain,
+  type RoadEventItem,
+} from "./roadEvents.ts";
 
 let _busRoadSnapperPromise: Promise<RoadSnapper> | null = null;
 function loadBusRoadSnapper(): Promise<RoadSnapper> {
@@ -578,6 +585,54 @@ const ADAPTERS: Record<string, Adapter> = {
   async td_specialtrafficnews(src) {
     const { items, observedAt } = P.parseSpecialTraffic(await text(await get(src)));
     return { data: { kind: "list", items }, observedAt };
+  },
+
+  async td_roadworks(src) {
+    const pulse = getCachedPulse();
+    let chain: RoadEventChain | null = pulse?.derived?.road_events ?? null;
+    if (!chain) {
+      const rw = (await json(await get(src))) as GeoJSON.FeatureCollection;
+      const rwObs = extractRoadworksObservedAt(rw);
+      chain = buildRoadEvents({
+        roadworks: rw,
+        roadworksObservedAt: rwObs,
+        speeds: new Map(),
+        medians: {},
+        nowIso: new Date().toISOString(),
+      });
+    }
+    const tc = lang() === "tc";
+    const items = (chain.events ?? []).map((ev: RoadEventItem) => {
+      const road = tc ? ev.road_name_tc || ev.road_name : ev.road_name_en || ev.road_name;
+      const lane = tc ? ev.lane_tc || ev.lane_en : ev.lane_en || ev.lane_tc;
+      const status = tc ? ev.works_status_tc || ev.works_status_en : ev.works_status_en || ev.works_status_tc;
+      const badge = tc ? "推算" : "Estimated";
+      const speedText = tc
+        ? `現速 ${ev.speed_now} km/h（7日同時段中位 ${ev.speed_before} km/h，-${ev.speed_drop_pct}%）`
+        : `${ev.speed_now} km/h vs ${ev.speed_before} km/h 7d median (-${ev.speed_drop_pct}%)`;
+      const newsPart =
+        ev.news_ids.length > 0
+          ? tc
+            ? ` · 特別交通消息 #${ev.news_ids.join(", #")}`
+            : ` · Traffic News #${ev.news_ids.join(", #")}`
+          : "";
+      return {
+        title: `[${badge}] ${road}${lane ? ` (${lane})` : ""}`,
+        sub: `${speedText} · ${ev.segment_ids.length} ${tc ? "路段" : "seg"}${status ? ` · ${status}` : ""}${newsPart}`,
+        time: ev.starttime && ev.endtime ? `${ev.starttime} → ${ev.endtime}` : ev.computed_at.slice(11, 16),
+      };
+    });
+    const tsRaw =
+      chain.inputs.find((i) => i.id === "td_detector_avg_speed")?.observedAt ??
+      chain.inputs.find((i) => i.id === "td_roadworks")?.observedAt ??
+      chain.computed_at;
+    const parsedTs = tsRaw ? new Date(tsRaw) : null;
+    const observedAt = parsedTs && Number.isFinite(parsedTs.getTime()) ? parsedTs : new Date(chain.computed_at);
+    return {
+      data: { kind: "list", items },
+      geo: { type: "FeatureCollection", features: chain.features ?? [] },
+      observedAt,
+    };
   },
 
   async wsd_water_suspension(src) {

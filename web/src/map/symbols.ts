@@ -73,6 +73,8 @@ export type GlyphId =
   | "wind-flow"
   // Live traffic road network speed arteries (TD irnAvgSpeed).
   | "traffic-road"
+  // Derived roadworks event chain (TD/HyD roadworks + speed drop + Special Traffic News).
+  | "roadworks"
   // Rail toggles that are not map layers at all (deck.gl 3D, the raster basemap).
   | "blocks"
   | "aerial"
@@ -1078,6 +1080,8 @@ const GLYPHS: Record<GlyphId, GlyphSpec> = {
   beach: { draw: drawBeach, disc: "#14b8a6" },
   "wind-flow": { draw: drawWindFlow },
   "traffic-road": { draw: drawTrafficRoad, disc: "#10b981" },
+  // Derived roadworks event chain: amber construction cone on a warning disc.
+  roadworks: { draw: drawRoadworks, disc: "#f97316" },
   blocks: { draw: drawBlocks },
   aerial: { draw: drawAerial },
   // Journey-time indicators: a dark sign disc with a clock; the live minutes
@@ -1100,6 +1104,37 @@ const GLYPHS: Record<GlyphId, GlyphSpec> = {
   "meter-vacant": { draw: (ctx, size) => drawMeter(ctx, size, "#22c55e") },
   "meter-unknown": { draw: (ctx, size) => drawMeter(ctx, size, "#5b6472") },
 };
+
+/** Derived roadworks event chain: traffic cone with reflective stripe inside amber badge. */
+function drawRoadworks(ctx: CanvasRenderingContext2D, size: number): void {
+  const c = size / 2;
+  ctx.save();
+  ctx.translate(c, c);
+  // Base plate
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.roundRect(-9.5, 6.2, 19, 3.2, 1.4);
+  ctx.fill();
+  // Cone body
+  ctx.beginPath();
+  ctx.moveTo(-6.5, 6.2);
+  ctx.lineTo(-2.2, -8.8);
+  ctx.lineTo(2.2, -8.8);
+  ctx.lineTo(6.5, 6.2);
+  ctx.closePath();
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  // Dark contrast band across cone middle so the cone silhouette reads cleanly at 16px legend size
+  ctx.beginPath();
+  ctx.moveTo(-4.7, 0.2);
+  ctx.lineTo(-3.6, -3.6);
+  ctx.lineTo(3.6, -3.6);
+  ctx.lineTo(4.7, 0.2);
+  ctx.closePath();
+  ctx.fillStyle = "#9a3412";
+  ctx.fill();
+  ctx.restore();
+}
 
 /** Live traffic road arteries: 3 speed-band ribbons (green / amber / red) inside the tactical badge. */
 function drawTrafficRoad(ctx: CanvasRenderingContext2D, size: number): void {

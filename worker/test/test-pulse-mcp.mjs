@@ -30,13 +30,18 @@ const fakeFetch = async (url) => {
   if (url.includes("LHL")) return new Response(mockData.lhl);
   if (url.includes("irnAvgSpeed")) return new Response(mockData.spd);
   if (url.includes("specialtrafficnews")) return new Response(mockData.tdn);
+  if (url.includes("get_all_the_roadworks.geojson")) {
+    return new Response(JSON.stringify({ type: "FeatureCollection", name: "geotagging", features: [] }));
+  }
   return new Response("", { status: 404 });
 };
 
 const pulse = await buildPulse(fakeFetch, 2000);
 assert.equal(pulse.v, 2);
-assert.ok(pulse.okCount >= 9, `expected >=9 ok feeds, got ${pulse.okCount}`);
+assert.ok(pulse.okCount >= 10, `expected >=10 ok feeds, got ${pulse.okCount}`);
 assert.equal(pulse.feeds.hko_rhrread.observedAt, "2026-12-27T19:00:00+08:00");
+assert.equal(pulse.derived.road_events.estimated, true);
+assert.equal(pulse.derived.road_events.events.length, 0);
 
 const atmo = extractAtmosphere(pulse);
 assert.equal(atmo.tempC, 21);

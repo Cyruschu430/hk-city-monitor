@@ -11,6 +11,14 @@
 //   Every section preserves the publisher's OWN verbatim observation timestamp,
 //   source id, and canonical URL. Nothing is inferred, scored, or fabricated.
 
+import ROAD_SEGMENTS from "./roadSegments.generated.js";
+import {
+  buildRoadEvents,
+  extractRoadworksObservedAt,
+  parseIrnSpeedXml,
+  parseSpecialTrafficMessages,
+} from "./roadEvents.js";
+
 export const PULSE_SCHEMA_VERSION = 2;
 
 export const PULSE_FEEDS = [
@@ -98,6 +106,13 @@ export const PULSE_FEEDS = [
     publisher: { tc: "運輸署", en: "Transport Department" },
     url: "https://resource.data.one.gov.hk/td/traffic-detectors/irnAvgSpeed-all.xml",
   },
+  {
+    id: "td_roadworks",
+    group: "transport",
+    format: "json",
+    publisher: { tc: "運輸署／路政署", en: "Transport Department / Highways Department" },
+    url: "https://resource.data.one.gov.hk/td/roadworks-location/get_all_the_roadworks.geojson",
+  },
 ];
 
 const UA = "hk-city-monitor/2.0 (+https://github.com/Cyruschu430/hk-city-monitor)";
@@ -111,12 +126,16 @@ function extractObserved(id, data) {
     const times = Object.values(data).map((v) => v?.issueTime || v?.updateTime).filter(Boolean).sort();
     return times.at(-1) || null;
   }
+  if (id === "td_roadworks" && typeof data === "object") return extractRoadworksObservedAt(data);
+  if (id === "td_detector_avg_speed" && typeof data === "string") return parseIrnSpeedXml(data).observedAt;
+  if (id === "td_specialtrafficnews" && typeof data === "string") return parseSpecialTrafficMessages(data).observedAt;
   return null;
 }
 
 /** Build a consolidated pulse.json object from live upstream fetches. */
-export async function buildPulse(fetchImpl = fetch, timeoutMs = 8000) {
-  const generatedAt = new Date().toISOString();
+export async function buildPulse(fetchImpl = fetch, timeoutMs = 8000, options = {}) {
+  const nowDate = options.now instanceof Date ? options.now : new Date();
+  const generatedAt = nowDate.toISOString();
   const feeds = {};
   const errors = {};
 
@@ -146,6 +165,20 @@ export async function buildPulse(fetchImpl = fetch, timeoutMs = 8000) {
     }),
   );
 
+  const parsedSpeeds = parseIrnSpeedXml(feeds.td_detector_avg_speed?.data);
+  const roadEvents = buildRoadEvents({
+    roadworks: feeds.td_roadworks?.data,
+    roadworksObservedAt: feeds.td_roadworks?.observedAt ?? null,
+    speeds: parsedSpeeds.speeds,
+    speedObservedAt: parsedSpeeds.observedAt,
+    segments: options.segments ?? ROAD_SEGMENTS,
+    medians: options.medians ?? {},
+    baselineMeta: options.baselineMeta ?? null,
+    specialTrafficXml: typeof feeds.td_specialtrafficnews?.data === "string" ? feeds.td_specialtrafficnews.data : "",
+    newsObservedAt: feeds.td_specialtrafficnews?.observedAt ?? null,
+    nowIso: generatedAt,
+  });
+
   return {
     v: PULSE_SCHEMA_VERSION,
     generatedAt,
@@ -153,8 +186,11 @@ export async function buildPulse(fetchImpl = fetch, timeoutMs = 8000) {
     totalCount: PULSE_FEEDS.length,
     feeds,
     errors,
+    derived: {
+      road_events: roadEvents,
+    },
     attribution:
-      "Hong Kong public open data (HKO, TD, HA, ImmD, EPD) · Not affiliated with the HKSAR Government.",
+      "Hong Kong public open data (HKO, TD, HyD, HA, ImmD, EPD) · Not affiliated with the HKSAR Government.",
   };
 }
 

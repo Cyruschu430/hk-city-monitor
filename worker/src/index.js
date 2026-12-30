@@ -12,6 +12,13 @@
 
 import WHITELIST from "./whitelist.generated.js";
 import { buildPulse, historyKeyFor } from "./pulse.js";
+import {
+  baselineKeyForHour,
+  computeHourlyMedians,
+  hktDateParts,
+  parseIrnSpeedXml,
+  updateHourlyBaseline,
+} from "./roadEvents.js";
 import { handleMcpRequest } from "./mcp.js";
 
 const ALLOWED_HOSTS = new Set(WHITELIST);
@@ -411,6 +418,29 @@ function handleConfig3d(env) {
   return json({ wgs84 }, DATA_CACHE_SECONDS);
 }
 
+let cachedBaseline = { key: "", dateKey: "", data: null };
+
+async function loadHourlyBaseline(env, when = new Date()) {
+  const { dateKey, hour } = hktDateParts(when);
+  const key = baselineKeyForHour(hour);
+  if (cachedBaseline.key === key && cachedBaseline.dateKey === dateKey && cachedBaseline.data) {
+    return { key, raw: cachedBaseline.data, ...computeHourlyMedians(cachedBaseline.data) };
+  }
+  if (env && env.PULSE_BUCKET) {
+    try {
+      const obj = await env.PULSE_BUCKET.get(key);
+      if (obj) {
+        const raw = await obj.json();
+        cachedBaseline = { key, dateKey, data: raw };
+        return { key, raw, ...computeHourlyMedians(raw) };
+      }
+    } catch {
+      /* baseline missing or unreadable — fall through cleanly with warming status */
+    }
+  }
+  return { key, raw: null, ...computeHourlyMedians({ hourHkt: hour }) };
+}
+
 async function readOrBuildPulse(env, ctx) {
   // 1) R2 CDN object written by the 1-min Cron (zero upstream calls)
   if (env && env.PULSE_BUCKET) {
@@ -428,7 +458,9 @@ async function readOrBuildPulse(env, ctx) {
     const hit = await cache.match(cacheKey);
     if (hit) return await hit.json();
   }
-  const pulse = await buildPulse();
+  const now = new Date();
+  const base = await loadHourlyBaseline(env, now);
+  const pulse = await buildPulse(fetch, 8000, { medians: base.medians, baselineMeta: base.meta, now });
   if (cache) {
     const res = new Response(JSON.stringify(pulse), {
       headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=60" },
@@ -441,6 +473,26 @@ async function readOrBuildPulse(env, ctx) {
 async function handlePulse(env, ctx) {
   const pulse = await readOrBuildPulse(env, ctx);
   return json(pulse, 60);
+}
+
+async function handleDerivedRoadEvents(env, ctx) {
+  const pulse = await readOrBuildPulse(env, ctx);
+  const payload = pulse?.derived?.road_events ?? {
+    type: "FeatureCollection",
+    estimated: true,
+    label: { tc: "推算", en: "Estimated" },
+    computed_at: pulse?.generatedAt ?? new Date().toISOString(),
+    inputs: [],
+    events: [],
+    features: [],
+  };
+  return new Response(JSON.stringify(payload), {
+    status: 200,
+    headers: corsHeaders({
+      "Content-Type": "application/geo+json; charset=utf-8",
+      "Cache-Control": "public, max-age=60",
+    }),
+  });
 }
 
 async function handleHistory(pathname, env) {
@@ -493,26 +545,46 @@ export default {
         return json({ ok: true, version: env.WORKER_VERSION || "dev", whitelistHosts: ALLOWED_HOSTS.size, hasR2: Boolean(env.PULSE_BUCKET) }, 0);
       case "/pulse.json":
         return handlePulse(env, ctx);
+      case "/derived/road_events.geojson":
+        return handleDerivedRoadEvents(env, ctx);
       case "/config/3d":
         return handleConfig3d(env);
       case "/proxy":
         return handleProxy(request, ctx);
       default:
-        return jsonError(404, "not_found", "routes: /pulse.json, /history/index.json, /mcp, /proxy?url=…, /config/3d, /health");
+        return jsonError(404, "not_found", "routes: /pulse.json, /derived/road_events.geojson, /history/index.json, /mcp, /proxy?url=…, /config/3d, /health");
     }
   },
 
-  // 1-minute Cron Trigger: consolidates core HKSAR feeds into R2 `pulse.json`
+  // 1-minute Cron Trigger: consolidates core HKSAR feeds into R2 `pulse.json`,
+  // maintains the 7-day rolling hourly speed median per HKT hour (`speed-baseline/hour-HH.json`),
   // and writes a 15-minute ring-buffer snapshot for the 4D Time-Machine scrubber.
   async scheduled(controller, env, ctx) {
     if (!env || !env.PULSE_BUCKET) return;
     const job = (async () => {
-      const pulse = await buildPulse();
+      const when = new Date(controller?.scheduledTime || Date.now());
+      const { dateKey } = hktDateParts(when);
+      const base = await loadHourlyBaseline(env, when);
+      const pulse = await buildPulse(fetch, 8000, { medians: base.medians, baselineMeta: base.meta, now: when });
+
+      // Update the 7-day rolling hourly speed baseline once per hour (or on first observation for today).
+      const spdXml = pulse.feeds?.td_detector_avg_speed?.data;
+      const alreadyHasToday = Array.isArray(base.raw?.days) && base.raw.days.includes(dateKey);
+      if (typeof spdXml === "string" && (when.getUTCMinutes() === 0 || !alreadyHasToday)) {
+        const parsed = parseIrnSpeedXml(spdXml);
+        if (parsed.speeds.size > 0) {
+          const updated = updateHourlyBaseline(base.raw, parsed.speeds, when);
+          cachedBaseline = { key: base.key, dateKey, data: updated };
+          await env.PULSE_BUCKET.put(base.key, JSON.stringify(updated), {
+            httpMetadata: { contentType: "application/json; charset=utf-8", cacheControl: "public, max-age=300" },
+          });
+        }
+      }
+
       const body = JSON.stringify(pulse);
       await env.PULSE_BUCKET.put("pulse.json", body, {
         httpMetadata: { contentType: "application/json; charset=utf-8", cacheControl: "public, max-age=45, s-maxage=45" },
       });
-      const when = new Date(controller?.scheduledTime || Date.now());
       if (when.getUTCMinutes() % 15 === 0) {
         const hKey = historyKeyFor(when);
         await env.PULSE_BUCKET.put(hKey, body, {

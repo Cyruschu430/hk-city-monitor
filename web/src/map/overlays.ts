@@ -25,6 +25,7 @@ function glyphColor(glyph: string): string {
   if (glyph === "aqhi") return "#34d399";
   if (glyph === "water") return "#38bdf8";
   if (glyph === "aed") return "#ef3d5b";
+  if (glyph === "roadworks") return "#f97316";
   return "#22d3ee";
 }
 
@@ -792,6 +793,7 @@ async function pointLayer(map: maplibregl.Map, def: LayerDefRaw, args: LayerArgs
   else if (def.popup === "journey_popup") journeyPopup(map, `${id}-point`);
   else if (def.popup === "ai_cctv_popup") aiCctvPopup(map, `${id}-point`);
   else if (def.popup === "ev_popup") evPopup(map, `${id}-point`);
+  else if (def.popup === "road_event_popup") roadEventPopup(map, `${id}-point`);
   else attributePopup(map, `${id}-point`, def.title?.[lang()] ?? def.title?.en);
 
   // Vacancy refreshes on its own cadence: positions are static, numbers are
@@ -1075,6 +1077,69 @@ function mtrBusPopup(map: maplibregl.Map, layerId: string): void {
             ? `<div style="color:#ef4444;font-weight:600;margin-top:6px">${tc ? "暫停服務" : "Suspended"}</div>`
             : `<div style="font-weight:600;margin-top:6px">${esc(etaText || minutes || "—")}</div>`) +
           (delayed ? `<div style="color:#f59e0b;margin-top:2px">${tc ? "延誤" : "Delayed"}</div>` : "") +
+          `</div>`,
+      )
+      .addTo(map);
+  });
+  map.on("mouseenter", layerId, () => (map.getCanvas().style.cursor = "pointer"));
+  map.on("mouseleave", layerId, () => (map.getCanvas().style.cursor = ""));
+}
+
+/** Derived road event chain popup: always displays the 推算 / Estimated badge,
+ *  speed drop against the 7-day hourly median, matched segment ids, linked
+ *  Special Traffic News, and verbatim input source timestamps. */
+function roadEventPopup(map: maplibregl.Map, layerId: string): void {
+  const esc = (s: unknown) =>
+    String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string);
+  map.on("click", layerId, (e) => {
+    const f = e.features?.[0];
+    if (!f) return;
+    const p = (f.properties ?? {}) as Record<string, unknown>;
+    const tc = lang() === "tc";
+    const road =
+      (tc ? String(p["road_name_tc"] ?? p["road_name"] ?? "") : String(p["road_name_en"] ?? p["road_name"] ?? "")) ||
+      String(p["id"] ?? "");
+    const loc = tc ? String(p["locdesc_tc"] ?? p["locdesc_en"] ?? "") : String(p["locdesc_en"] ?? p["locdesc_tc"] ?? "");
+    const lane = tc ? String(p["lane_tc"] ?? p["lane_en"] ?? "") : String(p["lane_en"] ?? p["lane_tc"] ?? "");
+    const status = tc
+      ? String(p["works_status_tc"] ?? p["works_status_en"] ?? "")
+      : String(p["works_status_en"] ?? p["works_status_tc"] ?? "");
+    const speedNow = p["speed_now"] != null ? String(p["speed_now"]) : "—";
+    const speedBefore = p["speed_before"] != null ? String(p["speed_before"]) : "—";
+    const dropPct = p["speed_drop_pct"] != null ? String(p["speed_drop_pct"]) : "";
+    const segCsv = String(p["segment_ids_csv"] ?? "");
+    const segCount = segCsv ? segCsv.split(",").filter(Boolean).length : 0;
+    const newsCsv = String(p["news_ids_csv"] ?? "");
+    const computedAt = String(p["computed_at"] ?? "");
+
+    let sourcesLine = "";
+    try {
+      const parsed = JSON.parse(String(p["sources_json"] ?? "[]")) as { id?: string; observedAt?: string | null }[];
+      sourcesLine = parsed
+        .filter((s) => s && s.id)
+        .map((s) => `${s.id}${s.observedAt ? ` (${s.observedAt})` : ""}`)
+        .join(" · ");
+    } catch {
+      /* ignore malformed metadata */
+    }
+
+    new maplibregl.Popup({ closeButton: true, className: "cam-popup", maxWidth: "320px" })
+      .setLngLat(e.lngLat)
+      .setHTML(
+        `<div class="aed-pop">` +
+          `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">` +
+          `<span style="padding:1px 6px;border-radius:4px;background:rgba(249,115,22,.22);border:1px solid rgba(249,115,22,.6);color:#fdba74;font-size:10px;font-weight:700">${tc ? "推算" : "ESTIMATED"}</span>` +
+          `<b>${esc(road)}</b></div>` +
+          (loc ? `<div style="color:var(--night-dim);font-size:11px;margin-top:3px">${esc(loc)}</div>` : "") +
+          `<div style="margin-top:6px;font-weight:600;color:#fb923c">${esc(speedNow)} km/h` +
+          ` <span style="color:var(--night-dim);font-weight:400">${tc ? "對比 7 日同時段中位" : "vs 7d hourly median"} ${esc(speedBefore)} km/h${dropPct ? ` (-${esc(dropPct)}%)` : ""}</span></div>` +
+          `<div style="font-size:11px;margin-top:4px">${tc ? "受影響路段" : "Segments"}: ${segCount}` +
+          (lane ? ` · ${esc(lane)}` : "") +
+          (status ? ` · ${esc(status)}` : "") +
+          `</div>` +
+          (newsCsv ? `<div style="font-size:11px;margin-top:3px">${tc ? "特別交通消息" : "Special Traffic News"}: #${esc(newsCsv)}</div>` : "") +
+          (sourcesLine ? `<div style="color:var(--night-dim);font-size:10px;margin-top:6px">${esc(sourcesLine)}</div>` : "") +
+          (computedAt ? `<div style="color:var(--night-dim);font-size:10px;margin-top:2px">${tc ? "計算時間" : "Computed"}: ${esc(computedAt)}</div>` : "") +
           `</div>`,
       )
       .addTo(map);

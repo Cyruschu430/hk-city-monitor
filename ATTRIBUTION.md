@@ -10,15 +10,15 @@ file is a licence requirement, not a courtesy.
 
 ## Summary
 
-- Total sources: **213**
-- Licence confirmed: **187**
+- Total sources: **214**
+- Licence confirmed: **188**
 - Unverified (intentionally blank): **26**
 
 ## Licence register
 
 ### HKSAR Government open data (data.gov.hk terms) — attribution required
 
-164 source(s).
+165 source(s).
 
 | Source | Name | URL |
 |---|---|---|
@@ -151,6 +151,7 @@ file is a licence requirement, not a courtesy.
 | `location_search` | LandsD Location Search API (GeoInfo Map) | [link](https://www.map.gov.hk/gs/api/v1.0.0/locationSearch?q=cultural%20centre) |
 | `lwb_eta` | LWB ETA | [link](https://data.etabus.gov.hk/v1/transport/lwb/route/) |
 | `mardep_crossboundary_ferry` | Marine Department Cross-boundary Ferry Arrivals / Departures (5 min) | [link](https://www.mardep.gov.hk/e_files/hk/opendata/arrival_tc.csv) |
+| `mardep_typhoon_shelters` | Marine Department Typhoon Shelters (CSDI) | [link](https://portal.csdi.gov.hk/server/rest/services/common/mardep_rcd_1730971403590_9667/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson) |
 | `mardep_vessel_arrivals` | Marine Department Vessel Arrivals / Departures (20 min) | [link](https://www.mardep.gov.hk/e_files/en/opendata/RN0010.XML) |
 | `mtr_bus_eta` | MTR Feeder Bus — Next Bus | [link](https://rt.data.gov.hk/v1/transport/mtr/bus/getSchedule) |
 | `mtr_lines` | MTR lines (reference) | data/mtr_lines.json |

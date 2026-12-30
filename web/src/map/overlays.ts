@@ -13,6 +13,7 @@ import { fetchUrl, type LayerDefRaw, type PanelDefRaw, type Registry } from "../
 import { adaptPanel, hasAdapter, fetchMtrData, type AdapterCtx } from "../lib/adapters.ts";
 import { lang } from "../lib/i18n.ts";
 import { estimateMtrTrains, mtrToGeoJson, type MtrSchedule, type MtrStationsData } from "../lib/parsers.ts";
+import { TYPHOON_SHELTER_TC } from "../lib/typhoonScenario.ts";
 import { registerBarbs, registerGlyphs } from "./symbols.ts";
 
 const PREFIX = "vl-";
@@ -1547,12 +1548,14 @@ async function polygonLayer(map: maplibregl.Map, def: LayerDefRaw, args: LayerAr
   const id = `${PREFIX}${def.id}`;
   if (stale(args, gen)) throw new Error("obsolete layer request");
   map.addSource(id, { type: "geojson", data });
+  const defaultFill = def.popup === "shelter_popup" ? "#06b6d4" : "#ff5d6c";
+  const defaultStroke = def.popup === "shelter_popup" ? "#22d3ee" : "#ffd166";
   map.addLayer({
     id: `${id}-fill`,
     type: "fill",
     source: id,
     paint: {
-      "fill-color": ["coalesce", ["get", "fill"], "#ff5d6c"] as never,
+      "fill-color": ["coalesce", ["get", "fill"], defaultFill] as never,
       "fill-opacity": 0.18,
     },
   });
@@ -1561,12 +1564,37 @@ async function polygonLayer(map: maplibregl.Map, def: LayerDefRaw, args: LayerAr
     type: "line",
     source: id,
     paint: {
-      "line-color": ["coalesce", ["get", "stroke"], "#ffd166"] as never,
+      "line-color": ["coalesce", ["get", "stroke"], defaultStroke] as never,
       "line-width": 1.4,
       "line-opacity": 0.9,
     },
   });
   if (stale(args, gen)) throw new Error("obsolete layer request");
+
+  const esc = (s: unknown) =>
+    String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string);
+
+  if (def.popup === "shelter_popup") {
+    map.on("click", `${id}-fill`, (e) => {
+      const f = e.features?.[0];
+      if (!f) return;
+      const p = (f.properties ?? {}) as Record<string, unknown>;
+      const tc = lang() === "tc";
+      const enName = String(p["OBJNAM"] ?? "");
+      const tcName = TYPHOON_SHELTER_TC[enName] ?? enName;
+      const html =
+        `<div class="rfz-pop">` +
+        `<b>${esc(tc ? tcName : enName)}</b>` +
+        (tc && tcName !== enName ? `<div><span>EN</span> ${esc(enName)}</div>` : "") +
+        (p["INFORM"] ? `<div><span>${tc ? "限制" : "Notice"}</span> ${esc(p["INFORM"])}</div>` : "") +
+        `<div class="rfz-note">${tc ? "海事處指定避風塘（hk-md-hydro-typhoon-shelters · CSDI）" : "Marine Dept. designated typhoon shelter (hk-md-hydro-typhoon-shelters · CSDI)"}</div>` +
+        `</div>`;
+      new maplibregl.Popup({ closeButton: true, className: "cam-popup" }).setLngLat(e.lngLat).setHTML(html).addTo(map);
+    });
+    map.on("mouseenter", `${id}-fill`, () => (map.getCanvas().style.cursor = "pointer"));
+    map.on("mouseleave", `${id}-fill`, () => (map.getCanvas().style.cursor = ""));
+    return;
+  }
 
   // The publisher's fields are ENGLISH-ONLY (name / effectiveDateTime / description2), so the
   // labels are ours and the values are theirs, verbatim. Translating a regulator's zone name
@@ -1579,8 +1607,6 @@ async function polygonLayer(map: maplibregl.Map, def: LayerDefRaw, args: LayerAr
   const T = lang() === "tc"
     ? { eff: "生效", by: "指定機構", note: "名稱及日期取自民航處 eSUA 公告，未經翻譯" }
     : { eff: "Effective", by: "Designated by", note: "Names and dates verbatim from the CAD eSUA notice" };
-  const esc = (s: unknown) =>
-    String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string);
 
   map.on("click", `${id}-fill`, (e) => {
     const f = e.features?.[0];

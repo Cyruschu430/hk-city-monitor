@@ -34,6 +34,12 @@ import {
   type FloodRiskItem,
   type FloodSitesFile,
 } from "./floodRisk.ts";
+import {
+  buildTyphoonScenario,
+  type HkiaDayPayload,
+  type HkkfRouteStatus,
+  type SwtItem,
+} from "./typhoonScenario.ts";
 
 let _busRoadSnapperPromise: Promise<RoadSnapper> | null = null;
 function loadBusRoadSnapper(): Promise<RoadSnapper> {
@@ -755,6 +761,172 @@ const ADAPTERS: Record<string, Adapter> = {
       data: { kind: "list", items },
       geo: { type: "FeatureCollection", features: flood.features ?? [] },
       observedAt,
+    };
+  },
+
+  async mardep_typhoon_shelters(src, panel, ctx) {
+    // D4 Typhoon Scenario Panel — pure assembly of registered sources.
+    // Every feed is fetched independently with Promise.allSettled so one quiet
+    // or unreachable source never blanks or breaks the remaining cards.
+    const tc = lang() === "tc";
+    const pulse = getCachedPulse();
+    const d1Flood: FloodRiskCollection | null = pulse?.derived?.flood_risk ?? null;
+
+    const warnSrc = ctx.registry.byId.get("hko_warnsum");
+    const swtSrc = ctx.registry.byId.get("hko_swt");
+    const hkkfSrc = ctx.registry.byId.get("hkkf_eta");
+    const sunferrySrc = ctx.registry.byId.get("sunferry_eta");
+    const flightsSrc = ctx.registry.byId.get("hkia_flights");
+    const aeSrc = ctx.registry.byId.get("ha_ae_waiting");
+
+    async function fetchHkkfRoutes(): Promise<{ routes: HkkfRouteStatus[]; observedAt: string | null }> {
+      if (!hkkfSrc) throw new Error("sources.json 冇 hkkf_eta");
+      const routePayload = (await json(await get(hkkfSrc))) as {
+        generated_timestamp?: string;
+        data?: Array<{
+          route_id: number;
+          route_name_tc?: string;
+          route_name_en?: string;
+          origin_tc?: string;
+          origin_en?: string;
+          destination_tc?: string;
+          destination_en?: string;
+        }>;
+      };
+      const baseTs = routePayload?.generated_timestamp ?? null;
+      const rawRoutes = Array.isArray(routePayload?.data) ? routePayload.data : [];
+      const routes = await Promise.all(
+        rawRoutes.map(async (r): Promise<HkkfRouteStatus> => {
+          const etaResults = await Promise.allSettled(
+            (["outbound", "inbound"] as const).map(async (dir) => {
+              const url = `https://www.hkkfeta.com/opendata/eta/${encodeURIComponent(String(r.route_id))}/${dir}`;
+              const res = await fetchSource(withUrl(hkkfSrc, url));
+              return (await json(res)) as {
+                generated_timestamp?: string;
+                data?: Array<{ ETA?: string }>;
+              };
+            }),
+          );
+          const etas: string[] = [];
+          let genTs = baseTs;
+          for (const er of etaResults) {
+            if (er.status !== "fulfilled") continue;
+            if (er.value?.generated_timestamp) genTs = er.value.generated_timestamp;
+            for (const row of er.value?.data ?? []) {
+              if (row?.ETA) etas.push(row.ETA);
+            }
+          }
+          etas.sort();
+          return {
+            route_id: r.route_id,
+            name_tc: r.route_name_tc ?? `路線 ${r.route_id}`,
+            name_en: r.route_name_en ?? `Route ${r.route_id}`,
+            origin_tc: r.origin_tc ?? "",
+            origin_en: r.origin_en ?? "",
+            destination_tc: r.destination_tc ?? "",
+            destination_en: r.destination_en ?? "",
+            nextEtaIso: etas[0] ?? null,
+            etaCount: etas.length,
+            generatedTimestamp: genTs,
+          };
+        }),
+      );
+      return { routes, observedAt: baseTs };
+    }
+
+    const hkkfNeedsProxy = hkkfSrc?.fetch === "proxy" && !hasWorker();
+    const [warnRes, swtRes, dsdRes, shelterRes, hkkfRes, flightRes, aeRes] = await Promise.allSettled([
+      warnSrc ? json(await get(warnSrc)) : Promise.reject(new Error("hko_warnsum not registered")),
+      swtSrc ? json(await get(swtSrc)) : Promise.reject(new Error("hko_swt not registered")),
+      fetchDataFile("data/dsd_flood_sites.json").then(async (r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return (await r.json()) as FloodSitesFile;
+      }),
+      get(src).then(async (r) => {
+        const hdrDate = r.headers.get("last-modified") ?? r.headers.get("date");
+        const fc = (await r.json()) as GeoJSON.FeatureCollection;
+        return { fc, hdrDate };
+      }),
+      hkkfSrc && !hkkfNeedsProxy ? fetchHkkfRoutes() : Promise.resolve(null),
+      flightsSrc && hasWorker()
+        ? (json(await get(flightsSrc)) as Promise<HkiaDayPayload[]>)
+        : Promise.resolve(null),
+      aeSrc ? json(await get(aeSrc)) : Promise.reject(new Error("ha_ae_waiting not registered")),
+    ]);
+
+    const errMsg = (reason: unknown): string => (reason instanceof Error ? reason.message : String(reason));
+
+    const warnsum =
+      warnRes.status === "fulfilled" && warnRes.value && typeof warnRes.value === "object"
+        ? { status: "ok" as const, data: warnRes.value as Record<string, P.WarnEntry> }
+        : { status: "error" as const, data: null, error: warnRes.status === "rejected" ? errMsg(warnRes.reason) : undefined };
+
+    const swt =
+      swtRes.status === "fulfilled" && swtRes.value && typeof swtRes.value === "object"
+        ? { status: "ok" as const, data: ((swtRes.value as { swt?: SwtItem[] }).swt ?? []) as SwtItem[] }
+        : { status: "error" as const, data: null, error: swtRes.status === "rejected" ? errMsg(swtRes.reason) : undefined };
+
+    const dsdSites =
+      dsdRes.status === "fulfilled" && dsdRes.value
+        ? { status: "ok" as const, data: dsdRes.value }
+        : { status: "error" as const, data: null, error: dsdRes.status === "rejected" ? errMsg(dsdRes.reason) : undefined };
+
+    const sheltersFc = shelterRes.status === "fulfilled" ? shelterRes.value.fc : null;
+    const shelters =
+      shelterRes.status === "fulfilled" && sheltersFc
+        ? { status: "ok" as const, data: sheltersFc, observedAt: shelterRes.value.hdrDate }
+        : { status: "error" as const, data: null, error: shelterRes.status === "rejected" ? errMsg(shelterRes.reason) : undefined };
+
+    const hkkf =
+      !hkkfSrc || hkkfNeedsProxy
+        ? { status: "unavailable" as const, data: null }
+        : hkkfRes.status === "fulfilled" && hkkfRes.value
+          ? { status: "ok" as const, data: hkkfRes.value.routes, observedAt: hkkfRes.value.observedAt }
+          : { status: "error" as const, data: null, error: hkkfRes.status === "rejected" ? errMsg(hkkfRes.reason) : undefined };
+
+    const sunferry = {
+      status: "unavailable" as const,
+      observedAt: null,
+      note:
+        sunferrySrc?.todo
+          ? tc
+            ? "新渡輪（sunferry_eta）：暫無實時資料（來源標記待修）"
+            : "Sun Ferry (sunferry_eta): unavailable (upstream pending)"
+          : tc
+            ? "新渡輪（sunferry_eta）：暫無實時資料"
+            : "Sun Ferry (sunferry_eta): unavailable",
+    };
+
+    const flights =
+      !flightsSrc || !hasWorker()
+        ? { status: "unavailable" as const, data: null }
+        : flightRes.status === "fulfilled" && Array.isArray(flightRes.value)
+          ? { status: "ok" as const, data: flightRes.value }
+          : { status: "error" as const, data: null, error: flightRes.status === "rejected" ? errMsg(flightRes.reason) : undefined };
+
+    const aeWaiting =
+      aeRes.status === "fulfilled" && aeRes.value && typeof aeRes.value === "object"
+        ? { status: "ok" as const, data: aeRes.value as { waitTime: P.AeRow[]; updateTime?: string } }
+        : { status: "error" as const, data: null, error: aeRes.status === "rejected" ? errMsg(aeRes.reason) : undefined };
+
+    const assembled = buildTyphoonScenario({
+      warnsum,
+      swt,
+      dsdSites,
+      floodRisk: d1Flood,
+      shelters,
+      hkkf,
+      sunferry,
+      flights,
+      aeWaiting,
+      districtQuery: searchQuery(panel.id),
+      lang: lang(),
+    });
+
+    return {
+      data: { kind: "list", items: assembled.items },
+      observedAt: assembled.observedAt,
+      geo: sheltersFc ?? undefined,
     };
   },
 

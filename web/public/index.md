@@ -9,10 +9,10 @@ Hong Kong situational-awareness dashboard — live weather, traffic, border cros
 
 ## Registry Totals
 
-- **213 data sources**
+- **214 data sources**
 - **10 modes**
-- **44 panels**
-- **30 map layers**
+- **45 panels**
+- **31 map layers**
 - **Refresh cadence:** 1 min – daily
 
 ## Scenario Modes

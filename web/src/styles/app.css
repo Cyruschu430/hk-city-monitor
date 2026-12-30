@@ -205,6 +205,10 @@ a:hover{color:var(--cyan)}
    mid-claim. 2026-10-02: "唔好有 ... ，唔夠就開多行". A summary nobody can read to
    the end is worse than a taller panel. */
 [data-panel="ai_brief"] .plist li{display:block;-webkit-line-clamp:unset;overflow:visible}
+/* D4 Typhoon scenario assembly cards each carry multi-field details plus their own publisher
+   timestamp; unclamped with wrap-anywhere prevents clipped timestamps and horizontal overflow. */
+[data-panel="typhoon_scenario"] .plist li{display:block;-webkit-line-clamp:unset;overflow:visible;
+  overflow-wrap:anywhere}
 
 /* A reference that cannot be clicked away. The URL lives in the tooltip; the pointer stays an
    arrow rather than a hand, because a hand promises navigation and this does not navigate. */

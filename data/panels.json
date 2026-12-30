@@ -745,6 +745,31 @@
     "tc": "推算風險（非官方預報）：結合天文台未來 0–2 小時格網降雨臨近預報（各點 500 米內均值／最近格網）與渠務署 4 個水浸黑點及 26 個沿岸低窪／當風住宅區；門檻：<20 毫米低、20–<60 毫米中、≥60 毫米高。",
     "en": "Estimated risk (not an official forecast): combines HKO +0–2 h gridded rainfall nowcast (500 m buffer mean or nearest cell) with 4 DSD flooding blackspots and 26 coastal low-lying/windy areas; thresholds: <20 mm low, 20–<60 mm medium, >=60 mm high."
    }
+  },
+  {
+   "id": "typhoon_scenario",
+   "source": "mardep_typhoon_shelters",
+   "render": "list",
+   "title": {
+    "tc": "颱風情景總覽（按區組裝）",
+    "en": "Typhoon Scenario (District Assembly)"
+   },
+   "params": {
+    "max": 12,
+    "search": {
+     "tc": "篩選分區（如：南區、離島、大埔）",
+     "en": "Filter district (e.g. Southern, Islands, Tai Po)"
+    }
+   },
+   "cadence_note": {
+    "tc": "純組裝 · 各來源獨立時間戳",
+    "en": "Assembly only · per-source timestamps"
+   },
+   "disclaimer": {
+    "tc": "純組裝面板（不作新推算）：彙整天文台天氣警告與特別天氣提示、渠務署 26 個沿岸低窪／當風區（若引用 D1 則保留「推算」標示）、海事處 14 個避風塘、渡輪 ETA、機管局航班及醫管局急症室輪候；每張卡保留原發佈時間，無資料或來源無回應均如實顯示空狀態。",
+    "en": "Assembly-only panel (no new derived computation): groups HKO warnings and Special Weather Tips, 26 DSD coastal low-lying/windy areas (retaining the Estimated label when D1 output is shown), 14 Marine Department typhoon shelters, ferry ETAs, HKIA flights, and HA A&E waits; every card preserves its publisher timestamp and shows honest empty states when feeds are quiet or unavailable."
+   },
+   "wide": true
   }
  ]
 }

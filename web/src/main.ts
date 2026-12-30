@@ -126,6 +126,9 @@ const RAIL_LAYERS: { id: string; label: { tc: string; en: string }; on?: boolean
   // Derived flood risk (D1: HKO +0..+2h rainfall nowcast x DSD flooding blackspots & coastal low-lying areas).
   // Ships OFF by default per standing rule for all new layers; carries （推算）/ (estimated) label.
   { id: "flood_risk", label: { tc: "水浸風險（推算）", en: "Flood risk (estimated)" }, on: false },
+  // Official Marine Department designated typhoon shelters (hk-md-hydro-typhoon-shelters, CSDI).
+  // Ships OFF by default per standing rule for all new layers.
+  { id: "typhoon_shelters", label: { tc: "海事處避風塘", en: "Typhoon shelters (MD)" }, on: false },
   { id: "cameras_td", label: { tc: "運輸署相機", en: "TD cameras" }, on: false },
   { id: "cameras_hko", label: { tc: "天文台相機", en: "HKO cameras" }, on: false },
   // 航機（ADS-B）withdrawn from the shipped UI 2026-09-23.

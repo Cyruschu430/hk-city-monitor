@@ -39,6 +39,7 @@
       },
       "panels": [
         "ai_brief",
+        "typhoon_scenario",
         "warnings_list",
         "tc_track_image",
         "radar_image",
@@ -55,6 +56,7 @@
       "location_scope": "hk",
       "order": [
         "ai_brief",
+        "typhoon_scenario",
         "warnings_list",
         "tc_track_image",
         "rain_nowcast_map",

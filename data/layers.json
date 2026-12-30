@@ -528,6 +528,21 @@
     { "tc": "低 <20", "en": "Low <20", "color": "#22c55e" }
    ],
    "_comment": "Deterministic derived layer (D1). Combines HKO 0–2 h gridded rainfall nowcast (500 m buffer mean / nearest cell) with 4 DSD flooding blackspots and 26 DSD coastal low-lying/windy residential areas. Thresholds: <20 mm low, 20–<60 mm medium, >=60 mm high. Labelled 推算 / Estimated; ships OFF by default."
+  },
+  {
+   "id": "typhoon_shelters",
+   "source": "mardep_typhoon_shelters",
+   "render": "list",
+   "geom": "polygon",
+   "title": {
+    "tc": "海事處避風塘",
+    "en": "Typhoon shelters (MD)"
+   },
+   "popup": "shelter_popup",
+   "filters": {
+    "scope": "hk"
+   },
+   "_comment": "14 official Marine Department designated typhoon shelters (hk-md-hydro-typhoon-shelters, CSDI mardep_rcd_1730971403590_9667). Official polygon boundaries, static reference layer. Ships OFF by default per standing rule for all new layers."
   }
  ]
 }

@@ -687,14 +687,20 @@ function searchBox(panel: PanelDef): HTMLElement {
     // The panel is rebuilt from the registry on the next poll, so ask for that poll now.
     (window as unknown as { __hkcm?: { refreshAll?: () => void } }).__hkcm?.refreshAll?.();
   };
+  let submitted = false;
   input.addEventListener("keydown", (e) => {
     if ((e as KeyboardEvent).key === "Enter") {
       e.preventDefault();
+      submitted = true;
       run();
     }
   });
   // Emptying the box and leaving it clears the search, which restores the pinned station.
   input.addEventListener("blur", () => {
+    if (submitted) {
+      submitted = false;
+      return;
+    }
     if (input.value.trim() === "") run();
   });
   return input;

@@ -47,3 +47,24 @@ A four-step pipeline over public data, running in the browser and on a Cloudflar
 
 The deterministic engine (`spatialBrain.ts`, `cityBrain.ts`) is in the app. The `/brain/` page and the drawer's
 evidence link are not built yet; the breaking-news impact view and the mobile surface are on the roadmap.
+
+## AI elements — candidates and the rule that keeps them honest
+
+One rule governs all of them: **the model never produces a number.** An AI component may translate language,
+classify, cluster or rank, but every figure on screen is computed by the deterministic engines from a source with
+a publisher timestamp, and anything the model wrote is labelled as generated.
+
+| | idea | what the AI does | what stays deterministic | cost / risk |
+|---|---|---|---|---|
+| 1 | **Ask the map** | a small model turns a natural-language question ("九龍塘而家咩事？", "邊個急症室最快？") into a structured query (layer, place, time window) | the engine runs the query and writes the answer card from real data, with sources | 🟢 free Workers AI quota; a bad parse falls back to suggestion chips |
+| 2 | **Event clustering** | embeddings group headlines from RTHK, police releases and other feeds into one incident card | the card links to each publisher's own headline and timestamp; no paraphrase of facts | 🟢 embeddings are cheap; needs an embedding store |
+| 3 | **Anomaly detection** | statistical baseline (same hour, last 7 days) flags unusual road-speed drops, A&E waits, rain cells | z-score and thresholds are code, shown with the baseline and the observation | 🟢 no model at all; needs history depth |
+| 4 | **Camera triage** | a vision model looks at a TD camera frame and flags flooding / congestion / incident | the frame and camera name are shown, the flag is labelled estimated with a confidence, never a count | 🟡 cost per frame; false positives; run only near a rain or incident trigger |
+| 5 | **Grounded explanation** | an LLM turns a watchlist trigger or a City Brain insight into two sentences of plain language | the facts handed to it are the computed fields; the answer must cite them; label says AI-written | 🟢 cheap; prompt-injection surface kept out of the runtime path |
+| 6 | **Catalogue Q&A** | retrieval over `SOURCES.md`, `ATTRIBUTION.md` and the API docs answers "where can I get live parking data?" | the answer cites the catalogue entry and licence | 🟢 low risk; good for the openness story |
+| 7 | **Cantonese voice brief** | text-to-speech reads the deterministic brief as a 60-second audio summary | the text is the brief; no new claims | 🟢 small cost; TTS vendor already in the stack |
+
+Not in the runtime path: predictive policing, individual risk scores, and any generated number.
+
+Suggested first two: **1 (Ask the map)** and **2 (Event clustering)** — both turn the existing data into something a
+resident can use, both keep numbers in code, and both fit the Cloudflare free allocation.

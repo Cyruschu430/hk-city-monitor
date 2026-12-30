@@ -58,6 +58,13 @@ city brief, `/pulse.json` + MCP worker, lazy Cesium 3D twin, honesty/staleness s
   link). Elevate the newest headline from the publisher's own incident sections (RTHK local, police press releases —
   HTML only, needs a parser) to a breaking slot; classify by the publisher's section, never by an invented keyword
   classifier; link the headline to the map when the text names a district or place.
+  **Impact, not just the headline:** an incident entry should also show what it touches — nearby road closures and
+  special traffic news, transport changes (MTR exits, bus diversions, ferry), the affected area on the map, and a
+  plain "affected area / take care" note. Each impact line keeps its own publisher timestamp; where the link is an
+  inference (incident → nearby roads), label it as estimated, never present it as the publisher's statement.
+- **Mobile app (after the current backlog is done).** A phone-first surface — PWA first (installable, push for
+  watchlist/breaking alerts, offline last-known), native shell only if the PWA cannot do the job. Needs the mobile
+  layout item above and a notification permission design.
 - **Social media monitoring (Threads, X, ...).** Research spike first: X's free API tier cannot search, so budget or
   drop it; Threads/Instagram APIs are largely own-account only; public web scraping breaks their terms and the
   project's honest-source rule. Ship only sources with a legitimate, documented read path.

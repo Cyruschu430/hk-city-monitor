@@ -91,6 +91,12 @@ What to store per camera per sweep: vehicle count by class, frame time (the came
 and the HTTP status. 1,013 rows × 24 = ~24k rows a day, a few MB — a day of counts gives a diurnal curve per
 camera ("this junction shows 8–12 vehicles at 08:00") and a baseline for anomaly flags. No images stored.
 
+**Decision (deferred, 2026-12-30):** when this is built, the hourly sweep runs on the Oracle A1 VM (Always Free, 2 OCPU /
+12GB, already hosting several small services) with `nice -n 19`, one thread, and the frames spread across the hour
+(one camera every ~3.5 s) so it is a steady ~7% of one core instead of a burst; Cloudflare keeps the cron trigger,
+storage (R2/KV) and public read path. Cloudflare Workers AI has no YOLO/DETR model and a 10ms CPU limit on the free
+plan, so the inference cannot live there.
+
 ## More AI candidates (fun to build, useful to residents)
 
 - **Data-quality agent** — a scheduled agent watches the source registry, notices a feed that died or changed

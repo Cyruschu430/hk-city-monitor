@@ -1,60 +1,275 @@
 <!doctype html>
-<html lang="zh-HK">
+<html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-<meta http-equiv="Pragma" content="no-cache" />
-<meta http-equiv="Expires" content="0" />
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>HK City Monitor · 香港城市監察</title>
-<!-- Inline favicon: a request for /favicon.ico that 404s shows up as a console
-     error in every verification run and trains people to ignore red text. -->
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2305070d'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%2322d3ee' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%2322d3ee'/%3E%3C/svg%3E">
-<meta name="description" content="香港本土實時情況儀表板 — 全部數據來自香港官方開放數據，每個數字可溯源。開源專案，非政府系統。">
-<script>
-/* Pre-paint theme. Applying it from main.ts paints the dark default first, so a
-   light-theme user sees a black flash on every load. Four lines here remove
-   that; src/lib/theme.ts reads the same key and re-applies it once the app is
-   up (belt and braces, and it keeps the OS listener in one place). */
-try{var t=localStorage.getItem("hkcm.theme")||"system";
-document.documentElement.dataset.theme=(t==="light"||(t==="system"&&!matchMedia("(prefers-color-scheme: dark)").matches))?"light":"dark";}catch(e){}
-</script>
-<script src="/sw-register.js" defer></script>
-  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
-  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-  <!-- PWA: installable, standalone (no browser chrome), splash + icon on the
-       home screen. /data/*.json is never cached by sw.js — live snapshots
-       must not be served stale. -->
-  <link rel="manifest" href="/manifest.webmanifest" />
-  <meta name="theme-color" content="#05070d" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>HK City Monitor · 香港城市監察 — Hong Kong Situational-Awareness Dashboard</title>
+<meta name="description" content="Hong Kong situational-awareness dashboard consolidating 210 public data sources across 10 scenario modes and 42 panels on one live map. Open source (AGPL-3.0-only); every figure traceable to its publisher." />
+<link rel="canonical" href="https://hkcm.cyruschu.com/" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2305070d'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%2322d3ee' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%2322d3ee'/%3E%3C/svg%3E" />
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<meta name="theme-color" content="#05070d" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="HK City Monitor" />
+<meta property="og:url" content="https://hkcm.cyruschu.com/" />
+<meta property="og:title" content="HK City Monitor · 香港城市監察 — Hong Kong Situational-Awareness Dashboard" />
+<meta property="og:description" content="Hong Kong situational-awareness dashboard consolidating 210 public data sources across 10 scenario modes and 42 panels on one live map. Open source (AGPL-3.0-only); every figure traceable to its publisher." />
+<meta property="og:image" content="https://hkcm.cyruschu.com/og-image.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:locale" content="en_HK" />
+<meta property="og:locale:alternate" content="zh_HK" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="HK City Monitor · 香港城市監察 — Hong Kong Situational-Awareness Dashboard" />
+<meta name="twitter:description" content="Hong Kong situational-awareness dashboard consolidating 210 public data sources across 10 scenario modes and 42 panels on one live map. Open source (AGPL-3.0-only); every figure traceable to its publisher." />
+<meta name="twitter:image" content="https://hkcm.cyruschu.com/og-image.png" />
+<link rel="stylesheet" href="/landing.css" />
+<script>if(location.hash&&location.hash.length>1){location.replace("/dashboard"+location.search+location.hash);}else if(/(?:^|[?&])(view|layout|mesh|lat|lon|z|layers|tab|district|scope|mode)=/.test(location.search)){location.replace("/dashboard"+location.search);}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"HK City Monitor","alternateName":"香港城市監察","applicationCategory":"UtilitiesApplication","operatingSystem":"Web","url":"https://hkcm.cyruschu.com/","installUrl":"https://hkcm.cyruschu.com/dashboard","description":"Hong Kong situational-awareness dashboard consolidating live weather, traffic, border crossings, health, aviation, marine and civic open data on one map, with every figure traceable to its official publisher.","license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"HKD"},"author":{"@type":"Person","name":"Cyrus Chu"},"codeRepository":"https://github.com/Cyruschu430/hk-city-monitor","screenshot":"https://hkcm.cyruschu.com/brand/dashboard-preview.jpg","image":"https://hkcm.cyruschu.com/og-image.png"}</script>
 </head>
 <body>
-<header id="statusbar"></header>
-<div id="ticker" hidden></div>
-<main id="layout">
-  <div id="mapWrap">
-    <div id="map" role="application" aria-label="map"></div>
-    <!-- Instrument placard, not a page title: World Monitor's map face is
-         headed by WHAT you are looking at and WHEN, in the same letter-spaced
-         register as a panel铭牌. The status bar above answers "is the system
-         healthy"; this answers "what am I looking at, as of when". -->
-    <div id="mapHead" aria-hidden="true">
-      <span class="mh-scope" data-tc="香港實時情況" data-en="HONG KONG LIVE">香港實時情況</span>
-      <span class="mh-clock"></span>
+<header class="topbar">
+  <a class="brand-link" href="/">
+    <img class="brand-icon" src="/icon-192.png" alt="" width="24" height="24" />
+    <span class="brand-name">HK CITY MONITOR</span>
+    <span class="brand-sub">香港城市監察</span>
+  </a>
+  <nav class="topnav" aria-label="Primary">
+    <a class="nav-link" href="/sources/"><span class="t-en">Sources</span><span class="t-tc">數據來源</span></a>
+    <a class="nav-link" href="/about/"><span class="t-en">About</span><span class="t-tc">關於</span></a>
+    <div class="lang-switch" role="group" aria-label="Language">
+      <button type="button" data-set-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-set-lang="tc" aria-pressed="false">繁中</button>
     </div>
-    <div id="mapHud"></div>
+    <a class="nav-cta" href="/dashboard"><span class="t-en">Live Map</span><span class="t-tc">即時地圖</span></a>
+  </nav>
+</header>
+<main>
+  <!-- 1. H1 + one-sentence definition -->
+  <div class="wrap hero">
+    <p class="eyebrow">HK CITY MONITOR · 香港城市監察</p>
+    <h1><span class="t-en">Hong Kong situational-awareness dashboard on one live map</span><span class="t-tc t-tc-block">香港實時情況儀表板——匯聚全港開放數據於單一地圖</span></h1>
+    <p class="lede"><span class="t-en">HK City Monitor is an open-source Hong Kong situational-awareness dashboard bringing live weather, traffic, border crossings, health, aviation, marine and civic data onto one map, with every figure traceable to its official publisher.</span><span class="t-tc t-tc-block">HK City Monitor（香港城市監察）是一個開源香港實時情況儀表板，於單一地圖整合實時天氣、交通、出入境口岸、醫療、航空、海事及民生開放數據，每個數字均可溯源至原始發佈機構。</span></p>
+    <div class="actions">
+      <a class="btn btn-primary" href="/dashboard"><span class="t-en">Open the live map</span><span class="t-tc">開啟即時地圖</span></a>
+      <a class="btn btn-ghost" href="/sources/"><span class="t-en">Browse source catalogue</span><span class="t-tc">瀏覽數據來源目錄</span></a>
+    </div>
   </div>
-  <aside id="panelCol">
-    <nav id="panelTabs" aria-label="categories" hidden></nav>
-    <div id="panelRestore" hidden></div>
-    <div id="panels" aria-label="panels"></div>
-  </aside>
+
+  <!-- 2. Registry-counted numbers -->
+  <div class="wrap">
+    <div class="stats" role="list" aria-label="Registry totals">
+      <div class="stat" role="listitem"><span class="n mono">210</span><span class="l">data sources</span><span class="l t-tc">公開資料源</span></div>
+      <div class="stat" role="listitem"><span class="n mono">10</span><span class="l">modes</span><span class="l t-tc">情境模式</span></div>
+      <div class="stat" role="listitem"><span class="n mono">42</span><span class="l">panels</span><span class="l t-tc">資訊面板</span></div>
+      <div class="stat" role="listitem"><span class="n mono">28</span><span class="l">map layers</span><span class="l t-tc">地圖圖層</span></div>
+      <div class="stat" role="listitem"><span class="n n-sm mono"><span class="t-en">1 min – daily</span><span class="t-tc">1 分鐘至每日</span></span><span class="l"><span class="t-en">refresh cadence</span><span class="t-tc">更新頻率</span></span></div>
+    </div>
+  </div>
+
+  <!-- 3. Ten scenario-mode cards -->
+  <div class="wrap">
+    <section aria-labelledby="modes-heading">
+      <p class="sec-label"><span class="t-en">Scenario Modes</span><span class="t-tc">情境模式</span></p>
+      <h2 id="modes-heading"><span class="t-en">10 modes, each answering one concrete question</span><span class="t-tc t-tc-block">10 個情境模式，各自解答一項具體問題</span></h2>
+      <p><span class="t-en">The same map and the same 210 sources, organised into focused views so the dashboard answers a specific question instead of showing everything at once.</span><span class="t-tc t-tc-block">以同一地圖與同一套 210 個公開資料源，按實際需要重新編排面板與圖層，直接回應特定情境問題。</span></p>
+      <div class="mode-grid">
+      <article class="mode-card">
+        <div>
+          <h3 class="mode-title"><span class="t-en">Typhoon Mode</span><span class="t-tc">颱風模式</span></h3>
+          <p class="mode-q"><span class="t-en">Will signal 8 be hoisted, and will my flight leave tomorrow?</span><span class="t-tc t-tc-block">會否發出八號烈風或暴風信號？明日航班能否如期起飛？</span></p>
+        </div>
+        <div class="mode-links">
+          <a href="/modes/typhoon/"><span class="t-en">Mode details</span><span class="t-tc">查看模式詳情</span></a>
+          <a class="open-map" href="/dashboard#typhoon"><span class="t-en">Open in map →</span><span class="t-tc">於地圖開啟 →</span></a>
+        </div>
+      </article>
+      <article class="mode-card">
+        <div>
+          <h3 class="mode-title"><span class="t-en">Border Crossing Mode</span><span class="t-tc">口岸模式</span></h3>
+          <p class="mode-q"><span class="t-en">How long is the queue at the control point right now?</span><span class="t-tc t-tc-block">各出入境管制站現時輪候時間為多久？</span></p>
+        </div>
+        <div class="mode-links">
+          <a href="/modes/border/"><span class="t-en">Mode details</span><span class="t-tc">查看模式詳情</span></a>
+          <a class="open-map" href="/dashboard#border"><span class="t-en">Open in map →</span><span class="t-tc">於地圖開啟 →</span></a>
+        </div>
+      </article>
+      <article class="mode-card">
+        <div>
+          <h3 class="mode-title"><span class="t-en">Water Suspension Mode</span><span class="t-tc">停水模式</span></h3>
+          <p class="mode-q"><span class="t-en">Is my district under a water suspension, and when does it end?</span><span class="t-tc t-tc-block">所屬地區是否正在停水？預計何時恢復供水？</span></p>
+        </div>
+        <div class="mode-links">
+          <a href="/modes/water_supply/"><span class="t-en">Mode details</span><span class="t-tc">查看模式詳情</span></a>
+          <a class="open-map" href="/dashboard#water_supply"><span class="t-en">Open in map →</span><span class="t-tc">於地圖開啟 →</span></a>
+        </div>
+      </article>
+      <article class="mode-card">
+        <div>
+          <h3 class="mode-title"><span class="t-en">Weather Mode</span><span class="t-tc">天氣模式</span></h3>
+          <p class="mode-q"><span class="t-en">Will it rain today, and do I need an umbrella?</span><span class="t-tc t-tc-block">今日會否降雨？外出是否需要攜帶雨具？</span></p>
+        </div>
+        <div class="mode-links">
+          <a href="/modes/weather/"><span class="t-en">Mode details</span><span class="t-tc">查看模式詳情</span></a>
+          <a class="open-map" href="/dashboard#weather"><span class="t-en">Open in map →</span><span class="t-tc">於地圖開啟 →</span></a>
+        </div>
+      </article>
+      <article class="mode-card">
+        <div>
+          <h3 class="mode-title"><span class="t-en">Traffic Mode</span><span class="t-tc">交通模式</span></h3>
+          <p class="mode-q"><span class="t-en">Which road is jammed, and when is the next train?</span><span class="t-tc t-tc-block">現時哪些道路擠塞？下一班列車何時到達？</span></p>
+        </div>
+        <div class="mode-links">
+          <a href="/modes/traffic/"><span class="t-en">Mode details</span><span class="t-tc">查看模式詳情</span></a>
+          <a class="open-map" href="/dashboard#traffic"><span class="t-en">Open in map →</span><span class="t-tc">於地圖開啟 →</span></a>
+        </div>
+      </article>
+      <article class="mode-card">
+        <div>
+          <h3 class="mode-title"><span class="t-en">Drone Mode</span><span class="t-tc">無人機模式</span></h3>
+          <p class="mode-q"><span class="t-en">Can I fly now, where is it windy, and where is it banned?</span><span class="t-tc t-tc-block">現時是否適合放飛無人機？哪些地區風勢較強或屬禁飛區？</span></p>
+        </div>
+        <div class="mode-links">
+          <a href="/modes/drone/"><span class="t-en">Mode details</span><span class="t-tc">查看模式詳情</span></a>
+          <a class="open-map" href="/dashboard#drone"><span class="t-en">Open in map →</span><span class="t-tc">於地圖開啟 →</span></a>
+        </div>
+      </article>
+      <article class="mode-card">
+        <div>
+          <h3 class="mode-title"><span class="t-en">Freight Mode</span><span class="t-tc">貨運模式</span></h3>
+          <p class="mode-q"><span class="t-en">Is freight and logistics moving right now?</span><span class="t-tc t-tc-block">本港貨運及物流運作現時是否順暢？</span></p>
+        </div>
+        <div class="mode-links">
+          <a href="/modes/freight/"><span class="t-en">Mode details</span><span class="t-tc">查看模式詳情</span></a>
+          <a class="open-map" href="/dashboard#freight"><span class="t-en">Open in map →</span><span class="t-tc">於地圖開啟 →</span></a>
+        </div>
+      </article>
+      <article class="mode-card">
+        <div>
+          <h3 class="mode-title"><span class="t-en">Health Mode</span><span class="t-tc">醫療模式</span></h3>
+          <p class="mode-q"><span class="t-en">How long is the A&amp;E wait, and where is the nearest AED?</span><span class="t-tc t-tc-block">各公立醫院急症室輪候時間為多久？最近的公眾心臟去顫器（AED）位於何處？</span></p>
+        </div>
+        <div class="mode-links">
+          <a href="/modes/health/"><span class="t-en">Mode details</span><span class="t-tc">查看模式詳情</span></a>
+          <a class="open-map" href="/dashboard#health"><span class="t-en">Open in map →</span><span class="t-tc">於地圖開啟 →</span></a>
+        </div>
+      </article>
+      <article class="mode-card">
+        <div>
+          <h3 class="mode-title"><span class="t-en">Civic Mode</span><span class="t-tc">民生模式</span></h3>
+          <p class="mode-q"><span class="t-en">Any water suspension, parking or bad air in my district?</span><span class="t-tc t-tc-block">所屬地區是否有停水通知、車位空缺或空氣質素轉差？</span></p>
+        </div>
+        <div class="mode-links">
+          <a href="/modes/civic/"><span class="t-en">Mode details</span><span class="t-tc">查看模式詳情</span></a>
+          <a class="open-map" href="/dashboard#civic"><span class="t-en">Open in map →</span><span class="t-tc">於地圖開啟 →</span></a>
+        </div>
+      </article>
+      <article class="mode-card">
+        <div>
+          <h3 class="mode-title"><span class="t-en">Live Mode</span><span class="t-tc">直擊模式</span></h3>
+          <p class="mode-q"><span class="t-en">What is happening in Hong Kong right now?</span><span class="t-tc t-tc-block">香港此刻正在發生甚麼情況？</span></p>
+        </div>
+        <div class="mode-links">
+          <a href="/modes/live/"><span class="t-en">Mode details</span><span class="t-tc">查看模式詳情</span></a>
+          <a class="open-map" href="/dashboard#live"><span class="t-en">Open in map →</span><span class="t-tc">於地圖開啟 →</span></a>
+        </div>
+      </article>
+      </div>
+    </section>
+
+    <!-- 4. One real screenshot of the live v2 dashboard -->
+    <section aria-labelledby="preview-heading">
+      <p class="sec-label"><span class="t-en">Live Dashboard Preview</span><span class="t-tc">實時儀表板畫面</span></p>
+      <h2 id="preview-heading"><span class="t-en">Real observations on one map — no mockups, no synthetic readings</span><span class="t-tc t-tc-block">單一地圖呈現真實觀測數據——絕無模擬畫面或虛構讀數</span></h2>
+      <figure class="preview-fig">
+        <img
+          src="/brand/dashboard-preview.jpg"
+          width="1920"
+          height="1080"
+          alt="Screenshot of the live HK City Monitor v2 dashboard showing Victoria Harbour 3D vector buildings, live Transport Department road speeds, aircraft and vessel counts, city brief and public camera panels with publisher timestamps."
+        />
+        <figcaption><span class="t-en">Captured directly from the live HK City Monitor v2 build: 3D vector skyline over Victoria Harbour, live Transport Department road speeds, ADS-B aircraft and AIS vessel readouts, and publisher-timestamped open-data panels. Basemap: Powered by Esri; Map &amp; 3D data from Lands Department (LandsD).</span><span class="t-tc t-tc-block">直接擷取自 HK City Monitor v2 實時建置版本：維多利亞港三維向量建築底圖、運輸署實時道路車速、ADS-B 航機與 AIS 船隻讀數，以及附有發佈時間戳的開放數據面板。底圖：Powered by Esri；地圖及三維數據由地政總署提供。</span></figcaption>
+      </figure>
+    </section>
+
+    <!-- 5. How honesty works -->
+    <section aria-labelledby="honesty-heading">
+      <p class="sec-label"><span class="t-en">How Honesty Works</span><span class="t-tc">數據誠信原則</span></p>
+      <h2 id="honesty-heading"><span class="t-en">Traceable observations, explicit staleness, zero runtime AI</span><span class="t-tc t-tc-block">每項數據均可溯源、如實標示逾期、執行路徑不設人工智能</span></h2>
+      <div class="rules-grid">
+        <div class="rule-card">
+          <h3><span class="t-en">Publisher &amp;amp; timestamp on every figure</span><span class="t-tc">每項數字均標示來源與時間</span></h3>
+          <p><span class="t-en">Every panel displays its publisher name, source link and the publisher&#39;s own observation timestamp in Hong Kong Time.</span><span class="t-tc t-tc-block">每個面板均列明資料發佈機構、原始來源連結及發佈者提供的香港時間觀測時間戳。</span></p>
+        </div>
+        <div class="rule-card">
+          <h3><span class="t-en">Stale and failing sources stay visible</span><span class="t-tc">逾期或失效來源如實顯示</span></h3>
+          <p><span class="t-en">When a feed stops answering or falls past its freshness window, the panel marks it as stale or failing instead of hiding it or faking live data.</span><span class="t-tc t-tc-block">當數據源停止回應或超出更新容忍時限，面板會清楚標示為逾期或未能更新，絕不隱藏或偽裝為即時。</span></p>
+        </div>
+        <div class="rule-card">
+          <h3><span class="t-en">No LLM in the runtime path</span><span class="t-tc">即時執行路徑不設大型語言模型</span></h3>
+          <p><span class="t-en">The browser makes zero AI calls. Alert thresholds and mode triggers run on deterministic rules; the twice-daily city brief is pre-generated offline as a static JSON file.</span><span class="t-tc t-tc-block">瀏覽器端不會呼叫任何語言模型。警示門檻及模式觸發均採用決定性規則引擎；每日兩次的城市簡報則以離線排程預先生成靜態 JSON 檔案。</span></p>
+        </div>
+        <div class="rule-card">
+          <h3><span class="t-en">Independent &amp;amp; non-governmental</span><span class="t-tc">獨立開源、非政府系統</span></h3>
+          <p><span class="t-en">HK City Monitor is an independent open-source project under AGPL-3.0-only, with no user accounts, no cookies and no affiliation with the HKSAR Government.</span><span class="t-tc t-tc-block">HK City Monitor 為採用 AGPL-3.0-only 授權的獨立開源項目，無須帳戶、不設追蹤 Cookie，與香港特別行政區政府並無任何關係。</span></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. CTA -->
+    <section aria-labelledby="cta-heading">
+      <div class="cta-band">
+        <p class="sec-label"><span class="t-en">Get Started</span><span class="t-tc">立即使用</span></p>
+        <h2 id="cta-heading"><span class="t-en">Open the live Hong Kong map</span><span class="t-tc t-tc-block">立即開啟香港實時地圖</span></h2>
+        <p><span class="t-en">Free to use, no sign-up, no tracking. Inspect all 210 public sources or self-host from GitHub.</span><span class="t-tc t-tc-block">免費使用、無須註冊、不設追蹤。歡迎查閱全部 210 個公開資料源，或於 GitHub 自行架設。</span></p>
+        <div class="actions">
+          <a class="btn btn-primary" href="/dashboard"><span class="t-en">Open the live map</span><span class="t-tc">開啟即時地圖</span></a>
+          <a class="btn btn-ghost" href="/sources/"><span class="t-en">Source catalogue</span><span class="t-tc">數據來源目錄</span></a>
+          <a class="btn btn-ghost" href="https://github.com/Cyruschu430/hk-city-monitor" rel="noopener"><span class="t-en">GitHub repository</span><span class="t-tc">GitHub 原始碼</span></a>
+        </div>
+        <p class="cta-note"><span class="t-en">Free · No sign-up · Works in any modern browser</span><span class="t-tc">免費使用 · 無須註冊 · 適用於現代瀏覽器</span></p>
+      </div>
+    </section>
+  </div>
 </main>
-<div id="drawer" hidden></div>
-<script type="module" src="/src/main.ts"></script>
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <h3><span class="t-en">HK City Monitor</span><span class="t-tc">香港城市監察</span></h3>
+        <p><span class="t-en">An independent open-source situational-awareness dashboard for Hong Kong, licensed under AGPL-3.0-only.</span><span class="t-tc t-tc-block">獨立開源香港實時情況儀表板，原始碼採用 AGPL-3.0-only 授權條款。</span></p>
+        <p><span class="t-en">Not affiliated with, endorsed by, or part of the Government of the Hong Kong Special Administrative Region.</span><span class="t-tc t-tc-block">本項目並非官方系統，與香港特別行政區政府並無任何從屬、合作或認可關係。</span></p>
+      </div>
+      <div>
+        <h3><span class="t-en">Explore</span><span class="t-tc">瀏覽</span></h3>
+        <ul class="foot-links">
+          <li><a href="/dashboard"><span class="t-en">Open the live map (/dashboard)</span><span class="t-tc">開啟即時地圖（/dashboard）</span></a></li>
+          <li><a href="/sources/"><span class="t-en">Source catalogue (/sources/)</span><span class="t-tc">公開數據來源目錄（/sources/）</span></a></li>
+          <li><a href="/about/"><span class="t-en">About &amp;amp; principles (/about/)</span><span class="t-tc">關於與工程原則（/about/）</span></a></li>
+          <li><a href="/guide.html"><span class="t-en">User guide</span><span class="t-tc">使用指南</span></a></li>
+        </ul>
+      </div>
+      <div>
+        <h3><span class="t-en">Licensing &amp;amp; Attribution</span><span class="t-tc">授權與鳴謝</span></h3>
+        <ul class="foot-links">
+          <li><a href="https://github.com/Cyruschu430/hk-city-monitor/blob/master/LICENSE" rel="noopener">AGPL-3.0-only (LICENSE)</a></li>
+          <li><a href="https://github.com/Cyruschu430/hk-city-monitor/blob/master/ATTRIBUTION.md" rel="noopener"><span class="t-en">Publisher attribution (ATTRIBUTION.md)</span><span class="t-tc">發佈機構鳴謝清單（ATTRIBUTION.md）</span></a></li>
+          <li><a href="https://github.com/Cyruschu430/hk-city-monitor" rel="noopener">GitHub · Cyruschu430/hk-city-monitor</a></li>
+          <li><a href="/llms.txt">llms.txt</a> · <a href="/index.md">index.md</a> · <a href="/sitemap.xml">sitemap.xml</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-meta">
+      <span>AGPL-3.0-only</span>
+      <span>Powered by Esri (World Basemap &amp; Imagery)</span>
+      <span><span class="t-en">Map &amp;amp; 3D data from Lands Department (LandsD)</span><span class="t-tc">地圖及三維數據由地政總署提供</span></span>
+      <span><span class="t-en">Not affiliated with the HKSAR Government</span><span class="t-tc">非香港特別行政區政府系統</span></span>
+    </div>
+  </div>
+</footer>
+<script src="/landing.js" defer></script>
 </body>
 </html>

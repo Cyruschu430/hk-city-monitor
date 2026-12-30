@@ -6,7 +6,7 @@ const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, lo
 const bad = [], errs = [];
 page.on("console", (m) => { if (m.type() === "error") errs.push(m.text().slice(0, 160)); });
 page.on("response", (r) => { if (r.status() >= 400) bad.push(`HTTP ${r.status()} ${r.url().slice(0, 90)}`); });
-await page.goto("http://localhost:4173/", { waitUntil: "domcontentloaded" });
+await page.goto(process.env.HKCM_URL ?? process.env.BASE ?? "http://localhost:4173/dashboard", { waitUntil: "domcontentloaded" });
 try { await page.waitForFunction(() => document.body.dataset.ready === "1", null, { timeout: 45000 }); } catch {}
 await page.waitForTimeout(20000);
 console.log(JSON.stringify(await page.evaluate(() => {

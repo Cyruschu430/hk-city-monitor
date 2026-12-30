@@ -1,0 +1,39 @@
+# HK City Monitor
+
+> Open-source Hong Kong situational-awareness dashboard consolidating live weather, traffic, border crossings, health, aviation, marine and civic open data on one map, with every figure traceable to its official publisher.
+
+## Key Facts
+
+- Live dashboard: https://hkcm.cyruschu.com/dashboard
+- Source catalogue: https://hkcm.cyruschu.com/sources/
+- About & attribution: https://hkcm.cyruschu.com/about/
+- Repository: https://github.com/Cyruschu430/hk-city-monitor
+- Licence: AGPL-3.0-only
+- Registry totals: 210 data sources, 10 modes, 42 panels, 28 map layers
+- Affiliation: Independent open-source project; not affiliated with the HKSAR Government
+
+## How Honesty Works
+
+- Every figure carries its publisher name and publisher timestamp (HKT).
+- Sources that stop answering or fall past their freshness window are shown as stale or failing, never hidden or fabricated.
+- No LLM in the runtime path. Alert thresholds and mode triggers are deterministic; the twice-daily city brief is pre-generated offline as a static JSON file.
+- No user accounts, no tracking cookies, no personal-data collection.
+
+## Scenario Modes
+
+- [Typhoon Mode (颱風模式)](https://hkcm.cyruschu.com/modes/typhoon/): Will signal 8 be hoisted, and will my flight leave tomorrow? (Live map: https://hkcm.cyruschu.com/dashboard#typhoon)
+- [Border Crossing Mode (口岸模式)](https://hkcm.cyruschu.com/modes/border/): How long is the queue at the control point right now? (Live map: https://hkcm.cyruschu.com/dashboard#border)
+- [Water Suspension Mode (停水模式)](https://hkcm.cyruschu.com/modes/water_supply/): Is my district under a water suspension, and when does it end? (Live map: https://hkcm.cyruschu.com/dashboard#water_supply)
+- [Weather Mode (天氣模式)](https://hkcm.cyruschu.com/modes/weather/): Will it rain today, and do I need an umbrella? (Live map: https://hkcm.cyruschu.com/dashboard#weather)
+- [Traffic Mode (交通模式)](https://hkcm.cyruschu.com/modes/traffic/): Which road is jammed, and when is the next train? (Live map: https://hkcm.cyruschu.com/dashboard#traffic)
+- [Drone Mode (無人機模式)](https://hkcm.cyruschu.com/modes/drone/): Can I fly now, where is it windy, and where is it banned? (Live map: https://hkcm.cyruschu.com/dashboard#drone)
+- [Freight Mode (貨運模式)](https://hkcm.cyruschu.com/modes/freight/): Is freight and logistics moving right now? (Live map: https://hkcm.cyruschu.com/dashboard#freight)
+- [Health Mode (醫療模式)](https://hkcm.cyruschu.com/modes/health/): How long is the A&E wait, and where is the nearest AED? (Live map: https://hkcm.cyruschu.com/dashboard#health)
+- [Civic Mode (民生模式)](https://hkcm.cyruschu.com/modes/civic/): Any water suspension, parking or bad air in my district? (Live map: https://hkcm.cyruschu.com/dashboard#civic)
+- [Live Mode (直擊模式)](https://hkcm.cyruschu.com/modes/live/): What is happening in Hong Kong right now? (Live map: https://hkcm.cyruschu.com/dashboard#live)
+
+## Machine-Readable Pages
+
+- [Landing page (Markdown)](https://hkcm.cyruschu.com/index.md)
+- [XML Sitemap](https://hkcm.cyruschu.com/sitemap.xml)
+- [Source catalogue](https://hkcm.cyruschu.com/sources/)

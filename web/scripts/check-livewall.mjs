@@ -14,7 +14,7 @@ page.on("console", (m) => { if (m.type() === "error") errs.push(m.text().slice(0
 page.on("requestfailed", (r) => bad.push(r.url().slice(0, 120)));
 page.on("response", (r) => { if (r.status() >= 400) bad.push(`HTTP ${r.status()} ${r.url().slice(0, 110)}`); });
 
-await page.goto("http://localhost:4173/", { waitUntil: "domcontentloaded" });
+await page.goto(process.env.HKCM_URL ?? process.env.BASE ?? "http://localhost:4173/dashboard", { waitUntil: "domcontentloaded" });
 try { await page.waitForFunction(() => document.body.dataset.ready === "1", null, { timeout: 45000 }); } catch {}
 await page.waitForTimeout(18000);
 

@@ -21,7 +21,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-DOCS = ("README.md", "SELF_HOSTING.md", "TECH_SPEC.md", "docs/index.html")
+DOCS = (
+    "README.md",
+    "SELF_HOSTING.md",
+    "TECH_SPEC.md",
+    "docs/index.html",
+    "web/index.html",
+    "web/public/sources/index.html",
+    "web/public/about/index.html",
+    "web/public/llms.txt",
+    "web/public/index.md",
+)
 
 # What each word in the prose is claiming. Keys are the singular forms.
 CLAIMED = {

@@ -14,7 +14,7 @@ import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const base = process.argv.find((a) => a.startsWith("http")) ?? (process.env.HKCM_URL ?? process.env.BASE ?? "http://localhost:4173/");
+const base = process.argv.find((a) => a.startsWith("http")) ?? (process.env.HKCM_URL ?? process.env.BASE ?? "http://localhost:4173/dashboard");
 const headed = process.argv.includes("--headed");
 const exe = browserExe();
 const outDir = join(dirname(fileURLToPath(import.meta.url)), "..", "test", "artifacts");

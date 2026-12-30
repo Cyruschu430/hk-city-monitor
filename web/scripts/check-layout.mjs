@@ -18,7 +18,7 @@ import { join } from "node:path";
 // looks like a broken test rather than a broken product. Zero errors that survive a crash.
 const problems = [];
 
-const BASE = process.env.HKCM_URL ?? (process.env.HKCM_URL ?? process.env.BASE ?? "http://localhost:4173/");
+const BASE = process.env.HKCM_URL ?? (process.env.HKCM_URL ?? process.env.BASE ?? "http://localhost:4173/dashboard");
 const exe = browserExe();
 
 const browser = await chromium.launch({ executablePath: exe, headless: true });

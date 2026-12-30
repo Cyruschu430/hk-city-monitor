@@ -6,8 +6,9 @@
   "description": "HK City Monitor v0.2 front end — Vite + TypeScript (strict), MapLibre + deck.gl, config-driven panels.",
   "scripts": {
     "sync:data": "node scripts/sync-data.mjs",
-    "predev": "node scripts/sync-data.mjs",
-    "prebuild": "node scripts/sync-data.mjs",
+    "build:landing": "node ../scripts/build_landing.mjs",
+    "predev": "node scripts/sync-data.mjs && node ../scripts/build_landing.mjs",
+    "prebuild": "node scripts/sync-data.mjs && node ../scripts/build_landing.mjs",
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "build": "vite build",

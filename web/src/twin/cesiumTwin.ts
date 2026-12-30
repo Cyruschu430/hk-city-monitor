@@ -25,6 +25,14 @@ import type { LivingAtlasSnapshot } from "../lib/livingAtlas.ts";
 import { addHkWater, type HkWaterHandle } from "./hkWater.ts";
 import { createHkTerrainProvider, WORLD_TERRAIN_URL } from "./hkTerrain.ts";
 import { createTrafficFlow3d } from "./trafficFlow3d.ts";
+import {
+  incidentPulseState,
+  makeBusMonitorIcon,
+  makeIncidentGlowIcon,
+  makeMtrMonitorIcon,
+  parseBusTitle,
+  parseMtrLineCode,
+} from "./transitIcons.ts";
 
 export interface Transit3dVehicle {
   id: string;
@@ -39,6 +47,9 @@ export interface Transit3dVehicle {
   gradeLabel?: string;
   roadName?: string;
   snapped?: boolean;
+  operator?: string;
+  route?: string;
+  lineCode?: string;
 }
 
 export interface CesiumTwinHandle {
@@ -329,18 +340,23 @@ export async function mountCesiumTwin(
         color: Cesium.Color.fromCssColorString(lightColor),
         intensity: currentMesh === "thermal" ? 2.15 : 2.6,
       });
-    } else if (isHkDaytime) {
-      viewer.scene.globe.enableLighting = true;
-      viewer.scene.light = new Cesium.SunLight({
-        color: Cesium.Color.fromCssColorString("#fffbeb"),
-        intensity: 2.4,
-      });
     } else {
+      // Photorealistic default: keep Hong Kong's green mountains and harbour waters crisp & clearly lit
+      // regardless of viewing hour (high-elevation SE daylight directional sun).
+      const dayEl = Cesium.Math.toRadians(52);
+      const dayAz = Cesium.Math.toRadians(isHkDaytime ? ((hktHours - 6) / 24) * 360 : 135);
+      const dayLocal = new Cesium.Cartesian3(
+        -Math.cos(dayEl) * Math.cos(dayAz),
+        -Math.cos(dayEl) * Math.sin(dayAz),
+        -Math.sin(dayEl),
+      );
+      const dayDir = Cesium.Matrix4.multiplyByPointAsVector(enu, dayLocal, new Cesium.Cartesian3());
+      Cesium.Cartesian3.normalize(dayDir, dayDir);
       viewer.scene.globe.enableLighting = false;
       viewer.scene.light = new Cesium.DirectionalLight({
-        direction: worldDir,
-        color: Cesium.Color.fromCssColorString("#dbeafe"),
-        intensity: 2.15,
+        direction: dayDir,
+        color: Cesium.Color.fromCssColorString("#fffdf6"),
+        intensity: 2.35,
       });
     }
   };
@@ -351,8 +367,8 @@ export async function mountCesiumTwin(
   const ferryFairwaySource = new Cesium.CustomDataSource("ferry-fairways-3d");
   const ferrySource = new Cesium.CustomDataSource("ferries-glb-3d");
   const aircraftSource = new Cesium.CustomDataSource("aircraft-glb-3d");
-  const trainSource = new Cesium.CustomDataSource("trains-glb-3d");
-  const busSource = new Cesium.CustomDataSource("buses-glb-3d");
+  const trainSource = new Cesium.CustomDataSource("trains-monitor-2d");
+  const busSource = new Cesium.CustomDataSource("buses-monitor-2d");
   const lockVectorSource = new Cesium.CustomDataSource("asset-lock-3d");
   const frustumSource = new Cesium.CustomDataSource("camera-frustum-3d");
   const camWallSource = new Cesium.CustomDataSource("cameras-3d-billboards");
@@ -484,6 +500,13 @@ export async function mountCesiumTwin(
       baseImageryLayer.brightness = 0.44;
       baseImageryLayer.contrast = 1.28;
       baseImageryLayer.saturation = 0.48;
+      viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#011222");
+      viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#010a14");
+      if (viewer.scene.skyAtmosphere) {
+        viewer.scene.skyAtmosphere.hueShift = -0.06;
+        viewer.scene.skyAtmosphere.saturationShift = 0.15;
+        viewer.scene.skyAtmosphere.brightnessShift = -0.18;
+      }
       if (buildingTileset) {
         buildingTileset.style = undefined;
         buildingTileset.customShader = novaBuildingShader;
@@ -493,6 +516,13 @@ export async function mountCesiumTwin(
       baseImageryLayer.brightness = 0.26;
       baseImageryLayer.contrast = 1.35;
       baseImageryLayer.saturation = 0.18;
+      viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#07081a");
+      viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#050614");
+      if (viewer.scene.skyAtmosphere) {
+        viewer.scene.skyAtmosphere.hueShift = -0.12;
+        viewer.scene.skyAtmosphere.saturationShift = 0.1;
+        viewer.scene.skyAtmosphere.brightnessShift = -0.25;
+      }
       if (buildingTileset) {
         buildingTileset.customShader = undefined;
         buildingTileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#818cf8', 0.74)" });
@@ -502,25 +532,40 @@ export async function mountCesiumTwin(
       baseImageryLayer.brightness = 0.22;
       baseImageryLayer.contrast = 1.48;
       baseImageryLayer.saturation = 0.08;
+      viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#021410");
+      viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#010c09");
+      if (viewer.scene.skyAtmosphere) {
+        viewer.scene.skyAtmosphere.hueShift = 0.12;
+        viewer.scene.skyAtmosphere.saturationShift = 0.08;
+        viewer.scene.skyAtmosphere.brightnessShift = -0.24;
+      }
       if (buildingTileset) {
         buildingTileset.style = undefined;
         buildingTileset.customShader = tacticalBuildingShader;
       }
       if (infraTileset) infraTileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#10b981', 0.95)" });
     } else {
-      const simMs = Date.now() + clockOffsetMin * 60_000;
-      const hktHours = ((new Date(simMs).getUTCHours() + 8) % 24 + 24) % 24;
-      const isDay = hktHours >= 6.5 && hktHours <= 17.75;
-      baseImageryLayer.brightness = isDay ? 0.96 : 0.72;
-      baseImageryLayer.contrast = 1.12;
-      baseImageryLayer.saturation = isDay ? 0.95 : 0.76;
+      // Photorealistic default: full-clarity satellite imagery so Hong Kong mountains and sea read clearly.
+      baseImageryLayer.brightness = 1.04;
+      baseImageryLayer.contrast = 1.06;
+      baseImageryLayer.saturation = 1.08;
+      viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#0c3556");
+      viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#0a2540");
+      if (viewer.scene.skyAtmosphere) {
+        viewer.scene.skyAtmosphere.hueShift = 0.0;
+        viewer.scene.skyAtmosphere.saturationShift = 0.05;
+        viewer.scene.skyAtmosphere.brightnessShift = 0.08;
+      }
       if (buildingTileset) {
         buildingTileset.customShader = undefined;
-        buildingTileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#f8fafc', 0.98)" });
+        buildingTileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#f8fafc', 0.96)" });
       }
-      if (infraTileset) infraTileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#e2e8f0', 0.98)" });
+      if (infraTileset) infraTileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#e2e8f0', 0.96)" });
     }
   };
+
+  // Apply initial visual style immediately so imagery & sky are photorealistic from frame 1.
+  applyVisualStyle(initialMesh);
 
   try {
     const [bldg, infra] = await Promise.all([
@@ -708,22 +753,58 @@ export async function mountCesiumTwin(
     }
   };
 
-  // Pulsing 3D Civic AI City Brain Spatial Incident Beacons
+  // Single per-frame clock shared by all incident pulse CallbackProperties so
+  // semiMajorAxis and semiMinorAxis ALWAYS evaluate identical values within a frame.
+  let frameNowMs = performance.now();
+  const stopPulseClock = viewer.scene.preRender.addEventListener(() => {
+    frameNowMs = performance.now();
+  });
+
+  // Glowing & flashing 3D live incident / event beacons
   const setBrainInsights = (insights: BrainInsight[], focusId: string | null = null) => {
     brainSource.entities.removeAll();
-    for (const ins of insights) {
+    for (let idx = 0; idx < insights.length; idx++) {
+      const ins = insights[idx]!;
       const hex = ins.severity === "critical" ? "#ff3b5c" : ins.severity === "high" ? "#f59e0b" : "#38bdf8";
       const col = Cesium.Color.fromCssColorString(hex);
       const isFocused = ins.id === focusId;
       const gH = groundHeightAt(ins.lon, ins.lat);
       const topH = gH + (isFocused ? 210 : 145);
+      const phaseOffset = idx * 0.9;
+      const glowImg = makeIncidentGlowIcon(hex);
+      const pulseRadiusM = Math.max(160, Math.min(ins.radiusM || 320, isFocused ? 950 : 380));
+      const rippleRadiusProp = new Cesium.CallbackProperty(
+        () => Math.max(10, pulseRadiusM * incidentPulseState(frameNowMs, phaseOffset, isFocused).rippleRadiusRatio),
+        false,
+      );
+
       brainSource.entities.add({
         id: `brain-${ins.id}`,
         name: ins.title.tc,
         position: Cesium.Cartesian3.fromDegrees(ins.lon, ins.lat, topH),
+        billboard: {
+          image: glowImg,
+          width: 44,
+          height: 44,
+          scale: new Cesium.CallbackProperty(
+            () => incidentPulseState(frameNowMs, phaseOffset, isFocused).haloScale,
+            false,
+          ),
+          color: new Cesium.CallbackProperty(
+            () => col.withAlpha(incidentPulseState(frameNowMs, phaseOffset, isFocused).haloAlpha),
+            false,
+          ),
+          disableDepthTestDistance: Number.POSITIVE_INFINITY,
+        },
         point: {
-          pixelSize: isFocused ? 13 : 9,
-          color: col,
+          pixelSize: new Cesium.CallbackProperty(
+            () => incidentPulseState(frameNowMs, phaseOffset, isFocused).corePixelSize,
+            false,
+          ),
+          color: new Cesium.CallbackProperty(() => {
+            const w = incidentPulseState(frameNowMs, phaseOffset, isFocused).wave;
+            return Cesium.Color.lerp(col, Cesium.Color.WHITE, w * 0.55, new Cesium.Color());
+          }, false),
           outlineColor: Cesium.Color.WHITE,
           outlineWidth: 2,
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
@@ -736,18 +817,42 @@ export async function mountCesiumTwin(
           outlineWidth: 3,
           style: Cesium.LabelStyle.FILL_AND_OUTLINE,
           showBackground: true,
-          backgroundColor: col.withAlpha(0.55),
+          backgroundColor: col.withAlpha(0.72),
           backgroundPadding: new Cesium.Cartesian2(6, 3),
-          pixelOffset: new Cesium.Cartesian2(0, -16),
+          pixelOffset: new Cesium.Cartesian2(0, -24),
           distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 28_000),
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
         },
         polyline: {
           positions: Cesium.Cartesian3.fromDegreesArrayHeights([ins.lon, ins.lat, gH + 2, ins.lon, ins.lat, topH]),
-          width: isFocused ? 3 : 2,
-          material: new Cesium.PolylineGlowMaterialProperty({ glowPower: 0.35, color: col }),
+          width: isFocused ? 3.4 : 2.4,
+          material: new Cesium.PolylineGlowMaterialProperty({ glowPower: 0.45, color: col }),
         },
       });
+
+      // Continuously expanding & glowing radar ring around every live incident/event
+      brainSource.entities.add({
+        id: `brain-pulse-${ins.id}`,
+        position: Cesium.Cartesian3.fromDegrees(ins.lon, ins.lat, gH + 4),
+        ellipse: {
+          semiMajorAxis: rippleRadiusProp,
+          semiMinorAxis: rippleRadiusProp,
+          material: new Cesium.ColorMaterialProperty(
+            new Cesium.CallbackProperty(
+              () => col.withAlpha(incidentPulseState(frameNowMs, phaseOffset, isFocused).rippleAlpha * 0.45),
+              false,
+            ),
+          ),
+          outline: true,
+          outlineColor: new Cesium.CallbackProperty(
+            () => col.withAlpha(incidentPulseState(frameNowMs, phaseOffset, isFocused).rippleAlpha),
+            false,
+          ),
+          outlineWidth: 2,
+          classificationType: Cesium.ClassificationType.TERRAIN,
+        },
+      });
+
       if (isFocused || ins.severity === "critical") {
         brainSource.entities.add({
           id: `brain-ring-${ins.id}`,
@@ -1159,38 +1264,46 @@ export async function mountCesiumTwin(
       keep.add(entId);
       const isUg = Boolean(tr.underground);
       const altM = trainElevationM(tr);
-      const pos = Cesium.Cartesian3.fromDegrees(tr.lon, tr.lat, altM);
-      const ori = glbOrientation(pos, tr.bearingDeg, 0);
+      const pos = Cesium.Cartesian3.fromDegrees(tr.lon, tr.lat, altM + 4);
+      const lineCode = parseMtrLineCode(tr.title, tr.lineCode);
+      const iconUrl = makeMtrMonitorIcon(lineCode, isUg);
       const shouldShow = !isUg || undergroundXrayActive;
+      const destText = tr.title.replace(/^[A-Z]{2,4}\s+/, "").trim();
       const existing = trainSource.entities.getById(entId);
       if (existing) {
         existing.position = new Cesium.ConstantPositionProperty(pos);
-        existing.orientation = new Cesium.ConstantProperty(ori);
         existing.show = shouldShow;
+        if (existing.billboard) {
+          existing.billboard.image = new Cesium.ConstantProperty(iconUrl);
+        }
       } else {
         trainSource.entities.add({
           id: entId,
           name: tr.title,
           show: shouldShow,
           position: pos,
-          orientation: ori,
-          model: {
-            uri: "./models/mtr_train.glb",
-            scale: 2.2,
-            minimumPixelSize: 40,
-            maximumScale: 130,
-            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 18_000),
+          billboard: {
+            image: iconUrl,
+            width: 62,
+            height: 29,
+            verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
+            scaleByDistance: new Cesium.NearFarScalar(350, 1.15, 16_000, 0.55),
+            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 22_000),
+            disableDepthTestDistance: 4500,
           },
-          label: {
-            text: isUg ? `🚇 [地下] ${tr.title}` : `🚇 ${tr.title}`,
-            font: "600 10px JetBrains Mono, sans-serif",
-            fillColor: Cesium.Color.fromCssColorString(isUg ? "#67e8f9" : "#fecdd3"),
-            outlineColor: Cesium.Color.BLACK,
-            outlineWidth: 2,
-            style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-            pixelOffset: new Cesium.Cartesian2(0, -18),
-            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 6500),
-          },
+          label: destText
+            ? {
+                text: isUg ? `[地下] ${destText}` : destText,
+                font: "600 10px JetBrains Mono, sans-serif",
+                fillColor: Cesium.Color.fromCssColorString(isUg ? "#67e8f9" : "#f8fafc"),
+                outlineColor: Cesium.Color.BLACK,
+                outlineWidth: 2.5,
+                style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+                pixelOffset: new Cesium.Cartesian2(0, -34),
+                distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 5200),
+                disableDepthTestDistance: 4500,
+              }
+            : undefined,
         });
       }
     }
@@ -1206,34 +1319,28 @@ export async function mountCesiumTwin(
       const entId = `bus-${b.id}`;
       keep.add(entId);
       const gH = groundHeightAt(b.lon, b.lat);
-      const pos = Cesium.Cartesian3.fromDegrees(b.lon, b.lat, gH + 0.5);
-      const ori = glbOrientation(pos, b.bearingDeg, 0);
+      const pos = Cesium.Cartesian3.fromDegrees(b.lon, b.lat, gH + 3.5);
+      const { operator, route } = parseBusTitle(b.title, b.operator, b.route);
+      const iconUrl = makeBusMonitorIcon(operator, route);
       const existing = busSource.entities.getById(entId);
       if (existing) {
         existing.position = new Cesium.ConstantPositionProperty(pos);
-        existing.orientation = new Cesium.ConstantProperty(ori);
+        if (existing.billboard) {
+          existing.billboard.image = new Cesium.ConstantProperty(iconUrl);
+        }
       } else {
         busSource.entities.add({
           id: entId,
           name: b.title,
           position: pos,
-          orientation: ori,
-          model: {
-            uri: "./models/hk_bus.glb",
-            scale: 1.8,
-            minimumPixelSize: 24,
-            maximumScale: 90,
-            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 7500),
-          },
-          label: {
-            text: `🚌 ${b.title}`,
-            font: "600 10px JetBrains Mono, sans-serif",
-            fillColor: Cesium.Color.fromCssColorString("#fde68a"),
-            outlineColor: Cesium.Color.BLACK,
-            outlineWidth: 2,
-            style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-            pixelOffset: new Cesium.Cartesian2(0, -16),
-            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 3500),
+          billboard: {
+            image: iconUrl,
+            width: 66,
+            height: 29,
+            verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
+            scaleByDistance: new Cesium.NearFarScalar(250, 1.1, 9_500, 0.5),
+            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 10_000),
+            disableDepthTestDistance: 3500,
           },
         });
       }
@@ -1472,7 +1579,7 @@ export async function mountCesiumTwin(
       return;
     }
     if (entId.startsWith("brain-")) {
-      const bid = entId.replace(/^brain-(ring-)?/, "");
+      const bid = entId.replace(/^brain-(ring-|pulse-)?/, "");
       onSelectBrainInsight?.(bid);
       return;
     }
@@ -1695,6 +1802,7 @@ export async function mountCesiumTwin(
     lockAsset,
     highlightCamera,
     dispose() {
+      stopPulseClock();
       window.clearTimeout(camRefreshTimer);
       window.clearTimeout(terrainRedrapeTimer);
       pickHandler.destroy();

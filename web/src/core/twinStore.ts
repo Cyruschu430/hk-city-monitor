@@ -167,9 +167,9 @@ export function readInitialTwinState(search = typeof location !== "undefined" ? 
           ? "cinema"
           : "split",
     meshMode:
-      mesh === "tilemodel" || mesh === "thermal" || mesh === "tactical"
+      mesh === "building" || mesh === "thermal" || mesh === "tactical"
         ? mesh
-        : "building",
+        : "tilemodel",
     camera,
     time: { mode: "live", offsetMin: 0 },
     scope: { kind: scopeKind, district: savedDistrict, route: savedRoute, routeLabel: savedRouteLabel },
@@ -190,7 +190,7 @@ export function encodeTwinUrl(state: TwinState, baseHref = location.href): strin
   else url.searchParams.delete("view");
   if (state.layout !== "split") url.searchParams.set("layout", state.layout);
   else url.searchParams.delete("layout");
-  if (state.meshMode !== "building") url.searchParams.set("mesh", state.meshMode);
+  if (state.meshMode !== "tilemodel") url.searchParams.set("mesh", state.meshMode);
   else url.searchParams.delete("mesh");
   url.searchParams.set("lat", state.camera.lat.toFixed(5));
   url.searchParams.set("lon", state.camera.lon.toFixed(5));

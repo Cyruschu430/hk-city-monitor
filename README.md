@@ -6,7 +6,7 @@
 
 [![ci](https://github.com/Cyruschu430/hk-city-monitor/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Cyruschu430/hk-city-monitor/actions/workflows/ci.yml)
 
-[Live deployment](https://hk-city-monitor.pages.dev) · [Data sources](SOURCES.md) · [Attribution](ATTRIBUTION.md) · [Security](SECURITY.md) · [Self-hosting](SELF_HOSTING.md) · [Technical specification](TECH_SPEC.md)
+[Live site](https://hkcm.cyruschu.com) · [Open the dashboard](https://hkcm.cyruschu.com/dashboard) · [Data sources](SOURCES.md) · [Attribution](ATTRIBUTION.md) · [Security](SECURITY.md) · [Self-hosting](SELF_HOSTING.md) · [Technical specification](TECH_SPEC.md)
 
 ---
 
@@ -21,6 +21,8 @@ HK City Monitor is an open-source, browser-based dashboard that consolidates Hon
 The application is fully static. There is no database, no user account and no API key in the shipped bundle. Sources that a browser cannot read directly — because the publisher sends no permissive `Access-Control-Allow-Origin` header — are routed through a single whitelist-limited Cloudflare Worker proxy.
 
 The goal is a *verifiable* picture of the territory: a reader should be able to click any number and reach the government or institutional page it came from.
+
+A public landing site (`/`) introduces the project in English and Traditional Chinese, with one page per scenario mode, a browseable catalogue of every source, and machine-readable entry points (`llms.txt`, `index.md`, `sitemap.xml`). The application itself lives at `/dashboard` and is installable as a PWA.
 
 ## Highlights
 
@@ -43,6 +45,24 @@ The same map and the same 214 sources, rearranged around one concrete question a
 
 Modes are data, not code: `data/verticals.json` decides which modes exist, and which panels and layers each one shows.
 
+### Derived layers, always labelled as estimates
+
+Some useful questions are not answered by any single feed. A small set of **derived layers** combines feeds that are already public and says so on the face of every value:
+
+- **Flood risk (estimated)** — HKO's 0–2 h gridded rainfall nowcast combined with the Drainage Services Department's flooding blackspots and coastal low-lying areas; thresholds are printed next to the number.
+- **Road event chain (estimated)** — TD roadworks matched against measured speed drops on the same road segments.
+- **Typhoon scenario** — an assembly panel that groups warnings, the low-lying list, Marine Department typhoon shelters, ferry ETAs, flights and A&E waits under each publisher's own timestamp.
+
+A derived value is never presented as a publisher's statement: it carries 推算 / Estimated, the inputs it used and the time it was computed. No feed, no value. Specification: [`docs/DERIVED_LAYERS.md`](docs/DERIVED_LAYERS.md).
+
+### A civic City Brain — deterministic, with evidence
+
+The in-app **City Brain** drawer is the civilian counterpart of a "city brain": it does not manage the city, it lets residents read it. Incidents are geocoded and fused with nearby layers by deterministic code (`web/src/lib/spatialBrain.ts`), every recommendation carries evidence chips (source, distance, timestamp) and a link to the map. There is no model in that path. The concept, the limits and the transparency commitments are in [`docs/CITY_BRAIN.md`](docs/CITY_BRAIN.md).
+
+### A public site for every mode and every source
+
+`scripts/build_landing.mjs` generates the landing page, ten `/modes/<id>/` pages, the `/sources/` catalogue (every source, grouped by publisher, with probe status) and `/about/` from the same registries the app uses, so the site, the catalogue and the counts cannot drift apart.
+
 ### ⌘K — jump to anything
 
 Press **Ctrl-K** or **⌘K** to search every mode, every panel and every map camera by name, in the current language, and go straight there. The whole dashboard becomes reachable from the keyboard without learning the layout first.
@@ -59,7 +79,7 @@ A dashboard that shows live numbers is easy to fake. These are the rules this on
 
 1. **No figure without a source.** Every number on screen carries the publisher it came from and that publisher's own timestamp. Nothing is inferred, interpolated or scored; panels show traceable observations only, and a source that has never answered is not shown at all.
 2. **An LLM is banned from the runtime path.** The single exception is the twice-daily city brief: generated off-line, shipped as a static file, forbidden from computing anything, and printed alongside its own model id and inputs.
-3. **A source is working only after a real probe.** `scripts/probe_sources.py` requests every endpoint and regenerates the catalogue from the responses — 160 of 180 reachable at the last run. A declaration in `sources.json` is a hypothesis until the network confirms it.
+3. **A source is working only after a real probe.** `scripts/probe_sources.py` requests every endpoint and regenerates the catalogue from the responses; the latest reachable total is printed at the top of [`SOURCES.md`](SOURCES.md). A declaration in `sources.json` is a hypothesis until the network confirms it.
 4. **The UI is verified in the DOM, never from a screenshot.** Screenshots have misreported this application's layout before, so the browser checks assert on rendered DOM state instead of pixels.
 5. **Withdrawn features are recorded, not deleted.** When a panel or a mode is removed, the registry keeps the reason and the route back, so the same idea is not silently rebuilt a month later.
 6. **The counts in these documents are checked.** `scripts/check_doc_counts.py` compares every figure written into the README, the landing page and the guides against `sources.json`, `data/panels.json`, `data/layers.json` and `data/verticals.json`. A registry change that leaves a stale number in prose fails the build.
@@ -113,23 +133,30 @@ Data is organised into **panels** (individual readouts) that appear in context-s
 
 **Spatial base**
 - CSDI vector layers, address lookup (ALS) and place-name search
-- 3D building models and terrain
+- 3D building models, LandSD 3D tiles and terrain, with a Cesium 3D twin view
+
+**Derived and assembled views (estimated, source-cited)**
+- Flood risk from rainfall nowcast and DSD blackspots / low-lying areas
+- Road events from TD roadworks and measured speed
+- Typhoon scenario panel and Marine Department typhoon shelters
+- City Brain drawer with cross-layer evidence
 
 ## Tech stack
 
 | Layer | Technology |
 |---|---|
 | Front end | TypeScript, Vite 7 |
-| Map rendering | MapLibre GL JS, deck.gl 9 (2D and 3D) |
+| Map rendering | MapLibre GL JS, deck.gl 9 (2D) |
+| 3D twin | CesiumJS 1.148 (lazy-loaded) |
 | Basemap & imagery | Esri ArcGIS Online public services — World Imagery, World Topographic Map, Light Gray Canvas (keyless) |
 | Basemap (Hong Kong) | Lands Department topographic and imagery tiles |
 | 3D tiles | `@loaders.gl/3d-tiles` |
-| Edge proxy | Cloudflare Worker (single, whitelist-limited) |
+| Edge | Cloudflare Worker: whitelist-limited CORS proxy, consolidated `pulse.json`, derived layers and a stateless MCP endpoint ([docs/API.md](docs/API.md)) |
 | Static hosting | Cloudflare Pages |
 | Scheduling | GitHub Actions / host cron (optional live collectors) |
 | Browser tests | Playwright (Chromium) |
 
-There is deliberately no application server, database or ORM. The only server-side component is the edge proxy, which exists solely to add CORS headers and keep any future credentials out of the client.
+There is deliberately no application server, database or ORM. The only server-side component is the Cloudflare Worker, which exists to add CORS headers, consolidate feeds into one snapshot, compute the derived layers and expose the read-only API.
 
 ## Architecture
 
@@ -156,7 +183,8 @@ There is deliberately no application server, database or ORM. The only server-si
 
 ```
 .
-├── web/                    Front-end application (TypeScript + Vite)
+├── web/                    Front-end application (TypeScript + Vite) and public site
+│   ├── public/             Landing site output, icons, manifest, service worker
 │   ├── src/
 │   │   ├── data/           Panel and vertical definitions
 │   │   ├── lib/            Parsers, adapters, formatting, rendering helpers
@@ -164,10 +192,10 @@ There is deliberately no application server, database or ORM. The only server-si
 │   │   ├── styles/         Application CSS
 │   │   └── ui/             Panel and status-bar components
 │   └── test/               Browser checks (Playwright)
-├── worker/                 Cloudflare Worker edge proxy (whitelist + rate limit)
+├── worker/                 Cloudflare Worker: proxy, pulse, derived layers, MCP
 ├── scripts/                Collectors, builders, probes and validators (Python / Node)
 ├── data/                   Static snapshots and generated registries
-├── docs/                   Project landing page (GitHub Pages)
+├── docs/                   Specifications and roadmaps (City Brain, derived layers, API, enhancements)
 ├── sources.json            Source registry — the single source of truth for data sources
 ├── SOURCES.md              Generated source catalogue (do not edit by hand)
 ├── ATTRIBUTION.md          Generated attribution list (do not edit by hand)
@@ -197,14 +225,17 @@ The project follows a spec-driven workflow: sources are validated with a real ne
 ```bash
 cd web
 npm run typecheck        # TypeScript, 0 errors expected
-npm test                 # 5 assertion suites; no browser, no server
-npm run check:all        # 9 checks (needs a preview server on 127.0.0.1:4173)
-cd ..
+TZ=UTC npm test          # 16 assertion suites; no browser, no server
+npm run check:static     # design tokens, encoding, basemap allow-list
+npm run build            # also regenerates the landing site and mode pages
+cd worker
+node test/test-pulse-mcp.mjs && node test/test-road-events.mjs && node test/test-flood-risk.mjs
+cd ../..
 python3 scripts/validate_config.py    # registry: ids, references, panel wiring
 python3 scripts/check_doc_counts.py   # every count in the docs matches a registry
 ```
 
-CI runs the typecheck, the unit tests and both Python validators on every push to `master`; `check:all` additionally exercises the rendered UI and needs a local preview server.
+CI runs the typecheck, the unit tests, the Python validators and the build on every push to `master`, then deploys to Cloudflare Pages. The Worker is deployed separately from `worker/`.
 
 Key conventions:
 
@@ -216,18 +247,18 @@ Key conventions:
 
 ## Roadmap
 
-Delivered:
+Shipped:
 
 - **v0.1** — static map, Transport Department and Observatory cameras, weather warnings, market panels, camera wall, live streams.
 - **v0.2** — design-system rewrite, full-screen map with floating panels, focus drawer, staleness states, clustering, keyboard control.
+- **v0.3 – v0.5** — aircraft, earthquakes, traffic speed and special traffic news, carpark vacancy, bus/ferry ETA, AQHI, radar and satellite, border and A&E waits, water-suspension notices, LCSD sessions, AED locations.
+- **2.0** — consolidated `pulse.json` and MCP endpoint, 3D twin with LandSD 3D tiles and terrain, ten scenario modes, derived layers (road events, flood risk, typhoon scenario), public landing site with `/modes/` and `/sources/` pages, PWA.
 
-Planned:
+Next (prioritised in [`docs/ENHANCEMENTS.md`](docs/ENHANCEMENTS.md), with the reasoning in [`docs/CITY_BRAIN.md`](docs/CITY_BRAIN.md)):
 
-- **v0.3 — global free layers.** Aircraft (community ADS-B), earthquakes (USGS), natural events (NASA EONET), traffic speed, special traffic news, carpark vacancy, bus/minibus/ferry ETA, AQHI, radar and satellite imagery.
-- **v0.3.5 — civic services.** Border wait times, A&E waiting times, water-suspension notices, LCSD bookable sessions, AED locations, cross-border ferry arrivals.
-- **v0.4 — persistent-connection collectors.** AIS vessel tracking (subject to a measured coverage test), event NLP layer.
-- **v0.5 — 3D and variants.** Globe ↔ city view, CSDI 3D buildings, timeline scrubber, thematic variants (transport / weather / market).
-- **v1.0 — platform.** Programmatic access (MCP/REST API for agents), desktop shell, full variant set, and an offline snapshot mode.
+- **P0** — watchlist notifications, provenance drawer, public API documentation and embed mode, data.gov.hk Open Data Applications submission.
+- **P1** — timeline replay, performance budget, real-browser E2E in CI, accessibility, mobile layout, i18n, CSP hardening, observability.
+- **Feedback queue** — breaking-news impact view (and its effect on nearby transport), social-media monitoring study, Cloudflare Workers AI study, mobile app.
 
 ## Data sources
 

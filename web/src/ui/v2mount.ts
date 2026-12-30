@@ -305,7 +305,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   const dossierEl = h("div", { id: "v2Dossier", hidden: "" });
   const brainEl = h("div", { id: "v2CityBrain", hidden: "" });
   const noticeEl = h("div", { class: "v2-notice", hidden: "" });
-  mapWrap.append(cesiumWrap, presetsEl, timelineEl, pipEl, dossierEl, brainEl, noticeEl);
+  mapWrap.append(cesiumWrap, presetsEl, timelineEl, pipEl, dossierEl, noticeEl);
 
   const showNotice = (msg: string) => {
     noticeEl.textContent = msg;
@@ -313,10 +313,16 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     window.setTimeout(() => (noticeEl.hidden = true), 7000);
   };
 
+  // City Brain sits in the side panel column (never as a floating layer over the 3D map).
   const corrEl = h("div", { id: "v2Correlations" });
   const panelsEl = panelCol.querySelector("#panels");
-  if (panelsEl) panelCol.insertBefore(corrEl, panelsEl);
-  else panelCol.prepend(corrEl);
+  if (panelsEl) {
+    panelCol.insertBefore(brainEl, panelsEl);
+    panelCol.insertBefore(corrEl, panelsEl);
+  } else {
+    panelCol.prepend(corrEl);
+    panelCol.prepend(brainEl);
+  }
 
   const harbourCtrl = attachHarbourOverlays(map, () => Date.now() + store.get().time.offsetMin * 60_000);
   const weatherCloudsCtrl = createWeatherCloudsController(map);
@@ -404,15 +410,27 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     if (!map.getSource(brainSrc)) {
       map.addSource(brainSrc, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       map.addLayer({
+        id: `${brainSrc}-glow`,
+        type: "circle",
+        source: brainSrc,
+        paint: {
+          "circle-radius": 24,
+          "circle-color": ["get", "color"],
+          "circle-opacity": 0.34,
+          "circle-blur": 0.85,
+        },
+      });
+      map.addLayer({
         id: `${brainSrc}-halo`,
         type: "circle",
         source: brainSrc,
         paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 12, 14, 18],
+          "circle-radius": 15,
           "circle-color": ["get", "color"],
-          "circle-opacity": 0.22,
+          "circle-opacity": 0.24,
           "circle-stroke-color": ["get", "color"],
-          "circle-stroke-width": 1.6,
+          "circle-stroke-width": 2,
+          "circle-stroke-opacity": 0.9,
         },
       });
       map.addLayer({
@@ -420,20 +438,50 @@ export function mountV2(deps: V2MountDeps): V2Handle {
         type: "circle",
         source: brainSrc,
         paint: {
-          "circle-radius": 5.5,
+          "circle-radius": 6,
           "circle-color": ["get", "color"],
           "circle-stroke-color": "#ffffff",
-          "circle-stroke-width": 1.4,
+          "circle-stroke-width": 1.8,
         },
       });
       map.on("mouseenter", `${brainSrc}-halo`, () => (map.getCanvas().style.cursor = "pointer"));
       map.on("mouseleave", `${brainSrc}-halo`, () => (map.getCanvas().style.cursor = ""));
       map.on("click", `${brainSrc}-halo`, (e) => {
         const id = String(e.features?.[0]?.properties?.["id"] ?? "");
-        if (id) brainDrawer.open(id);
+        if (id) openCityBrainPanel(id);
       });
     }
     return true;
+  };
+
+  let brainPulseRaf = 0;
+  let brainPulseLastMs = 0;
+  const start2dBrainPulse = () => {
+    if (brainPulseRaf) return;
+    const step = (now: number) => {
+      if (latestBrainInsights.length === 0) {
+        brainPulseRaf = 0;
+        return;
+      }
+      brainPulseRaf = requestAnimationFrame(step);
+      if (store.get().engine === "cesium" || now - brainPulseLastMs < 50) return;
+      brainPulseLastMs = now;
+      const wave = 0.5 + 0.5 * Math.sin((now / 1000) * Math.PI * 2.8);
+      const ripple = ((now / 1000) * 0.72) % 1;
+      if (map.getLayer(`${brainSrc}-glow`)) {
+        map.setPaintProperty(`${brainSrc}-glow`, "circle-radius", 18 + wave * 14);
+        map.setPaintProperty(`${brainSrc}-glow`, "circle-opacity", 0.22 + wave * 0.36);
+      }
+      if (map.getLayer(`${brainSrc}-halo`)) {
+        map.setPaintProperty(`${brainSrc}-halo`, "circle-radius", 10 + ripple * 16);
+        map.setPaintProperty(`${brainSrc}-halo`, "circle-opacity", (1 - ripple) * 0.3);
+        map.setPaintProperty(`${brainSrc}-halo`, "circle-stroke-opacity", (1 - ripple) * 0.95);
+      }
+      if (map.getLayer(`${brainSrc}-core`)) {
+        map.setPaintProperty(`${brainSrc}-core`, "circle-radius", 5 + wave * 2.5);
+      }
+    };
+    brainPulseRaf = requestAnimationFrame(step);
   };
 
   const paintRing = (target: { lat: number; lon: number; radiusM?: number; color?: string } | null) => {
@@ -470,6 +518,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
         },
       })),
     });
+    if (latestBrainInsights.length > 0) start2dBrainPulse();
   };
 
   const recomputeCityBrain = () => {
@@ -552,6 +601,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
         speedKmh: 55,
         underground: elev.underground,
         gradeLabel: tc ? elev.labelTc : elev.labelEn,
+        lineCode: t.line,
       };
     });
     gevHud.setVitals({ trains: latest3dTrains.length });
@@ -603,6 +653,8 @@ export function mountV2(deps: V2MountDeps): V2Handle {
           speedKmh,
           roadName: snap.roadName,
           snapped: snap.snapped,
+          operator: p.co,
+          route: p.route,
         };
         return { base, snap };
       });
@@ -711,6 +763,30 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       presets?.sync();
     },
   });
+
+  // Always show City Brain in the side panel column (never as a floating layer on top of the 3D map).
+  // If currently in full-screen cinema/kiosk layout where panelCol is hidden, switch to split layout.
+  const openCityBrainPanel = (focusId?: string) => {
+    dossier.close();
+    if (store.get().layout !== "split") {
+      store.patch({ layout: "split" });
+      syncBodyLayout();
+      syncKiosk("split");
+      history.replaceState(null, "", encodeTwinUrl(store.get()));
+    }
+    brainDrawer.open(focusId);
+    presets?.sync();
+    brainEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+
+  const toggleCityBrainPanel = () => {
+    if (brainDrawer.isOpen()) {
+      brainDrawer.close();
+      presets?.sync();
+    } else {
+      openCityBrainPanel();
+    }
+  };
 
   deps.trafficCtrl.onUpdate((fc, summary) => {
     roadSnapper = createRoadSnapper(fc);
@@ -851,7 +927,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
         },
         showNotice,
         (asset) => void engageAssetLock(asset, "orbit"),
-        (insightId) => brainDrawer.open(insightId),
+        (insightId) => openCityBrainPanel(insightId),
         (cam) => deps.onOpenCamera(cam),
       );
       cesiumHandle.setAtmosphere(store.get().atmosphere);
@@ -1051,10 +1127,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     },
     onToggleHud: () => gevHud.setVisible(!gevHud.isVisible()),
     isHudOn: () => gevHud.isVisible(),
-    onToggleBrain: () => {
-      dossier.close();
-      brainDrawer.toggle();
-    },
+    onToggleBrain: () => toggleCityBrainPanel(),
     getBrainCount: () => brainDrawer.count(),
     isBrainOpen: () => brainDrawer.isOpen(),
     onToggle3dCams: () => {
@@ -1157,9 +1230,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       gevHud.setVisible(!gevHud.isVisible());
       presets?.sync();
     } else if (e.key === "b" || e.key === "B") {
-      dossier.close();
-      brainDrawer.toggle();
-      presets?.sync();
+      toggleCityBrainPanel();
     } else if ((e.key === "o" || e.key === "O") && cesiumHandle) {
       cesiumHandle.setOrbit(!cesiumHandle.isOrbiting());
       presets?.sync();
@@ -1264,7 +1335,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     store: () => store.get(),
     flyTo,
     openDossier: (name: string, lat: number, lon: number) => dossier.open({ name, lat, lon }),
-    openBrain: () => brainDrawer.open(),
+    openBrain: () => openCityBrainPanel(),
     refreshBrain: () => refreshLiveCityBrain(false),
     brainInsights: () => latestBrainInsights,
     brainTelemetry: () => latestBrainTelemetry,

@@ -77,3 +77,22 @@ Not in the runtime path: predictive policing, individual risk scores, and any ge
 
 Suggested first two: **1 (Ask the map)** and **2 (Event clustering)** — both turn the existing data into something a
 resident can use, both keep numbers in code, and both fit the Cloudflare free allocation.
+
+## More AI candidates (fun to build, useful to residents)
+
+- **Data-quality agent** — a scheduled agent watches the source registry, notices a feed that died or changed
+  shape, and writes a short report with the diff. Proactive maintenance, no user-facing numbers.
+- **What-if scenario simulator** — deterministic rules for signal 8 / black rain (which roads flood, which ferries
+  and flights stop, which A&E surge) narrated in plain language; a demo that stays honest because the rules are
+  code.
+- **Radar nowcast by optical flow** — extrapolate the 6-minute radar frames 30–60 minutes ahead (phase correlation,
+  no training) and compare with HKO's official nowcast; feeds the flood-risk layer.
+- **ETA reliability score** — from stored ETA history, "this route's ETA is usually 4 minutes late at 8am";
+  pure statistics, shown with the sample size.
+- **Satellite change detection** — Sentinel-2/Landsat indices (NDVI/NDWI) before and after heavy rain or a year:
+  new landslide scars, new construction, coastline change; segmentation model optional, labels estimated.
+- **Cantonese voice input** — speech-to-text for the ask-the-map box; the query still goes through the deterministic
+  engine.
+- **Weekly city digest** — diff two weeks of feeds and have an LLM narrate what changed, citing the snapshots.
+- **Incident severity from text** — classify special traffic news / press releases into severity and an impact
+  radius, label estimated, and keep the publisher's own wording as the headline.

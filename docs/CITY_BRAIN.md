@@ -64,6 +64,15 @@ a publisher timestamp, and anything the model wrote is labelled as generated.
 | 6 | **Catalogue Q&A** | retrieval over `SOURCES.md`, `ATTRIBUTION.md` and the API docs answers "where can I get live parking data?" | the answer cites the catalogue entry and licence | 🟢 low risk; good for the openness story |
 | 7 | **Cantonese voice brief** | text-to-speech reads the deterministic brief as a 60-second audio summary | the text is the brief; no new claims | 🟢 small cost; TTS vendor already in the stack |
 
+**Camera AI, measured (2026-12-30):** 1,013 TD traffic cameras + 34 HKO cameras, JPEG 320x240, ~2-minute refresh.
+`yolo11n` at imgsz 640 on the RTX 3050 laptop: 17–22 ms per frame. On six sample cameras at night, vehicle
+detections were 4 / 0 / 1 / 1 / 0 / 0; on the annotated frame the boxes sat on a real bus and cars, but a bright-headlight
+truck and distant cars were missed. So a single frame gives a **coarse density hint at night, not a count** —
+TD's own segment speed stays the authoritative congestion signal. A full sweep of every camera every two minutes
+is ~30,000 frames an hour and is not the design; trigger on slow segments or rain, sample a subset, and report
+"vehicles visible in this camera frame" as estimated with the frame time. No plate or face recognition; frames are
+not stored. Before it becomes a layer, validate the counts against TD segment speeds on a pilot set.
+
 Not in the runtime path: predictive policing, individual risk scores, and any generated number.
 
 Suggested first two: **1 (Ask the map)** and **2 (Event clustering)** — both turn the existing data into something a

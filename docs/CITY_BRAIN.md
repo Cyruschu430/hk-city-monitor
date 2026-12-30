@@ -78,6 +78,19 @@ Not in the runtime path: predictive policing, individual risk scores, and any ge
 Suggested first two: **1 (Ask the map)** and **2 (Event clustering)** — both turn the existing data into something a
 resident can use, both keep numbers in code, and both fit the Cloudflare free allocation.
 
+### Hourly camera sweep — the free-tier arithmetic
+
+One sweep of every TD camera (1,013 frames) at `yolo11n` imgsz 640: **91 s CPU** on the 2-core Codespace (90 ms/frame),
+**~2 min** with ONNX on the 2-vCPU VPS (~120 ms/frame). Hourly, that is 36 min of CPU a day — about 18 CPU-hours a
+month, 36 core-hours as Codespaces bills it, against the free allowance of 120 core-hours. Even every 20 minutes
+fits. So the cadence that costs nothing is not the constraint; the constraint is that Codespaces auto-stops after
+4 idle hours and its terms exclude continuous production jobs — the hourly job belongs on the VPS (or the PC when
+awake), and Codespaces is kept for burst pilots.
+
+What to store per camera per sweep: vehicle count by class, frame time (the camera overlay), model + imgsz + conf,
+and the HTTP status. 1,013 rows × 24 = ~24k rows a day, a few MB — a day of counts gives a diurnal curve per
+camera ("this junction shows 8–12 vehicles at 08:00") and a baseline for anomaly flags. No images stored.
+
 ## More AI candidates (fun to build, useful to residents)
 
 - **Data-quality agent** — a scheduled agent watches the source registry, notices a feed that died or changed

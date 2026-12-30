@@ -3693,6 +3693,40 @@
       "cost": "free",
       "notes": "Highways Department roadworks involving lane closures on public roads with speed limit >= 70 km/h (in progress or under preparation within 12 h). Returns an empty FeatureCollection when no qualifying roadworks are active.",
       "license": "HKSAR Government open data (data.gov.hk terms) — attribution required"
+    },
+    {
+      "id": "dsd_flooding_blackspots",
+      "group": "weather",
+      "name": "渠務署 水浸黑點（CSDI）",
+      "name_en": "DSD Flooding Blackspots (CSDI)",
+      "type": "json",
+      "url": "https://portal.csdi.gov.hk/server/rest/services/common/dsd_rcd_1728891975004_392/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson",
+      "auth": "none",
+      "cadence": "snapshot",
+      "todo": false,
+      "notes": "4 official Drainage Services Department flooding blackspots (CSDI dsd_rcd_1728891975004_392). Fields: RECORD_ID, LOCATION_EN/TC, DISTRICT_EN/TC, FLOODING_BLACKSPOT_SCALE, CAUSE_OF_FLOODING_EN/TC, SHORT_TERM_MITIGATION_MEASURES_EN/TC, LONG_TERM_MITIGATION_MEASURES_EN/TC. Joined with HKO gridded rainfall nowcast in the D1 derived flood-risk layer.",
+      "kind": "api",
+      "fetch": "browser",
+      "cors_note": "ACAO=https://hk-city-monitor.pages.dev",
+      "cost": "free",
+      "license": "HKSAR Government open data (data.gov.hk terms) — attribution required"
+    },
+    {
+      "id": "dsd_low_lying_areas",
+      "group": "weather",
+      "name": "渠務署 沿岸低窪及當風住宅區（CSDI）",
+      "name_en": "DSD Coastal Low-lying & Windy Residential Areas (CSDI)",
+      "type": "json",
+      "url": "https://portal.csdi.gov.hk/server/rest/services/common/dsd_rcd_1728893209259_45363/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson",
+      "auth": "none",
+      "cadence": "snapshot",
+      "todo": false,
+      "notes": "26 official Drainage Services Department coastal low-lying or windy residential areas (CSDI dsd_rcd_1728893209259_45363). Fields: RECORD_ID, LOCATION_EN/TC, IMPROVEMENT_MEASURES_EN/TC. Joined with HKO gridded rainfall nowcast in the D1 derived flood-risk layer.",
+      "kind": "api",
+      "fetch": "browser",
+      "cors_note": "ACAO=https://hk-city-monitor.pages.dev",
+      "cost": "free",
+      "license": "HKSAR Government open data (data.gov.hk terms) — attribution required"
     }
   ]
 }

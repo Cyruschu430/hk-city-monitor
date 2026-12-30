@@ -195,5 +195,45 @@ export function detectCorrelations(pulse: PulseSnapshot | null): CorrelationCard
     });
   }
 
+  // 6) Flood Risk (D1 derived: HKO +0..+2h rainfall nowcast x DSD blackspots & coastal low-lying areas)
+  const floodRisk = pulse.derived?.flood_risk;
+  if (floodRisk && Array.isArray(floodRisk.sites) && (floodRisk.summary.high > 0 || floodRisk.summary.medium > 0)) {
+    const elevated = floodRisk.sites.filter((s) => s.level === "high" || s.level === "medium");
+    const top = elevated[0];
+    if (top) {
+      const nowcastObs = floodRisk.inputs.find((i) => i.id === "hko_rain_nowcast")?.observedAt ?? floodRisk.computed_at;
+      const dsdObs = floodRisk.inputs.find((i) => i.id === top.source_id)?.observedAt ?? floodRisk.computed_at;
+      cards.push({
+        id: "derived-flood-risk",
+        severity: floodRisk.summary.high > 0 ? "alert" : "warn",
+        title: {
+          tc: `推算：水浸黑點／低窪區降雨風險（高 ${floodRisk.summary.high} · 中 ${floodRisk.summary.medium}）`,
+          en: `Estimated: Flood risk at DSD sites (${floodRisk.summary.high} high · ${floodRisk.summary.medium} medium)`,
+        },
+        summary: {
+          tc: `推算：未來 2 小時最高累積雨量 ${top.rain_2h_mm.toFixed(1)} 毫米（${top.name_tc}）；按門檻 <20 低／20–<60 中／≥60 毫米高評估，非渠務署官方預報。`,
+          en: `Estimated: peak +0–2 h rainfall ${top.rain_2h_mm.toFixed(1)} mm at ${top.name_en}; thresholds <20 low / 20–<60 medium / >=60 mm high; not an official DSD forecast.`,
+        },
+        lat: top.lat,
+        lon: top.lon,
+        evidence: [
+          {
+            source: "hko_rain_nowcast",
+            label: { tc: "天文台格網降雨臨近預報（0–2 小時）", en: "HKO Gridded Rainfall Nowcast (+0–2 h)" },
+            value: `${top.rain_2h_mm.toFixed(1)} mm / 2h`,
+            observedAt: nowcastObs,
+            url: "https://data.weather.gov.hk/weatherAPI/hko_data/F3/Gridded_rainfall_nowcast.csv",
+          },
+          {
+            source: top.source_id,
+            label: { tc: "渠務署水浸黑點／低窪住宅區", en: "DSD Blackspots / Low-lying Areas" },
+            value: `${top.name_tc} (${top.level})`,
+            observedAt: dsdObs,
+          },
+        ],
+      });
+    }
+  }
+
   return cards;
 }

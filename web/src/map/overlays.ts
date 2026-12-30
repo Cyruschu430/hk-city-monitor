@@ -368,6 +368,8 @@ async function rasterLayer(map: maplibregl.Map, def: LayerDefRaw, args: LayerArg
   const { data } = await adaptPanel(panel, args.ctx);
   if (stale(args, gen)) throw new Error("obsolete layer request");
   if (data.kind !== "raster_map") throw new Error(`layer ${def.id}: 資料唔係 raster`);
+  // Honest empty raster (e.g. 0 mm rain nowcast): passing url:"" to MapLibre fetches the page HTML and logs InvalidStateError.
+  if (!data.src) return;
   const bbox = (panel.params?.["bbox"] as [number, number, number, number]) ?? [22.15, 113.83, 22.56, 114.44];
   const [minLat, minLon, maxLat, maxLon] = bbox;
   const id = `${PREFIX}${def.id}`;
@@ -745,7 +747,16 @@ async function pointLayer(map: maplibregl.Map, def: LayerDefRaw, args: LayerArgs
               "Holiday Camps", "facility-outdoor",
               "facility",
             ]
-          : glyph) as never,
+          : def.symbol === "flood-risk"
+            ? [
+                "match",
+                ["get", "level"],
+                "high", "flood-risk-high",
+                "medium", "flood-risk-medium",
+                "low", "flood-risk-low",
+                "flood-risk",
+              ]
+            : glyph) as never,
       // The parking disc takes its own size curve: 20,700-odd of them at the general point
       // size is a field of pebbles at city zoom.
       "icon-size": (def.symbol === "meter"
@@ -794,6 +805,7 @@ async function pointLayer(map: maplibregl.Map, def: LayerDefRaw, args: LayerArgs
   else if (def.popup === "ai_cctv_popup") aiCctvPopup(map, `${id}-point`);
   else if (def.popup === "ev_popup") evPopup(map, `${id}-point`);
   else if (def.popup === "road_event_popup") roadEventPopup(map, `${id}-point`);
+  else if (def.popup === "flood_risk_popup") floodRiskPopup(map, `${id}-point`);
   else attributePopup(map, `${id}-point`, def.title?.[lang()] ?? def.title?.en);
 
   // Vacancy refreshes on its own cadence: positions are static, numbers are
@@ -1139,6 +1151,93 @@ function roadEventPopup(map: maplibregl.Map, layerId: string): void {
           `</div>` +
           (newsCsv ? `<div style="font-size:11px;margin-top:3px">${tc ? "特別交通消息" : "Special Traffic News"}: #${esc(newsCsv)}</div>` : "") +
           (sourcesLine ? `<div style="color:var(--night-dim);font-size:10px;margin-top:6px">${esc(sourcesLine)}</div>` : "") +
+          (computedAt ? `<div style="color:var(--night-dim);font-size:10px;margin-top:2px">${tc ? "計算時間" : "Computed"}: ${esc(computedAt)}</div>` : "") +
+          `</div>`,
+      )
+      .addTo(map);
+  });
+  map.on("mouseenter", layerId, () => (map.getCanvas().style.cursor = "pointer"));
+  map.on("mouseleave", layerId, () => (map.getCanvas().style.cursor = ""));
+}
+
+/** Derived flood risk (D1) popup: estimated badge, risk level, +0..+2h rainfall,
+ *  DSD site metadata, declared thresholds, and verbatim input timestamps. */
+function floodRiskPopup(map: maplibregl.Map, layerId: string): void {
+  map.on("click", layerId, (e) => {
+    const f = e.features?.[0];
+    if (!f) return;
+    const p = (f.properties ?? {}) as Record<string, unknown>;
+    const tc = lang() === "tc";
+    const level = String(p["level"] ?? "low");
+    const levelColor = level === "high" ? "#ef4444" : level === "medium" ? "#f59e0b" : "#22c55e";
+    const levelBg =
+      level === "high"
+        ? "rgba(239,68,68,.2)"
+        : level === "medium"
+          ? "rgba(245,158,11,.2)"
+          : "rgba(34,197,94,.2)";
+    const levelLabel =
+      level === "high"
+        ? tc
+          ? "高風險"
+          : "HIGH"
+        : level === "medium"
+          ? tc
+            ? "中風險"
+            : "MEDIUM"
+          : tc
+            ? "低風險"
+            : "LOW";
+
+    const name = tc
+      ? String(p["name_tc"] || p["name_en"] || p["blackspot_id"] || "")
+      : String(p["name_en"] || p["name_tc"] || p["blackspot_id"] || "");
+    const kind = String(p["site_kind"] ?? "");
+    const scale = String(p["scale"] ?? "");
+    const kindText =
+      kind === "blackspot"
+        ? tc
+          ? `渠務署水浸黑點${scale ? `（規模 ${scale}）` : ""}`
+          : `DSD Flooding Blackspot${scale ? ` (Scale ${scale})` : ""}`
+        : tc
+          ? "渠務署沿岸低窪／當風住宅區"
+          : "DSD Coastal Low-lying / Windy Area";
+    const district = tc ? String(p["district_tc"] || p["district_en"] || "") : String(p["district_en"] || p["district_tc"] || "");
+    const cause = tc ? String(p["cause_tc"] || p["cause"] || "") : String(p["cause_en"] || p["cause"] || "");
+    const rain2h = Number(p["rain_2h_mm"] ?? 0);
+    const score = Number(p["risk_score"] ?? 0);
+    const computedAt = String(p["computed_at"] ?? "");
+
+    let inputsList: { id?: string; observedAt?: string | null }[] = [];
+    const rawInputs = p["inputs"];
+    if (Array.isArray(rawInputs)) {
+      inputsList = rawInputs as { id?: string; observedAt?: string | null }[];
+    } else if (typeof rawInputs === "string" && rawInputs.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(rawInputs);
+        if (Array.isArray(parsed)) inputsList = parsed as { id?: string; observedAt?: string | null }[];
+      } catch {
+        /* ignore malformed JSON */
+      }
+    }
+    const inputsLine = inputsList
+      .map((s) => `${s.id ?? ""}${s.observedAt ? ` @ ${s.observedAt}` : ""}`)
+      .filter(Boolean)
+      .join(" · ");
+
+    new maplibregl.Popup({ closeButton: true, className: "cam-popup", maxWidth: "330px" })
+      .setLngLat(e.lngLat)
+      .setHTML(
+        `<div class="attr-popup">` +
+          `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">` +
+          `<span style="padding:1px 6px;border-radius:4px;background:${levelBg};border:1px solid ${levelColor};color:${levelColor};font-size:10px;font-weight:700">${tc ? "推算" : "ESTIMATED"} · ${esc(levelLabel)}</span>` +
+          `<b>${esc(name)}</b></div>` +
+          `<div style="color:var(--night-dim);font-size:11px;margin-top:3px">${esc(kindText)}${district ? ` · ${esc(district)}` : ""}</div>` +
+          `<div style="margin-top:6px;font-weight:600;color:${levelColor}">${esc(rain2h.toFixed(1))} mm / 2h` +
+          ` <span style="color:var(--night-dim);font-weight:400">${tc ? "（標準化指數" : "(score"} ${esc(score.toFixed(2))}${tc ? "；門檻 <20 / 20–<60 / ≥60 mm）" : "; thresholds <20 / 20–<60 / >=60 mm)"}</span></div>` +
+          (cause ? `<div style="font-size:11px;margin-top:4px">${esc(cause)}</div>` : "") +
+          `<div style="color:var(--night-dim);font-size:10px;margin-top:6px">${tc ? "非渠務署或天文台官方水浸預報" : "Not an official DSD or HKO flood forecast"}</div>` +
+          (inputsLine ? `<div style="color:var(--night-dim);font-size:10px;margin-top:4px">${tc ? "輸入" : "Inputs"}: ${esc(inputsLine)}</div>` : "") +
           (computedAt ? `<div style="color:var(--night-dim);font-size:10px;margin-top:2px">${tc ? "計算時間" : "Computed"}: ${esc(computedAt)}</div>` : "") +
           `</div>`,
       )

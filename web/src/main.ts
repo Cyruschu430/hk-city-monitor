@@ -123,6 +123,9 @@ const RAIL_LAYERS: { id: string; label: { tc: string; en: string }; on?: boolean
   // Derived road event chain (HyD roadworks within 300 m of TD speed drop below 7-day hourly median).
   // Ships OFF by default per standing rule for all new layers; carries （推算）/ (estimated) label.
   { id: "road_events", label: { tc: "道路工程事件鏈（推算）", en: "Road event chain (estimated)" }, on: false },
+  // Derived flood risk (D1: HKO +0..+2h rainfall nowcast x DSD flooding blackspots & coastal low-lying areas).
+  // Ships OFF by default per standing rule for all new layers; carries （推算）/ (estimated) label.
+  { id: "flood_risk", label: { tc: "水浸風險（推算）", en: "Flood risk (estimated)" }, on: false },
   { id: "cameras_td", label: { tc: "運輸署相機", en: "TD cameras" }, on: false },
   { id: "cameras_hko", label: { tc: "天文台相機", en: "HKO cameras" }, on: false },
   // 航機（ADS-B）withdrawn from the shipped UI 2026-09-23.

@@ -1,5 +1,5 @@
 {
- "probed_at": "2026-10-18T16:01:17+0800",
+ "probed_at": "2026-12-30T18:48:49+0800",
  "results": [
   {
    "id": "td_camera_list",
@@ -15,9 +15,9 @@
    "working_url": "https://static.data.gov.hk/td/traffic-snapshot-images/code/Traffic_Camera_Locations_Tc.csv",
    "http_status": 200,
    "content_type": "text/csv",
-   "bytes": 268098,
-   "ms": 257,
-   "shape": "CSV ~1013 rows, cols: key, region, district, description, easting, northing",
+   "bytes": 268578,
+   "ms": 77,
+   "shape": "CSV ~1015 rows, cols: key, region, district, description, easting, northing",
    "tried": []
   },
   {
@@ -34,9 +34,9 @@
    "working_url": "https://tdcctv.data.one.gov.hk/H109F.JPG",
    "http_status": 200,
    "content_type": "image/jpeg",
-   "bytes": 31004,
-   "ms": 182,
-   "shape": "image 31004B",
+   "bytes": 31540,
+   "ms": 54,
+   "shape": "image 31540B",
    "tried": []
   },
   {
@@ -53,9 +53,9 @@
    "working_url": "https://www.hko.gov.hk/wxinfo/aws/hko_mica/hko/latest_HD_HKO.jpg",
    "http_status": 200,
    "content_type": "image/jpeg",
-   "bytes": 350484,
-   "ms": 1712,
-   "shape": "image 350484B",
+   "bytes": 396446,
+   "ms": 13141,
+   "shape": "image 396446B",
    "tried": []
   },
   {
@@ -73,7 +73,7 @@
    "http_status": 200,
    "content_type": "text/html",
    "bytes": 38946,
-   "ms": 1290,
+   "ms": 2143,
    "shape": "HTML page — title: Regional Weather in Hong Kong - Latest Weather Photo｜Hong Ko",
    "tried": []
   },
@@ -91,9 +91,9 @@
    "working_url": "https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=warnsum&lang=tc",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 173,
-   "ms": 659,
-   "shape": "JSON object, keys: WFIRE",
+   "bytes": 2,
+   "ms": 1280,
+   "shape": "JSON object, keys: ",
    "tried": []
   },
   {
@@ -110,9 +110,9 @@
    "working_url": "https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=warningInfo&lang=tc",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 191,
-   "ms": 605,
-   "shape": "JSON object, keys: details",
+   "bytes": 2,
+   "ms": 1627,
+   "shape": "JSON object, keys: ",
    "tried": []
   },
   {
@@ -129,8 +129,8 @@
    "working_url": "https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=rhrread&lang=tc",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 2854,
-   "ms": 117,
+   "bytes": 2791,
+   "ms": 1311,
    "shape": "JSON object, keys: rainfall, warningMessage, icon, iconUpdateTime, uvindex, updateTime",
    "tried": []
   },
@@ -148,8 +148,8 @@
    "working_url": "https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=fnd&lang=tc",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 4419,
-   "ms": 820,
+   "bytes": 4345,
+   "ms": 1626,
    "shape": "JSON object, keys: generalSituation, weatherForecast, updateTime, seaTemp, soilTemp",
    "tried": []
   },
@@ -168,7 +168,7 @@
    "http_status": 200,
    "content_type": "application/json",
    "bytes": 10,
-   "ms": 976,
+   "ms": 3172,
    "shape": "JSON object, keys: swt",
    "tried": []
   },
@@ -187,7 +187,7 @@
    "http_status": 200,
    "content_type": "application/json",
    "bytes": 66031,
-   "ms": 200,
+   "ms": 2836,
    "shape": "JSON object, keys: fields, data",
    "tried": []
   },
@@ -206,7 +206,7 @@
    "http_status": 200,
    "content_type": "application/json",
    "bytes": 1154,
-   "ms": 124,
+   "ms": 1584,
    "shape": "JSON object, keys: HKOReadingsAccumRainfall, HKOReadingsAvgRainfall, HKOReadingsMaxRH, HKOReadingsMaxTemp, HKOReadingsMinGrassTemp, HKOReadingsMinRH",
    "tried": []
   },
@@ -224,8 +224,8 @@
    "working_url": "https://data.weather.gov.hk/weatherAPI/opendata/earthquake.php?dataType=qem&lang=en",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 155,
-   "ms": 741,
+   "bytes": 143,
+   "ms": 1833,
    "shape": "JSON object, keys: lat, lon, mag, region, ptime, updateTime",
    "tried": []
   },
@@ -309,8 +309,8 @@
    "working_url": "https://resource.data.one.gov.hk/td/tc/specialtrafficnews.xml",
    "http_status": 200,
    "content_type": "text/xml",
-   "bytes": 9935,
-   "ms": 52,
+   "bytes": 42418,
+   "ms": 46,
    "shape": "XML, 0 <item> entries, root tags: body, message, msgID, CurrentStatus, ChinText",
    "tried": []
   },
@@ -329,7 +329,7 @@
    "http_status": 200,
    "content_type": "application/json",
    "bytes": 3445,
-   "ms": 138,
+   "ms": 163,
    "shape": "JSON array, 6 items",
    "tried": []
   },
@@ -347,8 +347,8 @@
    "working_url": "https://resource.data.one.gov.hk/td/carpark/vacancy_all.json",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 121689,
-   "ms": 121,
+   "bytes": 123167,
+   "ms": 38,
    "shape": "JSON object, keys: car_park",
    "tried": []
   },
@@ -366,8 +366,8 @@
    "working_url": "https://api.data.gov.hk/v1/carpark-info-vacancy",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 428529,
-   "ms": 1147,
+   "bytes": 403119,
+   "ms": 749,
    "shape": "JSON object, keys: results",
    "tried": []
   },
@@ -403,8 +403,8 @@
    "working_url": "https://www.sb.gov.hk/chi/bwt/status.html?type=outbound",
    "http_status": 200,
    "content_type": "text/html",
-   "bytes": 71257,
-   "ms": 288,
+   "bytes": 82957,
+   "ms": 227,
    "shape": "HTML page — title: 口岸通",
    "tried": []
   },
@@ -423,7 +423,7 @@
    "http_status": 200,
    "content_type": "text/html",
    "bytes": 3495,
-   "ms": 205,
+   "ms": 360,
    "shape": "HTML page — title: HKeMobility",
    "tried": []
   },
@@ -441,8 +441,8 @@
    "working_url": "https://www.immd.gov.hk/hkt/contactus/control_points.html",
    "http_status": 200,
    "content_type": "text/html",
-   "bytes": 18972,
-   "ms": 196,
+   "bytes": 23655,
+   "ms": 78,
    "shape": "HTML page — title: 出入境管制站地點 | 入境事務處",
    "tried": []
   },
@@ -491,7 +491,7 @@
    "http_status": 200,
    "content_type": "application/json",
    "bytes": 903438,
-   "ms": 281,
+   "ms": 180,
    "shape": "JSON array, 629 items",
    "tried": []
   },
@@ -510,7 +510,7 @@
    "http_status": 200,
    "content_type": "text/csv",
    "bytes": 13616,
-   "ms": 191,
+   "ms": 84,
    "shape": "CSV ~262 rows, cols: 年份, 設施, 場地, 使用率, 地區, 備註",
    "tried": []
   },
@@ -528,8 +528,8 @@
    "working_url": "https://portal.csdi.gov.hk/server/rest/services/common/afcd_rcd_1742550096880_1424/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson",
    "http_status": 200,
    "content_type": "application/geo+json",
-   "bytes": 381340,
-   "ms": 1870,
+   "bytes": 128480,
+   "ms": 121,
    "shape": "JSON object, keys: type, features",
    "tried": []
   },
@@ -548,7 +548,7 @@
    "http_status": 200,
    "content_type": "application/json",
    "bytes": 15520,
-   "ms": 142,
+   "ms": 65,
    "shape": "JSON object, keys: vcalendar",
    "tried": []
   },
@@ -566,8 +566,8 @@
    "working_url": "https://www.info.gov.hk/gia/rss/general_zh.xml",
    "http_status": 200,
    "content_type": "application/xml",
-   "bytes": 369386,
-   "ms": 175,
+   "bytes": 287001,
+   "ms": 68,
    "shape": "XML, 100 <item> entries, root tags: rss, channel, title, link, image",
    "tried": []
   },
@@ -585,8 +585,8 @@
    "working_url": "https://www.hkfsd.gov.hk/chi/fsd_info/publications/pressrelease/",
    "http_status": 200,
    "content_type": "text/html",
-   "bytes": 17990,
-   "ms": 385,
+   "bytes": 23760,
+   "ms": 5126,
    "shape": "HTML page — title: 新聞公報 | 香港消防處",
    "tried": []
   },
@@ -604,8 +604,8 @@
    "working_url": "https://query1.finance.yahoo.com/v8/finance/chart/%5EHSI?interval=1d&range=1d",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 1292,
-   "ms": 27,
+   "bytes": 1304,
+   "ms": 923,
    "shape": "JSON object, keys: chart",
    "tried": []
   },
@@ -623,8 +623,8 @@
    "working_url": "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 41564,
-   "ms": 9,
+   "bytes": 67090,
+   "ms": 63,
    "shape": "JSON object, keys: version, name, metadata, sources, sprite, glyphs",
    "tried": []
   },
@@ -642,8 +642,8 @@
    "working_url": "https://portal.csdi.gov.hk/csdi-webpage/file-api?dataset_id=lcsd_rcd_1634540558875_77434&format=geojson&layer_name=SP",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 58128,
-   "ms": 273,
+   "bytes": 57893,
+   "ms": 134,
    "shape": "JSON object, keys: type, name, features",
    "tried": []
   },
@@ -662,7 +662,7 @@
    "http_status": 200,
    "content_type": "application/json",
    "bytes": 683,
-   "ms": 424,
+   "ms": 904,
    "shape": "JSON object, keys: RequestAddress, SuggestedAddress",
    "tried": []
   },
@@ -681,7 +681,7 @@
    "http_status": 200,
    "content_type": "application/json",
    "bytes": 310,
-   "ms": 604,
+   "ms": 530,
    "shape": "JSON object, keys: type, metadata, features",
    "tried": []
   },
@@ -700,7 +700,7 @@
    "http_status": 200,
    "content_type": "application/rss+xml",
    "bytes": 53,
-   "ms": 1215,
+   "ms": 1302,
    "shape": "JSON object, keys: type, features",
    "tried": []
   },
@@ -719,7 +719,7 @@
    "http_status": 200,
    "content_type": "application/json",
    "bytes": 1675,
-   "ms": 1454,
+   "ms": 820,
    "shape": "JSON object, keys: latitude, longitude, generationtime_ms, utc_offset_seconds, timezone, timezone_abbreviation",
    "tried": []
   },
@@ -752,8 +752,8 @@
    "working_url": "https://oil-price.consumer.org.hk/tc/today-discount",
    "http_status": 200,
    "content_type": "text/html",
-   "bytes": 68925,
-   "ms": 5420,
+   "bytes": 69814,
+   "ms": 586,
    "shape": "HTML page — title: 今日折扣及優惠 - 消費者委員會油價資訊通",
    "tried": []
   },
@@ -771,8 +771,8 @@
    "working_url": "https://online-price-watch.consumer.org.hk/opw/list/001/001/001",
    "http_status": 200,
    "content_type": "text/html",
-   "bytes": 264630,
-   "ms": 320,
+   "bytes": 264387,
+   "ms": 461,
    "shape": "HTML page — title: 搜尋貨品",
    "tried": []
   },
@@ -790,8 +790,8 @@
    "working_url": "https://www.consumer.org.hk/tc/price-comparison-tools/infant-formula-price-survey",
    "http_status": 200,
    "content_type": "text/html",
-   "bytes": 94109,
-   "ms": 1739,
+   "bytes": 95092,
+   "ms": 75,
    "shape": "HTML page — title: 嬰幼兒配方奶粉價格調查 | 消費者委員會",
    "tried": []
   },
@@ -810,7 +810,7 @@
    "http_status": 200,
    "content_type": "text/html",
    "bytes": 69292,
-   "ms": 358,
+   "ms": 107,
    "shape": "CSV ~1746 rows, cols: ",
    "tried": []
   },
@@ -828,9 +828,9 @@
    "working_url": "https://static.data.gov.hk/td/routes-and-fares/FARE_BUS.csv",
    "http_status": 200,
    "content_type": "text/csv",
-   "bytes": 1272,
-   "ms": 41,
-   "shape": "CSV ~77 rows, cols: ROUTE_ID, ROUTE_SEQ, CHANGE",
+   "bytes": 93,
+   "ms": 195,
+   "shape": "CSV ~4 rows, cols: ROUTE_ID, ROUTE_SEQ, CHANGE",
    "tried": []
   },
   {
@@ -848,7 +848,7 @@
    "http_status": 200,
    "content_type": "application/json",
    "bytes": 4194304,
-   "ms": 3251,
+   "ms": 949,
    "shape": "large json response, truncated at the 4MB probe cap — reachable, payload not parsed",
    "tried": []
   },
@@ -866,8 +866,8 @@
    "working_url": "https://www.lcsd.gov.hk/datagovhk/event/events.xml",
    "http_status": 200,
    "content_type": "text/xml",
-   "bytes": 2037937,
-   "ms": 294,
+   "bytes": 1382931,
+   "ms": 175,
    "shape": "XML, 0 <item> entries, root tags: events, event, titlec, titlee, cat1",
    "tried": []
   },
@@ -885,8 +885,8 @@
    "working_url": "https://www.lcsd.gov.hk/datagovhk/event/eventDates.xml",
    "http_status": 200,
    "content_type": "text/xml",
-   "bytes": 1712115,
-   "ms": 281,
+   "bytes": 1840648,
+   "ms": 244,
    "shape": "XML, 0 <item> entries, root tags: event_dates, event, indate",
    "tried": []
   },
@@ -904,8 +904,8 @@
    "working_url": "https://www.lcsd.gov.hk/datagovhk/event/venues.xml",
    "http_status": 200,
    "content_type": "text/xml",
-   "bytes": 37628,
-   "ms": 168,
+   "bytes": 34137,
+   "ms": 75,
    "shape": "XML, 0 <item> entries, root tags: venues, venue, venuec, venuee, latitude",
    "tried": []
   },
@@ -924,7 +924,7 @@
    "http_status": 200,
    "content_type": "application/json",
    "bytes": 623110,
-   "ms": 257,
+   "ms": 133,
    "shape": "JSON array, 629 items",
    "tried": []
   },
@@ -943,7 +943,7 @@
    "http_status": 200,
    "content_type": "application/xml",
    "bytes": 548689,
-   "ms": 287,
+   "ms": 378,
    "shape": "XML, 0 <item> entries, root tags: BATCH, SEND_DATE, SYSTEM, TOTAL, EVENTS",
    "tried": []
   },
@@ -962,7 +962,7 @@
    "http_status": 200,
    "content_type": "application/geo+json",
    "bytes": 172115,
-   "ms": 1329,
+   "ms": 1957,
    "shape": "JSON object, keys: type, features",
    "tried": []
   },
@@ -981,7 +981,7 @@
    "http_status": 200,
    "content_type": "application/geo+json",
    "bytes": 60500,
-   "ms": 1501,
+   "ms": 1451,
    "shape": "JSON object, keys: type, features",
    "tried": []
   },
@@ -1000,7 +1000,7 @@
    "http_status": 200,
    "content_type": "application/geo+json",
    "bytes": 145444,
-   "ms": 1311,
+   "ms": 1790,
    "shape": "JSON object, keys: type, features",
    "tried": []
   },
@@ -1019,7 +1019,7 @@
    "http_status": 200,
    "content_type": "application/geo+json",
    "bytes": 396102,
-   "ms": 1861,
+   "ms": 1389,
    "shape": "JSON object, keys: type, features",
    "tried": []
   },
@@ -1038,7 +1038,7 @@
    "http_status": 200,
    "content_type": "application/geo+json",
    "bytes": 189057,
-   "ms": 502,
+   "ms": 593,
    "shape": "JSON object, keys: type, features",
    "tried": []
   },
@@ -1057,7 +1057,7 @@
    "http_status": 200,
    "content_type": "application/geo+json",
    "bytes": 15584,
-   "ms": 1197,
+   "ms": 1212,
    "shape": "JSON object, keys: type, features",
    "tried": []
   },
@@ -1075,8 +1075,8 @@
    "working_url": "https://portal.csdi.gov.hk/server/rest/services/common/lcsd_rcd_1629267205215_19292/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson",
    "http_status": 200,
    "content_type": "application/geo+json",
-   "bytes": 138313,
-   "ms": 1120,
+   "bytes": 139571,
+   "ms": 1577,
    "shape": "JSON object, keys: type, features",
    "tried": []
   },
@@ -1095,7 +1095,7 @@
    "http_status": 200,
    "content_type": "application/geo+json",
    "bytes": 2573,
-   "ms": 1052,
+   "ms": 1009,
    "shape": "JSON object, keys: type, features",
    "tried": []
   },
@@ -1114,7 +1114,7 @@
    "http_status": 200,
    "content_type": "application/geo+json",
    "bytes": 53264,
-   "ms": 1338,
+   "ms": 849,
    "shape": "JSON object, keys: type, features",
    "tried": []
   },
@@ -1132,8 +1132,8 @@
    "working_url": "https://portal.csdi.gov.hk/server/rest/services/common/afcd_rcd_1728897009646_22480/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson",
    "http_status": 200,
    "content_type": "application/geo+json",
-   "bytes": 9775,
-   "ms": 1211,
+   "bytes": 10248,
+   "ms": 100,
    "shape": "JSON object, keys: type, features",
    "tried": []
   },
@@ -1151,8 +1151,8 @@
    "working_url": "https://www.news.gov.hk/tc/categories/law_order/html/articlelist.rss.xml",
    "http_status": 200,
    "content_type": "text/xml",
-   "bytes": 41482,
-   "ms": 262,
+   "bytes": 47727,
+   "ms": 3930,
    "shape": "XML, 20 <item> entries, root tags: rss, channel, title, link, image",
    "tried": []
   },
@@ -1171,7 +1171,7 @@
    "http_status": 200,
    "content_type": "application/json",
    "bytes": 9082,
-   "ms": 996,
+   "ms": 1014,
    "shape": "JSON array, 27 items",
    "tried": []
   },
@@ -1189,8 +1189,8 @@
    "working_url": "https://www.aqhi.gov.hk/epd/ddata/html/out/aqhi_ind_rss_Eng.xml",
    "http_status": 200,
    "content_type": "text/xml",
-   "bytes": 7207,
-   "ms": 124,
+   "bytes": 7242,
+   "ms": 44,
    "shape": "XML, 18 <item> entries, root tags: rss, channel, title, link, image",
    "tried": []
   },
@@ -1208,8 +1208,8 @@
    "working_url": "https://www.aqhi.gov.hk/js/data/past_24_pollutant.js",
    "http_status": 200,
    "content_type": "application/javascript",
-   "bytes": 224940,
-   "ms": 266,
+   "bytes": 225189,
+   "ms": 53,
    "shape": "JavaScript data file, `station_24_data` = (strip the prefix, then JSON)",
    "tried": []
   },
@@ -1227,8 +1227,8 @@
    "working_url": "https://www.aqhi.gov.hk/js/data/forecast_aqhi.js",
    "http_status": 200,
    "content_type": "application/javascript",
-   "bytes": 5565,
-   "ms": 125,
+   "bytes": 5531,
+   "ms": 43,
    "shape": "JavaScript data file, `aqhi_report` = (strip the prefix, then JSON)",
    "tried": []
   },
@@ -1246,8 +1246,8 @@
    "working_url": "https://www.sb.gov.hk/bwt/json/overview_tc.json",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 7274,
-   "ms": 191,
+   "bytes": 31087,
+   "ms": 52,
    "shape": "JSON object, keys: updateDate, cpInfoList, otherInfo, remark",
    "tried": []
   },
@@ -1266,7 +1266,7 @@
    "http_status": 200,
    "content_type": "application/json",
    "bytes": 1781,
-   "ms": 44,
+   "ms": 329,
    "shape": "JSON object, keys: type, version, generated_timestamp, data",
    "tried": []
   },
@@ -1284,8 +1284,8 @@
    "working_url": "https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php?line=ISL&sta=ADM",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 1032,
-   "ms": 195,
+   "bytes": 1028,
+   "ms": 24,
    "shape": "JSON object, keys: sys_time, curr_time, data, isdelay, status, message",
    "tried": []
   },
@@ -1303,8 +1303,8 @@
    "working_url": "https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php?line=ISL&sta=ADM",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 1032,
-   "ms": 19,
+   "bytes": 1028,
+   "ms": 31,
    "shape": "JSON object, keys: sys_time, curr_time, data, isdelay, status, message",
    "tried": []
   },
@@ -1333,14 +1333,13 @@
    "cadence": "real-time",
    "notes": "The public keyless feed hongkongairport.com itself uses (the official AAHK Data Services API wants a free developer account). Add arrival=true&cargo=false to filter. /rest/flights/past also works; /rest/flights/search is 404. ~210KB per request — fetch it server-side and slim it, not per client.",
    "todo": false,
-   "status": "ok",
-   "working_url": "https://www.hongkongairport.com/flightinfo-rest/rest/flights?date=2026-09-18&lang=en",
-   "http_status": 200,
-   "content_type": "application/json",
-   "bytes": 209291,
-   "ms": 613,
-   "shape": "JSON array, 4 items",
-   "tried": []
+   "status": "fail",
+   "working_url": "",
+   "http_status": 0,
+   "detail": "https://www.hongkongairport.com/flightinfo-rest/rest/flights?date=2026-09-18&lang=en -> HTTP 400",
+   "tried": [
+    "https://www.hongkongairport.com/flightinfo-rest/rest/flights?date=2026-09-18&lang=en -> HTTP 400"
+   ]
   },
   {
    "id": "lwb_eta",
@@ -1375,7 +1374,7 @@
    "http_status": 200,
    "content_type": "application/json",
    "bytes": 663,
-   "ms": 686,
+   "ms": 810,
    "shape": "JSON object, keys: response",
    "tried": []
   },
@@ -1394,7 +1393,7 @@
    "http_status": 200,
    "content_type": "text/csv",
    "bytes": 2886,
-   "ms": 239,
+   "ms": 66,
    "shape": "CSV ~14 rows, cols: PRIVATE  DOMESTIC  -  AVERAGE  RENTS  BY  CLASS [ANNUAL[86-98]], , , , , ",
    "tried": []
   },
@@ -1413,7 +1412,7 @@
    "http_status": 200,
    "content_type": "application/json",
    "bytes": 9131,
-   "ms": 257,
+   "ms": 168,
    "shape": "JSON array, 44 items",
    "tried": []
   },
@@ -1431,8 +1430,8 @@
    "working_url": "https://www.censtatd.gov.hk/data/tc/press_release/rss.xml",
    "http_status": 200,
    "content_type": "application/xml",
-   "bytes": 4728,
-   "ms": 61,
+   "bytes": 5295,
+   "ms": 58,
    "shape": "XML, 10 <item> entries, root tags: rss, channel, title, image, url",
    "tried": []
   },
@@ -1451,7 +1450,7 @@
    "http_status": 200,
    "content_type": "text/html",
    "bytes": 18767,
-   "ms": 54,
+   "ms": 216,
    "shape": "HTML page — title: 統計表",
    "tried": []
   },
@@ -1469,8 +1468,8 @@
    "working_url": "https://www.censtatd.gov.hk/tc/scode500.html",
    "http_status": 200,
    "content_type": "text/html",
-   "bytes": 18335,
-   "ms": 52,
+   "bytes": 17811,
+   "ms": 492,
    "shape": "HTML page — title: 住戶",
    "tried": []
   },
@@ -1486,11 +1485,11 @@
    "todo": true,
    "status": "ok",
    "working_url": "https://hk.centanet.com/info/property-news/",
-   "http_status": 200,
+   "http_status": 203,
    "content_type": "text/html",
-   "bytes": 362340,
-   "ms": 1025,
-   "shape": "HTML page — title: 地產新聞資訊 | 中原地產",
+   "bytes": 4021,
+   "ms": 43,
+   "shape": "HTML page — title: n/a",
    "tried": []
   },
   {
@@ -1508,7 +1507,7 @@
    "http_status": 200,
    "content_type": "text/html",
    "bytes": 58,
-   "ms": 1613,
+   "ms": 2135,
    "shape": "JSON object, keys: LunarYear, LunarDate",
    "tried": []
   },
@@ -1527,7 +1526,7 @@
    "http_status": 200,
    "content_type": "text/csv",
    "bytes": 10614,
-   "ms": 1603,
+   "ms": 4417,
    "shape": "CSV ~365 rows, cols: YYYY-MM-DD, RISE, TRAN., SET",
    "tried": []
   },
@@ -1546,7 +1545,7 @@
    "http_status": 200,
    "content_type": "application/octet-stream",
    "bytes": 3205,
-   "ms": 1046,
+   "ms": 2707,
    "shape": "CSV ~100 rows, cols: Date time, Automatic Weather Station, 60-minute mean Wet Bulb Globe Temperature (WBGT)",
    "tried": []
   },
@@ -1565,7 +1564,7 @@
    "http_status": 200,
    "content_type": "application/octet-stream",
    "bytes": 2694110,
-   "ms": 350,
+   "ms": 47633,
    "shape": "CSV ~58564 rows, cols: Updated Date and Time (in Hong Kong Time), Ending Date and Time (in Hong Kong Time), Latitude (degree), Longitude (degree), Half-hourly Nowcast Accumulated Rainfall (mm)",
    "tried": []
   },
@@ -1584,7 +1583,7 @@
    "http_status": 200,
    "content_type": "application/geo+json",
    "bytes": 92449,
-   "ms": 342,
+   "ms": 202,
    "shape": "JSON object, keys: type, features",
    "tried": []
   },
@@ -1603,7 +1602,7 @@
    "http_status": 200,
    "content_type": "application/json",
    "bytes": 14151,
-   "ms": 1278,
+   "ms": 1806,
    "shape": "JSON array, 71 items",
    "tried": []
   },
@@ -1622,7 +1621,7 @@
    "http_status": 200,
    "content_type": "text/xml",
    "bytes": 84,
-   "ms": 118,
+   "ms": 1432,
    "shape": "XML, 0 <item> entries, root tags: TropicalCycloneList",
    "tried": []
   },
@@ -1641,7 +1640,7 @@
    "http_status": 200,
    "content_type": "application/octet-stream",
    "bytes": 34967,
-   "ms": 187,
+   "ms": 1672,
    "shape": "CSV ~655 rows, cols: Tropical Cyclone Best Track Data (post analysis)",
    "tried": []
   },
@@ -1660,7 +1659,7 @@
    "http_status": 200,
    "content_type": "application/json",
    "bytes": 485,
-   "ms": 22,
+   "ms": 48,
    "shape": "JSON object, keys: HGP, HYW, HZM, LSC, LWS, MKT",
    "tried": []
   },
@@ -1678,8 +1677,8 @@
    "working_url": "https://www.ha.org.hk/opendata/aed/aedwtdata2-tc.json",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 3675,
-   "ms": 253,
+   "bytes": 3718,
+   "ms": 52,
    "shape": "JSON object, keys: waitTime, updateTime",
    "tried": []
   },
@@ -1697,9 +1696,9 @@
    "working_url": "https://www.esd.wsd.gov.hk/wsms_open_data/WSMS_OPEN_DATA(all).csv",
    "http_status": 200,
    "content_type": "application/octet-stream",
-   "bytes": 32787,
-   "ms": 912,
-   "shape": "CSV ~126 rows, cols: SUSPENSION_ID|WATER_TYPE_DESCRIPTION|WATER_TYPE_DESCRIPTION_ZHT|DISTRICT_ENG|DISTRICT_ZHT|NATURE_DESCRIPTION|NATURE_DESCRIPTION_ZHT|SUSPENSION_DATE_TIME|ACTUAL_RESUMPTION_DATE_TIME|LONG_ADDRESS|LONG_ADDRESS_ZHT|CAUSE|CAUSE_ZHT|STATUS|STATUS_ZHT",
+   "bytes": 38875,
+   "ms": 54,
+   "shape": "CSV ~143 rows, cols: SUSPENSION_ID|WATER_TYPE_DESCRIPTION|WATER_TYPE_DESCRIPTION_ZHT|DISTRICT_ENG|DISTRICT_ZHT|NATURE_DESCRIPTION|NATURE_DESCRIPTION_ZHT|SUSPENSION_DATE_TIME|ACTUAL_RESUMPTION_DATE_TIME|LONG_ADDRESS|LONG_ADDRESS_ZHT|CAUSE|CAUSE_ZHT|STATUS|STATUS_ZHT",
    "tried": []
   },
   {
@@ -1717,7 +1716,7 @@
    "http_status": 200,
    "content_type": "application/geo+json",
    "bytes": 706100,
-   "ms": 869,
+   "ms": 1510,
    "shape": "JSON object, keys: type, features",
    "tried": []
   },
@@ -1735,8 +1734,8 @@
    "working_url": "https://query1.finance.yahoo.com/v8/finance/chart/%5EHSI?interval=1d&range=1d",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 1292,
-   "ms": 23,
+   "bytes": 1304,
+   "ms": 1016,
    "shape": "JSON object, keys: chart",
    "tried": []
   },
@@ -1770,7 +1769,7 @@
    "http_status": 200,
    "content_type": "application/json",
    "bytes": 4194304,
-   "ms": 3369,
+   "ms": 504,
    "shape": "large json response, truncated at the 4MB probe cap — reachable, payload not parsed",
    "tried": []
   },
@@ -1788,9 +1787,9 @@
    "working_url": "https://www.mardep.gov.hk/e_files/hk/opendata/arrival_tc.csv",
    "http_status": 200,
    "content_type": "text/csv",
-   "bytes": 3450,
-   "ms": 22,
-   "shape": "CSV ~57 rows, cols: 抵達時間|出發地|營運公司|碼頭|泊位|現況",
+   "bytes": 2510,
+   "ms": 68,
+   "shape": "CSV ~40 rows, cols: 抵達時間|出發地|營運公司|碼頭|泊位|現況",
    "tried": []
   },
   {
@@ -1807,8 +1806,8 @@
    "working_url": "https://www.mardep.gov.hk/e_files/en/opendata/RN0010.XML",
    "http_status": 200,
    "content_type": "application/xml",
-   "bytes": 673830,
-   "ms": 30,
+   "bytes": 403630,
+   "ms": 66,
    "shape": "XML, 0 <item> entries, root tags: RN0010, G_SQL1, VESSEL_NAME, SHIP_TYPE_DESC, LIC_MD_REF",
    "tried": []
   },
@@ -1826,8 +1825,8 @@
    "working_url": "https://data.etagmb.gov.hk/route/HKI",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 761,
-   "ms": 87,
+   "bytes": 756,
+   "ms": 1872,
    "shape": "JSON object, keys: type, version, generated_timestamp, data",
    "tried": []
   },
@@ -1841,12 +1840,12 @@
    "cadence": "1 minute",
    "notes": "Sun Ferry estimated arrivals, refreshed every minute. The route code goes in the query string — confirm the valid codes from their site before wiring it. · Probed 422, which for these means 'endpoint exists, needs an id'. These are two-step APIs by design: fetch the collection route, then request the ETA for a returned routeId/stopId. A 422 on a bare collection URL is the expected answer, not a broken source.",
    "todo": true,
-   "status": "needs-params",
-   "working_url": "https://www.sunferry.com.hk/eta/?route=CW",
-   "http_status": 422,
-   "detail": "422 — endpoint exists, needs POST body/parameters",
+   "status": "fail",
+   "working_url": "",
+   "http_status": 0,
+   "detail": "https://www.sunferry.com.hk/eta/?route=CW -> HTTP 500",
    "tried": [
-    "https://www.sunferry.com.hk/eta/?route=CW -> HTTP 422"
+    "https://www.sunferry.com.hk/eta/?route=CW -> HTTP 500"
    ]
   },
   {
@@ -1862,9 +1861,9 @@
    "status": "ok",
    "working_url": "https://www.hkkfeta.com/opendata/route/",
    "http_status": 200,
-   "content_type": "text/html",
+   "content_type": "application/json",
    "bytes": 1325,
-   "ms": 579,
+   "ms": 170,
    "shape": "JSON object, keys: type, version, generated_timestamp, data",
    "tried": []
   },
@@ -1897,8 +1896,8 @@
    "working_url": "https://dashboard.data.gov.hk/api/aqhi-individual?format=json",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 1676,
-   "ms": 125,
+   "bytes": 1711,
+   "ms": 50,
    "shape": "JSON array, 18 items",
    "tried": []
   },
@@ -1917,7 +1916,7 @@
    "http_status": 200,
    "content_type": "application/octet-stream",
    "bytes": 3192,
-   "ms": 120,
+   "ms": 1408,
    "shape": "CSV ~100 rows, cols: Date time, Automatic Weather Station, 10 minute mean Hong Kong Heat Index",
    "tried": []
   },
@@ -1936,7 +1935,7 @@
    "http_status": 200,
    "content_type": "application/octet-stream",
    "bytes": 1257,
-   "ms": 687,
+   "ms": 1498,
    "shape": "CSV ~39 rows, cols: Date time, Automatic Weather Station, Air Temperature(degree Celsius)",
    "tried": []
   },
@@ -1955,7 +1954,7 @@
    "http_status": 200,
    "content_type": "application/json",
    "bytes": 12025,
-   "ms": 202,
+   "ms": 262,
    "shape": "JSON array, 57 items",
    "tried": []
   },
@@ -1973,8 +1972,8 @@
    "working_url": "https://opendata.hkstp.org/corporate/info/v1/upcomingevent",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 143445,
-   "ms": 1434,
+   "bytes": 148325,
+   "ms": 980,
    "shape": "JSON object, keys: value",
    "tried": []
   },
@@ -1993,7 +1992,7 @@
    "http_status": 200,
    "content_type": "application/json",
    "bytes": 198,
-   "ms": 124,
+   "ms": 250,
    "shape": "JSON object, keys: value",
    "tried": []
   },
@@ -2012,7 +2011,7 @@
    "http_status": 200,
    "content_type": "application/json",
    "bytes": 193,
-   "ms": 64,
+   "ms": 250,
    "shape": "JSON object, keys: value",
    "tried": []
   },
@@ -2030,8 +2029,8 @@
    "working_url": "https://rt.data.gov.hk/v1/transport/nlb/route.php?action=list",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 19313,
-   "ms": 217,
+   "bytes": 19181,
+   "ms": 251,
    "shape": "JSON object, keys: routes",
    "tried": []
   },
@@ -2049,8 +2048,8 @@
    "working_url": "https://rt.data.gov.hk/v2/transport/nlb/route.php?action=list",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 19313,
-   "ms": 139,
+   "bytes": 19181,
+   "ms": 261,
    "shape": "JSON object, keys: routes",
    "tried": []
   },
@@ -2068,8 +2067,8 @@
    "working_url": "https://resource.data.one.gov.hk/td/en/specialtrafficnews.xml",
    "http_status": 200,
    "content_type": "text/xml",
-   "bytes": 9935,
-   "ms": 43,
+   "bytes": 42418,
+   "ms": 52,
    "shape": "XML, 0 <item> entries, root tags: body, message, msgID, CurrentStatus, ChinText",
    "tried": []
   },
@@ -2087,8 +2086,8 @@
    "working_url": "https://www.td.gov.hk/tc/special_news/trafficnews.xml",
    "http_status": 200,
    "content_type": "application/xml",
-   "bytes": 2813,
-   "ms": 15,
+   "bytes": 1594,
+   "ms": 284,
    "shape": "XML, 0 <item> entries, root tags: list, message, INCIDENT_NUMBER, INCIDENT_HEADING_EN, INCIDENT_HEADING_CN",
    "tried": []
   },
@@ -2107,7 +2106,7 @@
    "http_status": 200,
    "content_type": "application/json",
    "bytes": 292,
-   "ms": 342,
+   "ms": 254,
    "shape": "JSON object, keys: type, version, generated_timestamp , data",
    "tried": []
   },
@@ -2144,7 +2143,7 @@
    "http_status": 200,
    "content_type": "application/octet-stream",
    "bytes": 2694123,
-   "ms": 2857,
+   "ms": 7073,
    "shape": "2694123B of application/octet-stream",
    "tried": []
   },
@@ -2162,9 +2161,9 @@
    "working_url": "https://data.weather.gov.hk/weatherAPI/hko_data/regional-weather/latest_15min_uvindex.csv",
    "http_status": 200,
    "content_type": "application/octet-stream",
-   "bytes": 54,
-   "ms": 872,
-   "shape": "54B of application/octet-stream",
+   "bytes": 56,
+   "ms": 1203,
+   "shape": "56B of application/octet-stream",
    "tried": []
   },
   {
@@ -2182,7 +2181,7 @@
    "http_status": 200,
    "content_type": "application/octet-stream",
    "bytes": 256,
-   "ms": 132,
+   "ms": 1526,
    "shape": "256B of application/octet-stream",
    "tried": []
   },
@@ -2201,7 +2200,7 @@
    "http_status": 200,
    "content_type": "application/json",
    "bytes": 6306,
-   "ms": 1779,
+   "ms": 1546,
    "shape": "JSON object, keys: obsTime, hourlyRainfall",
    "tried": []
   },
@@ -2220,7 +2219,7 @@
    "http_status": 200,
    "content_type": "application/octet-stream",
    "bytes": 1277,
-   "ms": 946,
+   "ms": 1158,
    "shape": "1277B of application/octet-stream",
    "tried": []
   },
@@ -2238,9 +2237,9 @@
    "working_url": "https://data.weather.gov.hk/weatherAPI/hko_data/regional-weather/latest_1min_solar.csv",
    "http_status": 200,
    "content_type": "application/octet-stream",
-   "bytes": 242,
-   "ms": 949,
-   "shape": "242B of application/octet-stream",
+   "bytes": 232,
+   "ms": 1017,
+   "shape": "232B of application/octet-stream",
    "tried": []
   },
   {
@@ -2257,9 +2256,9 @@
    "working_url": "https://data.weather.gov.hk/weatherAPI/hko_data/regional-weather/latest_1min_grass.csv",
    "http_status": 200,
    "content_type": "application/octet-stream",
-   "bytes": 148,
-   "ms": 1738,
-   "shape": "148B of application/octet-stream",
+   "bytes": 160,
+   "ms": 709,
+   "shape": "160B of application/octet-stream",
    "tried": []
   },
   {
@@ -2277,7 +2276,7 @@
    "http_status": 200,
    "content_type": "application/octet-stream",
    "bytes": 792,
-   "ms": 1118,
+   "ms": 1026,
    "shape": "792B of application/octet-stream",
    "tried": []
   },
@@ -2296,7 +2295,7 @@
    "http_status": 200,
    "content_type": "application/octet-stream",
    "bytes": 444,
-   "ms": 788,
+   "ms": 1211,
    "shape": "444B of application/octet-stream",
    "tried": []
   },
@@ -2314,9 +2313,9 @@
    "working_url": "https://data.weather.gov.hk/weatherAPI/opendata/opendata.php?dataType=LTMV&lang=tc&rformat=csv",
    "http_status": 200,
    "content_type": "text/csv",
-   "bytes": 197,
-   "ms": 648,
-   "shape": "197B of text/csv",
+   "bytes": 196,
+   "ms": 1359,
+   "shape": "196B of text/csv",
    "tried": []
   },
   {
@@ -2333,9 +2332,9 @@
    "working_url": "https://data.weather.gov.hk/weatherAPI/hko_data/regional-weather/latest_10min_wind.csv",
    "http_status": 200,
    "content_type": "application/octet-stream",
-   "bytes": 1264,
-   "ms": 676,
-   "shape": "1264B of application/octet-stream",
+   "bytes": 1205,
+   "ms": 1530,
+   "shape": "1205B of application/octet-stream",
    "tried": []
   },
   {
@@ -2353,7 +2352,7 @@
    "http_status": 200,
    "content_type": "application/octet-stream",
    "bytes": 1530,
-   "ms": 119,
+   "ms": 1204,
    "shape": "1530B of application/octet-stream",
    "tried": []
   },
@@ -2372,7 +2371,7 @@
    "http_status": 200,
    "content_type": "text/csv",
    "bytes": 607719,
-   "ms": 226,
+   "ms": 122,
    "shape": "607719B of text/csv",
    "tried": []
   },
@@ -2390,8 +2389,8 @@
    "working_url": "https://sls.hkpl.gov.hk/api/cfm-admin-service/open-api/library/selectLibraryPageInfoForPSI?language=en-US",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 29052,
-   "ms": 399,
+   "bytes": 27885,
+   "ms": 408,
    "shape": "JSON array, 30 items",
    "tried": []
   },
@@ -2410,7 +2409,7 @@
    "http_status": 200,
    "content_type": "application/json",
    "bytes": 3130633,
-   "ms": 2150,
+   "ms": 408,
    "shape": "JSON array, 4800 items",
    "tried": []
   },
@@ -2429,7 +2428,7 @@
    "http_status": 200,
    "content_type": "text/csv",
    "bytes": 196,
-   "ms": 1984,
+   "ms": 90,
    "shape": "196B of text/csv",
    "tried": []
   },
@@ -2447,8 +2446,8 @@
    "working_url": "https://www.mardep.gov.hk/e_files/en/opendata/RP05005i.XML",
    "http_status": 200,
    "content_type": "application/xml",
-   "bytes": 31476,
-   "ms": 22,
+   "bytes": 26989,
+   "ms": 81,
    "shape": "XML, 0 <item> entries, root tags: RP05005IXML, G_SQL1, CALL_SIGN, VESSEL_NAME, SHIP_TYPE",
    "tried": []
   },
@@ -2467,7 +2466,7 @@
    "http_status": 200,
    "content_type": "text/csv",
    "bytes": 4194304,
-   "ms": 63,
+   "ms": 407,
    "shape": "large dataset response, truncated at the 4MB probe cap — reachable, payload not parsed",
    "tried": []
   },
@@ -2486,7 +2485,7 @@
    "http_status": 200,
    "content_type": "text/csv",
    "bytes": 70,
-   "ms": 160,
+   "ms": 211,
    "shape": "70B of text/csv",
    "tried": []
   },
@@ -2504,8 +2503,8 @@
    "working_url": "https://resource.data.one.gov.hk/td/jss/Journeytimev2.xml",
    "http_status": 200,
    "content_type": "text/xml",
-   "bytes": 27276,
-   "ms": 52,
+   "bytes": 27290,
+   "ms": 27,
    "shape": "XML, 0 <item> entries, root tags: jtis_journey_list, jtis_journey_time, LOCATION_ID, DESTINATION_ID, CAPTURE_DATE",
    "tried": []
   },
@@ -2539,7 +2538,7 @@
    "http_status": 200,
    "content_type": "application/json",
    "bytes": 6518,
-   "ms": 198,
+   "ms": 445,
    "shape": "JSON object, keys: type, name, features",
    "tried": []
   },
@@ -2557,8 +2556,8 @@
    "working_url": "https://td2132022opendata.td.gov.hk/K121F",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 181,
-   "ms": 135,
+   "bytes": 182,
+   "ms": 354,
    "shape": "JSON object, keys: CCTV_id, generated_timestamp, api_version, Is_valid, traffic_data",
    "tried": []
   },
@@ -2577,7 +2576,7 @@
    "http_status": 200,
    "content_type": "text/csv",
    "bytes": 43059,
-   "ms": 205,
+   "ms": 103,
    "shape": "43059B of text/csv",
    "tried": []
   },
@@ -2596,7 +2595,7 @@
    "http_status": 200,
    "content_type": "application/json",
    "bytes": 102,
-   "ms": 68,
+   "ms": 125,
    "shape": "JSON object, keys: type, version, generated_timestamp, data",
    "tried": []
   },
@@ -2615,7 +2614,7 @@
    "http_status": 200,
    "content_type": "text/csv",
    "bytes": 70,
-   "ms": 217,
+   "ms": 171,
    "shape": "70B of text/csv",
    "tried": []
   },
@@ -2634,7 +2633,7 @@
    "http_status": 200,
    "content_type": "text/csv",
    "bytes": 830,
-   "ms": 62,
+   "ms": 165,
    "shape": "830B of text/csv",
    "tried": []
   },
@@ -2653,7 +2652,7 @@
    "http_status": 200,
    "content_type": "text/csv",
    "bytes": 4389,
-   "ms": 257,
+   "ms": 227,
    "shape": "4389B of text/csv",
    "tried": []
   },
@@ -2672,7 +2671,7 @@
    "http_status": 200,
    "content_type": "text/csv",
    "bytes": 171744,
-   "ms": 248,
+   "ms": 40,
    "shape": "171744B of text/csv",
    "tried": []
   },
@@ -2690,8 +2689,8 @@
    "working_url": "https://static.data.gov.hk/td/traffic-snapshot-images/code/Traffic_Camera_Locations_Tc.xml",
    "http_status": 200,
    "content_type": "text/xml",
-   "bytes": 384207,
-   "ms": 26,
+   "bytes": 384945,
+   "ms": 73,
    "shape": "XML, 0 <item> entries, root tags: image-list, image, key, region, district",
    "tried": []
   },
@@ -2710,7 +2709,7 @@
    "http_status": 200,
    "content_type": "text/csv",
    "bytes": 70,
-   "ms": 105,
+   "ms": 169,
    "shape": "70B of text/csv",
    "tried": []
   },
@@ -2728,8 +2727,8 @@
    "working_url": "https://openapi.westkowloon.hk/datagovhk/carpark",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 5324,
-   "ms": 209,
+   "bytes": 5330,
+   "ms": 419,
    "shape": "JSON object, keys: carParks",
    "tried": []
   },
@@ -2748,7 +2747,7 @@
    "http_status": 200,
    "content_type": "text/csv",
    "bytes": 167,
-   "ms": 251,
+   "ms": 162,
    "shape": "167B of text/csv",
    "tried": []
   },
@@ -2767,7 +2766,7 @@
    "http_status": 200,
    "content_type": "text/xml",
    "bytes": 62712,
-   "ms": 189,
+   "ms": 33,
    "shape": "XML, 432 <item> entries, root tags: AQHI24HrReport, title, link, description, language",
    "tried": []
   },
@@ -2785,8 +2784,8 @@
    "working_url": "https://www.aqhi.gov.hk/epd/ddata/html/out/24pc_Eng.xml",
    "http_status": 200,
    "content_type": "text/xml",
-   "bytes": 98294,
-   "ms": 195,
+   "bytes": 98585,
+   "ms": 54,
    "shape": "XML, 0 <item> entries, root tags: AQHI24HrPollutantConcentration, title, link, description, language",
    "tried": []
   },
@@ -2805,7 +2804,7 @@
    "http_status": 200,
    "content_type": "application/octet-stream",
    "bytes": 33655,
-   "ms": 158,
+   "ms": 39,
    "shape": "33655B of application/octet-stream",
    "tried": []
   },
@@ -2824,7 +2823,7 @@
    "http_status": 200,
    "content_type": "application/octet-stream",
    "bytes": 33486,
-   "ms": 150,
+   "ms": 45,
    "shape": "33486B of application/octet-stream",
    "tried": []
   },
@@ -2843,7 +2842,7 @@
    "http_status": 200,
    "content_type": "application/octet-stream",
    "bytes": 415,
-   "ms": 134,
+   "ms": 704,
    "shape": "415B of application/octet-stream",
    "tried": []
   },
@@ -2862,7 +2861,7 @@
    "http_status": 200,
    "content_type": "text/csv",
    "bytes": 340,
-   "ms": 114,
+   "ms": 573,
    "shape": "340B of text/csv",
    "tried": []
   },
@@ -2880,8 +2879,8 @@
    "working_url": "https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=flw&lang=tc",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 483,
-   "ms": 124,
+   "bytes": 663,
+   "ms": 764,
    "shape": "JSON object, keys: generalSituation, tcInfo, fireDangerWarning, forecastPeriod, forecastDesc, outlook",
    "tried": []
   },
@@ -2900,7 +2899,7 @@
    "http_status": 200,
    "content_type": "text/csv",
    "bytes": 16372,
-   "ms": 223,
+   "ms": 89,
    "shape": "16372B of text/csv",
    "tried": []
   },
@@ -2917,10 +2916,10 @@
    "status": "ok",
    "working_url": "https://cd.epic.epd.gov.hk/beachpsi/tc/beach2.rss",
    "http_status": 200,
-   "content_type": "text/xml",
-   "bytes": 35972,
-   "ms": 871,
-   "shape": "XML, 40 <item> entries, root tags: rss, channel, title, link, image",
+   "content_type": "text/html",
+   "bytes": 2224,
+   "ms": 2081,
+   "shape": "XML, 0 <item> entries, root tags: html, head, meta, title, script",
    "tried": []
   },
   {
@@ -2937,8 +2936,8 @@
    "working_url": "https://redtide.afcd.gov.hk/data/RTMS_ob_RTLC.json",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 3085738,
-   "ms": 487,
+   "bytes": 3088423,
+   "ms": 943,
    "shape": "JSON object, keys: type, crs, features",
    "tried": []
   },
@@ -2956,8 +2955,8 @@
    "working_url": "https://rthk9.rthk.hk/rthk/news/rss/c_expressnews_clocal.xml",
    "http_status": 200,
    "content_type": "text/xml",
-   "bytes": 24349,
-   "ms": 1382,
+   "bytes": 27174,
+   "ms": 1139,
    "shape": "XML, 20 <item> entries, root tags: rss, channel, title, link, description",
    "tried": []
   },
@@ -2975,8 +2974,8 @@
    "working_url": "https://rthk9.rthk.hk/rthk/news/rss/c_expressnews_cinternational.xml",
    "http_status": 200,
    "content_type": "text/xml",
-   "bytes": 22746,
-   "ms": 362,
+   "bytes": 25034,
+   "ms": 118,
    "shape": "XML, 20 <item> entries, root tags: rss, channel, title, link, description",
    "tried": []
   },
@@ -2994,8 +2993,8 @@
    "working_url": "https://rthk9.rthk.hk/rthk/news/rss/c_expressnews_cfinance.xml",
    "http_status": 200,
    "content_type": "text/xml",
-   "bytes": 24754,
-   "ms": 361,
+   "bytes": 18413,
+   "ms": 85,
    "shape": "XML, 20 <item> entries, root tags: rss, channel, title, link, description",
    "tried": []
   },
@@ -3013,8 +3012,8 @@
    "working_url": "https://rthk9.rthk.hk/rthk/news/rss/c_expressnews_csport.xml",
    "http_status": 200,
    "content_type": "text/xml",
-   "bytes": 22528,
-   "ms": 362,
+   "bytes": 22940,
+   "ms": 98,
    "shape": "XML, 20 <item> entries, root tags: rss, channel, title, link, description",
    "tried": []
   },
@@ -3032,8 +3031,8 @@
    "working_url": "https://rthk9.rthk.hk/rthk/news/rss/c_expressnews_greaterchina.xml",
    "http_status": 200,
    "content_type": "text/xml",
-   "bytes": 27578,
-   "ms": 366,
+   "bytes": 23802,
+   "ms": 110,
    "shape": "XML, 20 <item> entries, root tags: rss, channel, title, link, description",
    "tried": []
   },
@@ -3051,8 +3050,8 @@
    "working_url": "https://www.news.gov.hk/tc/categories/admin/html/articlelist.rss.xml",
    "http_status": 200,
    "content_type": "text/xml",
-   "bytes": 52364,
-   "ms": 250,
+   "bytes": 66782,
+   "ms": 8253,
    "shape": "XML, 20 <item> entries, root tags: rss, channel, title, link, image",
    "tried": []
   },
@@ -3070,8 +3069,8 @@
    "working_url": "https://www.news.gov.hk/tc/categories/finance/html/articlelist.rss.xml",
    "http_status": 200,
    "content_type": "text/xml",
-   "bytes": 56173,
-   "ms": 208,
+   "bytes": 49953,
+   "ms": 7151,
    "shape": "XML, 20 <item> entries, root tags: rss, channel, title, link, image",
    "tried": []
   },
@@ -3089,8 +3088,8 @@
    "working_url": "https://www.news.gov.hk/tc/categories/environment/html/articlelist.rss.xml",
    "http_status": 200,
    "content_type": "text/xml",
-   "bytes": 44208,
-   "ms": 138,
+   "bytes": 41117,
+   "ms": 10681,
    "shape": "XML, 20 <item> entries, root tags: rss, channel, title, link, image",
    "tried": []
   },
@@ -3108,8 +3107,8 @@
    "working_url": "https://www.news.gov.hk/tc/categories/health/html/articlelist.rss.xml",
    "http_status": 200,
    "content_type": "text/xml",
-   "bytes": 45753,
-   "ms": 339,
+   "bytes": 44518,
+   "ms": 10910,
    "shape": "XML, 20 <item> entries, root tags: rss, channel, title, link, image",
    "tried": []
   },
@@ -3127,8 +3126,8 @@
    "working_url": "https://www.news.gov.hk/tc/categories/infrastructure/html/articlelist.rss.xml",
    "http_status": 200,
    "content_type": "text/xml",
-   "bytes": 44577,
-   "ms": 211,
+   "bytes": 43197,
+   "ms": 6760,
    "shape": "XML, 20 <item> entries, root tags: rss, channel, title, link, image",
    "tried": []
   },
@@ -3146,8 +3145,8 @@
    "working_url": "https://www.news.gov.hk/tc/categories/school_work/html/articlelist.rss.xml",
    "http_status": 200,
    "content_type": "text/xml",
-   "bytes": 49941,
-   "ms": 222,
+   "bytes": 41445,
+   "ms": 5813,
    "shape": "XML, 20 <item> entries, root tags: rss, channel, title, link, image",
    "tried": []
   },
@@ -3165,8 +3164,8 @@
    "working_url": "https://data.map.gov.hk/api/3d-data/3dsd/WGS84/building/tileset.json",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 17383,
-   "ms": 136,
+   "bytes": 17398,
+   "ms": 176,
    "shape": "JSON object, keys: asset, geometricError, root",
    "tried": []
   },
@@ -3184,8 +3183,8 @@
    "working_url": "https://data.map.gov.hk/api/3d-data/3dsd/WGS84/infrastructure/tileset.json",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 12792,
-   "ms": 143,
+   "bytes": 12835,
+   "ms": 80,
    "shape": "JSON object, keys: asset, geometricError, root",
    "tried": []
   },
@@ -3199,14 +3198,13 @@
    "cadence": "as issued",
    "notes": "VERIFIED 200: 3D Tiles 1.1, geometricError 271850.84. The mesh-model visualisation map built from oblique aerial imagery, covering the whole territory — heavier but more faithful than the individualised building models.",
    "todo": false,
-   "status": "ok",
-   "working_url": "https://data.map.gov.hk/api/3d-data/3dtiles/f2/tileset.json",
-   "http_status": 200,
-   "content_type": "application/json",
-   "bytes": 11244,
-   "ms": 109,
-   "shape": "JSON object, keys: asset, geometricError, root",
-   "tried": []
+   "status": "fail",
+   "working_url": "",
+   "http_status": 0,
+   "detail": "https://data.map.gov.hk/api/3d-data/3dtiles/f2/tileset.json -> HTTP 403",
+   "tried": [
+    "https://data.map.gov.hk/api/3d-data/3dtiles/f2/tileset.json -> HTTP 403"
+   ]
   },
   {
    "id": "landsd_basemap_tiles",
@@ -3218,14 +3216,13 @@
    "cadence": "as issued",
    "notes": "VERIFIED 200, image/png, 256×256, 30,360 bytes, ACAO=* — keyless, CORS-open, no key. URL: /xyz/basemap/{WGS84|HK80}/{z}/{x}/{y}.png, z10-20. The official HK topographic basemap, so the map is Hong Kong rather than a generic world basemap. MANDATORY attribution: Lands Department logo on the map face plus 'Map from Lands Department'. Courtesy limit: do not invoke with large numbers of requests in a short period — cache tiles in the Worker.",
    "todo": false,
-   "status": "ok",
-   "working_url": "https://mapapi.geodata.gov.hk/gs/api/v1.0.0/xyz/basemap/WGS84/14/13387/7151.png",
-   "http_status": 200,
-   "content_type": "image/png",
-   "bytes": 30360,
-   "ms": 91,
-   "shape": "30360B of image/png",
-   "tried": []
+   "status": "fail",
+   "working_url": "",
+   "http_status": 0,
+   "detail": "https://mapapi.geodata.gov.hk/gs/api/v1.0.0/xyz/basemap/WGS84/14/13387/7151.png -> HTTP 429",
+   "tried": [
+    "https://mapapi.geodata.gov.hk/gs/api/v1.0.0/xyz/basemap/WGS84/14/13387/7151.png -> HTTP 429"
+   ]
   },
   {
    "id": "landsd_label_tiles",
@@ -3242,7 +3239,7 @@
    "http_status": 200,
    "content_type": "image/png",
    "bytes": 4521,
-   "ms": 60,
+   "ms": 55,
    "shape": "4521B of image/png",
    "tried": []
   },
@@ -3261,7 +3258,7 @@
    "http_status": 200,
    "content_type": "image/png",
    "bytes": 183355,
-   "ms": 120,
+   "ms": 84,
    "shape": "183355B of image/png",
    "tried": []
   },
@@ -3280,7 +3277,7 @@
    "http_status": 200,
    "content_type": "image/jpeg",
    "bytes": 15597,
-   "ms": 15,
+   "ms": 51,
    "shape": "15597B of image/jpeg",
    "tried": []
   },
@@ -3389,7 +3386,7 @@
    "http_status": 200,
    "content_type": "image/jpeg",
    "bytes": 43214,
-   "ms": 20,
+   "ms": 53,
    "shape": "43214B of image/jpeg",
    "tried": []
   },
@@ -3408,7 +3405,7 @@
    "http_status": 200,
    "content_type": "image/jpeg",
    "bytes": 15244,
-   "ms": 18,
+   "ms": 39,
    "shape": "15244B of image/jpeg",
    "tried": []
   },
@@ -3456,9 +3453,9 @@
    "working_url": "https://resource.data.one.gov.hk/td/psiparkingspaces/occupancystatus/occupancystatus.csv",
    "http_status": 200,
    "content_type": "text/csv",
-   "bytes": 716442,
-   "ms": 94,
-   "shape": "716442B of text/csv",
+   "bytes": 717545,
+   "ms": 110,
+   "shape": "717545B of text/csv",
    "tried": []
   },
   {
@@ -3535,8 +3532,8 @@
    "working_url": "https://resource.data.one.gov.hk/td/traffic-detectors/irnAvgSpeed-all.xml",
    "http_status": 200,
    "content_type": "text/xml",
-   "bytes": 381930,
-   "ms": 57,
+   "bytes": 383125,
+   "ms": 80,
    "shape": "XML, 0 <item> entries, root tags: segment_speed_list, date, time, irn_version, segments",
    "tried": []
   },
@@ -3554,8 +3551,8 @@
    "working_url": "https://resource.data.one.gov.hk/td/traffic-detectors/rawSpeedVol-all.xml",
    "http_status": 200,
    "content_type": "text/xml",
-   "bytes": 696929,
-   "ms": 66,
+   "bytes": 625821,
+   "ms": 78,
    "shape": "XML, 0 <item> entries, root tags: raw_speed_volume_list, date, periods, period, period_from",
    "tried": []
   },
@@ -3573,8 +3570,8 @@
    "working_url": "https://resource.data.one.gov.hk/td/traffic-detectors/rawSpeedVol_SLP-all.xml",
    "http_status": 200,
    "content_type": "text/xml",
-   "bytes": 12340,
-   "ms": 47,
+   "bytes": 7804,
+   "ms": 43,
    "shape": "XML, 0 <item> entries, root tags: raw_speed_volume_list, date, periods, period, period_from",
    "tried": []
   },
@@ -3593,7 +3590,7 @@
    "http_status": 200,
    "content_type": "text/csv",
    "bytes": 95,
-   "ms": 44,
+   "ms": 230,
    "shape": "CSV ~1 rows, cols: 數據修正截止日期 / 数据修正截止日期 / Data revision cut-off date",
    "tried": []
   },
@@ -3611,8 +3608,8 @@
    "working_url": "https://rt.data.gov.hk/v1/transport/mtr/bus/getSchedule",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 58011,
-   "ms": 80,
+   "bytes": 67978,
+   "ms": 142,
    "shape": "JSON object, keys: appRefreshTimeInSecond, busStop, caseNumber, caseNumberDetail, footerRemarks, routeColour",
    "tried": []
   },
@@ -3630,9 +3627,9 @@
    "working_url": "https://opendata.mtr.com.hk/data/mtr_bus_stops.csv",
    "http_status": 200,
    "content_type": "text/csv",
-   "bytes": 69924,
-   "ms": 54,
-   "shape": "CSV ~855 rows, cols: ROUTE_ID, DIRECTION, STATION_SEQNO, STATION_ID, STATION_LATITUDE, STATION_LONGITUDE",
+   "bytes": 70777,
+   "ms": 333,
+   "shape": "CSV ~899 rows, cols: ROUTE_ID, DIRECTION, STATION_SEQNO, STATION_ID, STATION_LATITUDE, STATION_LONGITUDE",
    "tried": []
   },
   {
@@ -3646,11 +3643,11 @@
    "notes": "The operator's own open-data CSVs, two routes. A UA-less request is REFUSED — with a self-identifying User-Agent both return 200 (1.5 KB Central, 2.1 KB Wan Chai), measured 2026-10-06.",
    "todo": false,
    "status": "ok",
-   "working_url": "https://www.starferry.com.hk/sites/default/files/upload/open_data/csv/ferry_sf_central_tsimshatsui_timetable_eng.csv",
+   "working_url": "https://d2blmnvh58rvax.cloudfront.net/sites/default/files/upload/open_data/csv/ferry_sf_central_tsimshatsui_timetable_eng.csv",
    "http_status": 200,
-   "content_type": "application/octet-stream",
+   "content_type": "text/csv",
    "bytes": 1502,
-   "ms": 221,
+   "ms": 115,
    "shape": "CSV ~20 rows, cols: Ferry Service Details - Central / Tsim Sha Tsui Service, , , ",
    "tried": []
   },
@@ -3668,8 +3665,8 @@
    "working_url": "https://www.fortuneferry.com.hk/en/route-and-fare",
    "http_status": 200,
    "content_type": "text/html",
-   "bytes": 25893,
-   "ms": 294,
+   "bytes": 26503,
+   "ms": 299,
    "shape": "HTML page — title: Route | FORTUNE FERRY",
    "tried": []
   },
@@ -3702,8 +3699,8 @@
    "working_url": "https://tiles.openfreemap.org/styles/bright",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 48713,
-   "ms": 38,
+   "bytes": 48762,
+   "ms": 36,
    "shape": "JSON object, keys: version, sources, sprite, glyphs, layers",
    "tried": []
   },
@@ -3766,10 +3763,25 @@
    "working_url": "https://resource.data.one.gov.hk/td/jss/Journeytimev2.xml",
    "http_status": 200,
    "content_type": "text/xml",
-   "bytes": 27276,
-   "ms": 58,
+   "bytes": 27292,
+   "ms": 36,
    "shape": "XML, 0 <item> entries, root tags: jtis_journey_list, jtis_journey_time, LOCATION_ID, DESTINATION_ID, CAPTURE_DATE",
    "tried": []
+  },
+  {
+   "id": "td_journey_time_locations",
+   "group": "transport",
+   "name": "運輸署 行車時間指示位置（CSDI）",
+   "name_en": "TD Journey Time Indicator Locations (CSDI)",
+   "type": "geojson",
+   "auth": "none",
+   "cadence": "irregular (reference geometry)",
+   "notes": "The 80 indicator locations, built by scripts/build_journey_time.py from the CSDI dataset. Joined to the live XML by location_id|destination_id, so no name matching is involved.",
+   "todo": false,
+   "status": "unprobeable",
+   "working_url": "",
+   "http_status": 0,
+   "detail": "not an HTTP endpoint (websocket or still unknown)"
   },
   {
    "id": "td_ai_video_analytics",
@@ -3785,8 +3797,8 @@
    "working_url": "https://td2132022opendata.td.gov.hk/K121F",
    "http_status": 200,
    "content_type": "application/json",
-   "bytes": 181,
-   "ms": 136,
+   "bytes": 182,
+   "ms": 56,
    "shape": "JSON object, keys: CCTV_id, generated_timestamp, api_version, Is_valid, traffic_data",
    "tried": []
   },
@@ -3822,6 +3834,101 @@
    "tried": [
     "https://data.etabus.gov.hk/v1/transport/kmb/stop-eta -> HTTP 422"
    ]
+  },
+  {
+   "id": "esri_nova_basemap",
+   "group": "geospatial",
+   "name": "Esri Nova 賽博龐克向量底圖（World Basemap v2）",
+   "name_en": "Esri Nova Cyberpunk Vector Basemap (World Basemap v2)",
+   "type": "tiles",
+   "auth": "none",
+   "cadence": "continuous",
+   "notes": "VERIFIED 200, ACAO=* — Esri Production World_Basemap_v2 vector tiles styled with Esri Nova's futuristic dark-obsidian and luminous cyan palette (item 75f4dfdff19e445395653121a95a85db).",
+   "todo": false,
+   "status": "ok",
+   "working_url": "https://basemaps.arcgis.com/arcgis/rest/services/World_Basemap_v2/VectorTileServer/tile/13/3575/6693.pbf",
+   "http_status": 200,
+   "content_type": "application/octet-stream",
+   "bytes": 24593,
+   "ms": 158,
+   "shape": "24593B of application/octet-stream",
+   "tried": []
+  },
+  {
+   "id": "esri_living_atlas_live",
+   "group": "weather",
+   "name": "Esri ArcGIS Living Atlas 全球實時情報（颱風／地震／山火／氣象站）",
+   "name_en": "Esri ArcGIS Living Atlas Global Live Feeds (Cyclones / Quakes / VIIRS Fire / METAR)",
+   "type": "geojson",
+   "auth": "none",
+   "cadence": "continuous",
+   "notes": "VERIFIED 200, ACAO=* — Public keyless Esri ArcGIS Living Atlas Live Feeds hosting NOAA/JTWC Active Hurricanes, USGS Recent Earthquakes, NASA VIIRS Satellite Thermal Hotspots, and NOAA METAR Live Weather Stations.",
+   "todo": false,
+   "status": "ok",
+   "working_url": "https://services9.arcgis.com/RHVPKKiFTONKtxq3/arcgis/rest/services/USGS_Seismic_Data_v1/FeatureServer/0/query?where=mag%3E%3D4.0&f=geojson&resultRecordCount=1",
+   "http_status": 200,
+   "content_type": "application/json",
+   "bytes": 214,
+   "ms": 445,
+   "shape": "JSON object, keys: type, properties, features",
+   "tried": []
+  },
+  {
+   "id": "td_roadworks",
+   "group": "transport",
+   "name": "運輸署／路政署 道路工程位置（GeoJSON）",
+   "name_en": "TD / HyD Roadworks Locations (GeoJSON)",
+   "type": "geojson",
+   "auth": "none",
+   "cadence": "as issued",
+   "notes": "Highways Department roadworks involving lane closures on public roads with speed limit >= 70 km/h (in progress or under preparation within 12 h). Returns an empty FeatureCollection when no qualifying roadworks are active.",
+   "todo": false,
+   "status": "ok",
+   "working_url": "https://resource.data.one.gov.hk/td/roadworks-location/get_all_the_roadworks.geojson",
+   "http_status": 200,
+   "content_type": "application/json",
+   "bytes": 62,
+   "ms": 50,
+   "shape": "JSON object, keys: type, name, features",
+   "tried": []
+  },
+  {
+   "id": "dsd_flooding_blackspots",
+   "group": "weather",
+   "name": "渠務署 水浸黑點（CSDI）",
+   "name_en": "DSD Flooding Blackspots (CSDI)",
+   "type": "json",
+   "auth": "none",
+   "cadence": "snapshot",
+   "notes": "4 official Drainage Services Department flooding blackspots (CSDI dsd_rcd_1728891975004_392). Fields: RECORD_ID, LOCATION_EN/TC, DISTRICT_EN/TC, FLOODING_BLACKSPOT_SCALE, CAUSE_OF_FLOODING_EN/TC, SHORT_TERM_MITIGATION_MEASURES_EN/TC, LONG_TERM_MITIGATION_MEASURES_EN/TC. Joined with HKO gridded rainfall nowcast in the D1 derived flood-risk layer.",
+   "todo": false,
+   "status": "ok",
+   "working_url": "https://portal.csdi.gov.hk/server/rest/services/common/dsd_rcd_1728891975004_392/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson",
+   "http_status": 200,
+   "content_type": "application/geo+json",
+   "bytes": 9483,
+   "ms": 1932,
+   "shape": "JSON object, keys: type, features",
+   "tried": []
+  },
+  {
+   "id": "dsd_low_lying_areas",
+   "group": "weather",
+   "name": "渠務署 沿岸低窪及當風住宅區（CSDI）",
+   "name_en": "DSD Coastal Low-lying & Windy Residential Areas (CSDI)",
+   "type": "json",
+   "auth": "none",
+   "cadence": "snapshot",
+   "notes": "26 official Drainage Services Department coastal low-lying or windy residential areas (CSDI dsd_rcd_1728893209259_45363). Fields: RECORD_ID, LOCATION_EN/TC, IMPROVEMENT_MEASURES_EN/TC. Joined with HKO gridded rainfall nowcast in the D1 derived flood-risk layer.",
+   "todo": false,
+   "status": "ok",
+   "working_url": "https://portal.csdi.gov.hk/server/rest/services/common/dsd_rcd_1728893209259_45363/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson",
+   "http_status": 200,
+   "content_type": "application/geo+json",
+   "bytes": 43346,
+   "ms": 1213,
+   "shape": "JSON object, keys: type, features",
+   "tried": []
   }
  ]
 }

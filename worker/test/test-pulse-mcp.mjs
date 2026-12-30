@@ -33,6 +33,11 @@ const fakeFetch = async (url) => {
   if (url.includes("get_all_the_roadworks.geojson")) {
     return new Response(JSON.stringify({ type: "FeatureCollection", name: "geotagging", features: [] }));
   }
+  if (url.includes("Gridded_rainfall_nowcast.csv")) {
+    return new Response(
+      "Updated,Ending,Lat,Lon,Rain\n202612271900,202612271930,22.492,114.075,0.00\n",
+    );
+  }
   return new Response("", { status: 404 });
 };
 
@@ -42,6 +47,8 @@ assert.ok(pulse.okCount >= 10, `expected >=10 ok feeds, got ${pulse.okCount}`);
 assert.equal(pulse.feeds.hko_rhrread.observedAt, "2026-12-27T19:00:00+08:00");
 assert.equal(pulse.derived.road_events.estimated, true);
 assert.equal(pulse.derived.road_events.events.length, 0);
+assert.equal(pulse.derived.flood_risk.estimated, true);
+assert.ok(pulse.derived.flood_risk.features.length >= 1);
 
 const atmo = extractAtmosphere(pulse);
 assert.equal(atmo.tempC, 21);

@@ -419,6 +419,26 @@ function handleConfig3d(env) {
 }
 
 let cachedBaseline = { key: "", dateKey: "", data: null };
+let cachedFloodRisk = null;
+
+async function loadCachedFloodRisk(env) {
+  if (cachedFloodRisk) return cachedFloodRisk;
+  if (env && env.PULSE_BUCKET) {
+    try {
+      const obj = await env.PULSE_BUCKET.get("derived/flood_risk.geojson");
+      if (obj) {
+        const parsed = await obj.json();
+        if (parsed && typeof parsed === "object") {
+          cachedFloodRisk = parsed;
+          return parsed;
+        }
+      }
+    } catch {
+      /* missing or unreadable — recompute cleanly */
+    }
+  }
+  return null;
+}
 
 async function loadHourlyBaseline(env, when = new Date()) {
   const { dateKey, hour } = hktDateParts(when);
@@ -459,8 +479,19 @@ async function readOrBuildPulse(env, ctx) {
     if (hit) return await hit.json();
   }
   const now = new Date();
-  const base = await loadHourlyBaseline(env, now);
-  const pulse = await buildPulse(fetch, 8000, { medians: base.medians, baselineMeta: base.meta, now });
+  const [base, previousFloodRisk] = await Promise.all([
+    loadHourlyBaseline(env, now),
+    loadCachedFloodRisk(env),
+  ]);
+  const pulse = await buildPulse(fetch, 8000, {
+    medians: base.medians,
+    baselineMeta: base.meta,
+    previousFloodRisk,
+    now,
+  });
+  if (pulse?.derived?.flood_risk) {
+    cachedFloodRisk = pulse.derived.flood_risk;
+  }
   if (cache) {
     const res = new Response(JSON.stringify(pulse), {
       headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=60" },
@@ -491,6 +522,28 @@ async function handleDerivedRoadEvents(env, ctx) {
     headers: corsHeaders({
       "Content-Type": "application/geo+json; charset=utf-8",
       "Cache-Control": "public, max-age=60",
+    }),
+  });
+}
+
+async function handleDerivedFloodRisk(env, ctx) {
+  const pulse = await readOrBuildPulse(env, ctx);
+  const payload = pulse?.derived?.flood_risk ?? {
+    type: "FeatureCollection",
+    estimated: true,
+    label: { tc: "推算", en: "Estimated" },
+    status: "no_nowcast",
+    computed_at: pulse?.generatedAt ?? new Date().toISOString(),
+    inputs: [],
+    summary: { total: 0, high: 0, medium: 0, low: 0, max_rain_2h_mm: null },
+    sites: [],
+    features: [],
+  };
+  return new Response(JSON.stringify(payload), {
+    status: 200,
+    headers: corsHeaders({
+      "Content-Type": "application/geo+json; charset=utf-8",
+      "Cache-Control": "public, max-age=120",
     }),
   });
 }
@@ -547,12 +600,14 @@ export default {
         return handlePulse(env, ctx);
       case "/derived/road_events.geojson":
         return handleDerivedRoadEvents(env, ctx);
+      case "/derived/flood_risk.geojson":
+        return handleDerivedFloodRisk(env, ctx);
       case "/config/3d":
         return handleConfig3d(env);
       case "/proxy":
         return handleProxy(request, ctx);
       default:
-        return jsonError(404, "not_found", "routes: /pulse.json, /derived/road_events.geojson, /history/index.json, /mcp, /proxy?url=…, /config/3d, /health");
+        return jsonError(404, "not_found", "routes: /pulse.json, /derived/road_events.geojson, /derived/flood_risk.geojson, /history/index.json, /mcp, /proxy?url=…, /config/3d, /health");
     }
   },
 
@@ -564,8 +619,24 @@ export default {
     const job = (async () => {
       const when = new Date(controller?.scheduledTime || Date.now());
       const { dateKey } = hktDateParts(when);
-      const base = await loadHourlyBaseline(env, when);
-      const pulse = await buildPulse(fetch, 8000, { medians: base.medians, baselineMeta: base.meta, now: when });
+      const [base, previousFloodRisk] = await Promise.all([
+        loadHourlyBaseline(env, when),
+        loadCachedFloodRisk(env),
+      ]);
+      const pulse = await buildPulse(fetch, 8000, {
+        medians: base.medians,
+        baselineMeta: base.meta,
+        previousFloodRisk,
+        now: when,
+      });
+
+      const nextFloodRisk = pulse.derived?.flood_risk;
+      if (nextFloodRisk && nextFloodRisk.computed_at !== previousFloodRisk?.computed_at) {
+        cachedFloodRisk = nextFloodRisk;
+        await env.PULSE_BUCKET.put("derived/flood_risk.geojson", JSON.stringify(nextFloodRisk), {
+          httpMetadata: { contentType: "application/geo+json; charset=utf-8", cacheControl: "public, max-age=120" },
+        });
+      }
 
       // Update the 7-day rolling hourly speed baseline once per hour (or on first observation for today).
       const spdXml = pulse.feeds?.td_detector_avg_speed?.data;

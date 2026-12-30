@@ -21,12 +21,19 @@ import * as Bus from "./bus.ts";
 import { createRoadSnapper, type RoadSnapper } from "./roadSnap.ts";
 import { createMtrTrackIndex, type MtrTrackIndex } from "./mtrTrack.ts";
 import { getCachedPulse } from "./pulse.ts";
+import { hasWorker, WORKER_BASE } from "../config.ts";
 import {
   buildRoadEvents,
   extractRoadworksObservedAt,
   type RoadEventChain,
   type RoadEventItem,
 } from "./roadEvents.ts";
+import {
+  buildFloodRisk,
+  type FloodRiskCollection,
+  type FloodRiskItem,
+  type FloodSitesFile,
+} from "./floodRisk.ts";
 
 let _busRoadSnapperPromise: Promise<RoadSnapper> | null = null;
 function loadBusRoadSnapper(): Promise<RoadSnapper> {
@@ -631,6 +638,122 @@ const ADAPTERS: Record<string, Adapter> = {
     return {
       data: { kind: "list", items },
       geo: { type: "FeatureCollection", features: chain.features ?? [] },
+      observedAt,
+    };
+  },
+
+  async dsd_flooding_blackspots(_src, _panel, ctx) {
+    const pulse = getCachedPulse();
+    let flood: FloodRiskCollection | null = pulse?.derived?.flood_risk ?? null;
+
+    if (!flood && hasWorker()) {
+      try {
+        const res = await fetch(`${WORKER_BASE}/derived/flood_risk.geojson`, { signal: AbortSignal.timeout(8_000) });
+        if (res.ok) {
+          const parsed = (await res.json()) as FloodRiskCollection;
+          if (parsed && parsed.type === "FeatureCollection") flood = parsed;
+        }
+      } catch {
+        /* fall through to local computation / honest empty state */
+      }
+    }
+
+    if (!flood) {
+      let sitesFile: FloodSitesFile | null = null;
+      try {
+        sitesFile = (await (await fetchDataFile("dsd_flood_sites.json")).json()) as FloodSitesFile;
+      } catch {
+        sitesFile = null;
+      }
+      let nowcastCsv = "";
+      const nowcastSrc = ctx.registry.byId.get("hko_rain_nowcast");
+      if (nowcastSrc && hasWorker()) {
+        try {
+          nowcastCsv = await text(await get(nowcastSrc));
+        } catch {
+          nowcastCsv = "";
+        }
+      }
+      flood = buildFloodRisk({
+        nowcastCsv,
+        sites: sitesFile,
+        nowIso: new Date().toISOString(),
+      });
+    }
+
+    const tc = lang() === "tc";
+    const badge = tc ? "推算" : "Estimated";
+    const fmtStamp = (iso: string | null | undefined): string => {
+      if (!iso) return tc ? "無時間" : "n/a";
+      const d = new Date(iso);
+      if (!Number.isFinite(d.getTime())) return iso;
+      const hkt = new Date(d.getTime() + 8 * 3600_000);
+      const pad = (n: number) => String(n).padStart(2, "0");
+      return `${hkt.getUTCFullYear()}-${pad(hkt.getUTCMonth() + 1)}-${pad(hkt.getUTCDate())} ${pad(hkt.getUTCHours())}:${pad(hkt.getUTCMinutes())}`;
+    };
+
+    const nowcastInput = flood.inputs.find((i) => i.id === "hko_rain_nowcast");
+    const bsInput = flood.inputs.find((i) => i.id === "dsd_flooding_blackspots");
+    const nowcastTs = fmtStamp(nowcastInput?.observedAt);
+    const dsdTs = fmtStamp(bsInput?.observedAt);
+    const compTs = fmtStamp(flood.computed_at);
+
+    const sites: FloodRiskItem[] = Array.isArray(flood.sites) ? flood.sites : [];
+    const items =
+      sites.length === 0
+        ? []
+        : [
+            {
+              title: tc
+                ? `[${badge}] 高 ${flood.summary.high} · 中 ${flood.summary.medium} · 低 ${flood.summary.low}（共 ${flood.summary.total} 點，最高 ${(flood.summary.max_rain_2h_mm ?? 0).toFixed(1)} mm/2h）`
+                : `[${badge}] High ${flood.summary.high} · Med ${flood.summary.medium} · Low ${flood.summary.low} (${flood.summary.total} sites, max ${(flood.summary.max_rain_2h_mm ?? 0).toFixed(1)} mm/2h)`,
+              sub: tc
+                ? `輸入：HKO nowcast ${nowcastTs} · DSD ${dsdTs} · 計算 ${compTs}`
+                : `Inputs: HKO nowcast ${nowcastTs} · DSD ${dsdTs} · Computed ${compTs}`,
+              time: nowcastTs,
+              ok: flood.summary.high === 0 && flood.summary.medium === 0,
+              icon: flood.summary.high > 0 ? "warn" : "rain",
+            },
+            ...sites.map((s) => {
+              const name = tc ? s.name_tc || s.name_en : s.name_en || s.name_tc;
+              const lvl =
+                s.level === "high"
+                  ? tc
+                    ? "高"
+                    : "HIGH"
+                  : s.level === "medium"
+                    ? tc
+                      ? "中"
+                      : "MED"
+                    : tc
+                      ? "低"
+                      : "LOW";
+              const kindTxt =
+                s.site_kind === "blackspot"
+                  ? tc
+                    ? `水浸黑點${s.scale ? `（規模 ${s.scale}）` : ""}`
+                    : `Blackspot${s.scale ? ` (Scale ${s.scale})` : ""}`
+                  : tc
+                    ? "沿岸低窪／當風區"
+                    : "Coastal low-lying";
+              const dist = tc ? s.district_tc || s.district_en : s.district_en || s.district_tc;
+              return {
+                title: `[${badge}] ${name} · ${lvl}（${s.rain_2h_mm.toFixed(1)} mm/2h）`,
+                sub: `${kindTxt}${dist ? ` · ${dist}` : ""}`,
+                time: nowcastTs,
+                ok: s.level === "low",
+                icon: s.level === "high" ? "warn" : "rain",
+              };
+            }),
+          ];
+
+    const tsRaw = nowcastInput?.observedAt ?? flood.computed_at;
+    const parsedTs = tsRaw ? new Date(tsRaw) : null;
+    const observedAt = parsedTs && Number.isFinite(parsedTs.getTime()) ? parsedTs : new Date(flood.computed_at);
+
+    return {
+      data: { kind: "list", items },
+      geo: { type: "FeatureCollection", features: flood.features ?? [] },
       observedAt,
     };
   },

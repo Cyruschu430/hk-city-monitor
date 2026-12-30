@@ -6,6 +6,7 @@
 import { WORKER_BASE, hasWorker } from "../config.ts";
 import type { TwinAtmosphere } from "../core/twinStore.ts";
 import type { RoadEventChain } from "./roadEvents.ts";
+import type { FloodRiskCollection } from "./floodRisk.ts";
 
 export interface PulseFeed {
   group: string;
@@ -25,6 +26,7 @@ export interface PulseSnapshot {
   errors: Record<string, string>;
   derived?: {
     road_events?: RoadEventChain;
+    flood_risk?: FloodRiskCollection;
   };
   attribution: string;
 }

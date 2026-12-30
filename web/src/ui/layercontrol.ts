@@ -68,6 +68,7 @@ const GLYPH_BY_ID: Record<string, GlyphId> = {
   // rail toggles (synthetic defs — no layers.json entry)
   traffic_roads: "traffic-road",
   road_events: "roadworks",
+  flood_risk: "flood-risk",
   cameras_td: "cam-td",
   cameras_hko: "cam-hko",
   // layers.json ids

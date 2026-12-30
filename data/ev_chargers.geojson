@@ -1524,21 +1524,21 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     114.171673,
-     22.274592
+     114.171111,
+     22.274798
     ]
    },
    "properties": {
     "district_tc": "灣仔區",
     "district_en": "Wan Chai",
-    "location_tc": "合和中心",
-    "location_en": "Hopewell Centre",
-    "address_en": "183 Queen’s Road East, Wan Chai, Hong Kong (Entrance on Kennedy Road)",
+    "location_tc": "合和停車場",
+    "location_en": "Hopewell Carpark",
+    "address_en": "15 Kennedy Road, Wan Chai, Hong Kong Island",
     "std": 0,
-    "medium": 8,
+    "medium": 40,
     "quick": 19,
     "fast": 1,
-    "total": 28
+    "total": 60
    }
   },
   {
@@ -2658,9 +2658,9 @@
     "address_en": "Cheung On Estate Retail and Car Park, 1 Tam Kon Shan Road, Tsing Yi, New Territories",
     "std": 0,
     "medium": 18,
-    "quick": 3,
+    "quick": 2,
     "fast": 0,
-    "total": 21
+    "total": 20
    }
   },
   {
@@ -2680,9 +2680,9 @@
     "address_en": "Fu Tung Plaza, 6 Fu Tung Street, Tung Chung, New Territories",
     "std": 0,
     "medium": 12,
-    "quick": 6,
+    "quick": 9,
     "fast": 0,
-    "total": 18
+    "total": 21
    }
   },
   {
@@ -3076,9 +3076,9 @@
     "address_en": "T Town, 30 & 33 Tin Wah Road, Tin Shui Wai, Yuen Long, New Territories",
     "std": 0,
     "medium": 21,
-    "quick": 14,
+    "quick": 18,
     "fast": 0,
-    "total": 35
+    "total": 39
    }
   },
   {
@@ -4793,8 +4793,8 @@
     "std": 0,
     "medium": 0,
     "quick": 5,
-    "fast": 0,
-    "total": 5
+    "fast": 8,
+    "total": 13
    }
   },
   {
@@ -7530,28 +7530,6 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     114.168783,
-     22.248849
-    ]
-   },
-   "properties": {
-    "district_tc": "南區",
-    "district_en": "Southern",
-    "location_tc": "One Island South",
-    "location_en": "One Island South",
-    "address_en": "HEUNG YIP ROAD, SOUTHERN",
-    "std": 2,
-    "medium": 3,
-    "quick": 0,
-    "fast": 0,
-    "total": 5
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
      114.186206,
      22.311194
     ]
@@ -7897,28 +7875,6 @@
     "quick": 0,
     "fast": 0,
     "total": 2
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     114.188237,
-     22.278474
-    ]
-   },
-   "properties": {
-    "district_tc": "灣仔區",
-    "district_en": "Wan Chai",
-    "location_tc": "聖保祿醫院",
-    "location_en": "ST. PAUL'S HOSPITAL",
-    "address_en": "TUNG LO WAN ROAD, WAN CHAI",
-    "std": 0,
-    "medium": 1,
-    "quick": 2,
-    "fast": 0,
-    "total": 3
    }
   },
   {
@@ -8828,50 +8784,6 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     114.219658,
-     22.313318
-    ]
-   },
-   "properties": {
-    "district_tc": "觀塘區",
-    "district_en": "Kwun Tong",
-    "location_tc": "訊科中心",
-    "location_en": "Infotech Centre",
-    "address_en": "18, Hung To Rd, Kwun Tong",
-    "std": 1,
-    "medium": 0,
-    "quick": 0,
-    "fast": 0,
-    "total": 1
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     114.220339,
-     22.312592
-    ]
-   },
-   "properties": {
-    "district_tc": "觀塘區",
-    "district_en": "Kwun Tong",
-    "location_tc": "鴻貿中心",
-    "location_en": "Billion Trade Centre",
-    "address_en": "31 Hung To Rd, Kwun Tong",
-    "std": 1,
-    "medium": 0,
-    "quick": 0,
-    "fast": 0,
-    "total": 1
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
      114.209935,
      22.323186
     ]
@@ -8909,50 +8821,6 @@
     "quick": 0,
     "fast": 0,
     "total": 18
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     114.219345,
-     22.314513
-    ]
-   },
-   "properties": {
-    "district_tc": "觀塘區",
-    "district_en": "Kwun Tong",
-    "location_tc": "波頓科創中心停車場",
-    "location_en": "Boton Technology Innovation Tower Car Park",
-    "address_en": "Chong Yip Street, Kwun Tong",
-    "std": 0,
-    "medium": 12,
-    "quick": 0,
-    "fast": 0,
-    "total": 12
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     114.225645,
-     22.308771
-    ]
-   },
-   "properties": {
-    "district_tc": "觀塘區",
-    "district_en": "Kwun Tong",
-    "location_tc": "萬有引力",
-    "location_en": "Gravity",
-    "address_en": "20 Hing Yip St, Kwun Tong",
-    "std": 0,
-    "medium": 2,
-    "quick": 0,
-    "fast": 0,
-    "total": 2
    }
   },
   {
@@ -9092,28 +8960,6 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     114.137125,
-     22.37008
-    ]
-   },
-   "properties": {
-    "district_tc": "葵青區",
-    "district_en": "Kwai Tsing",
-    "location_tc": "達利中心",
-    "location_en": "Riley House",
-    "address_en": "79 Lei Muk Rd, Shek Yam",
-    "std": 0,
-    "medium": 0,
-    "quick": 5,
-    "fast": 0,
-    "total": 5
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
      114.117888,
      22.370537
     ]
@@ -9129,28 +8975,6 @@
     "quick": 0,
     "fast": 0,
     "total": 1
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     114.113347,
-     22.374827
-    ]
-   },
-   "properties": {
-    "district_tc": "荃灣區",
-    "district_en": "Tsuen Wan",
-    "location_tc": "森那美集團大廈",
-    "location_en": "Sime Darby House",
-    "address_en": "380 Castle Peak Rd - Tsuen Wan, Tsuen Wan",
-    "std": 0,
-    "medium": 0,
-    "quick": 8,
-    "fast": 0,
-    "total": 8
    }
   },
   {
@@ -10148,28 +9972,6 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     114.142713,
-     22.486571
-    ]
-   },
-   "properties": {
-    "district_tc": "北區",
-    "district_en": "North",
-    "location_tc": "華心停車場",
-    "location_en": "Wah Sum Car Park",
-    "address_en": "Wah Sum Shopping Centre, 18 Yat Ming Road, Fanling, New Territories",
-    "std": 0,
-    "medium": 0,
-    "quick": 3,
-    "fast": 0,
-    "total": 3
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
      114.203358,
      22.401892
     ]
@@ -10273,28 +10075,6 @@
     "quick": 4,
     "fast": 0,
     "total": 4
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     114.147028,
-     22.336546
-    ]
-   },
-   "properties": {
-    "district_tc": "深水埗區",
-    "district_en": "Sham Shui Po",
-    "location_tc": "華創中心",
-    "location_en": "CRE Centre",
-    "address_en": "889 CHEUNG SHA WAN ROAD",
-    "std": 0,
-    "medium": 0,
-    "quick": 3,
-    "fast": 0,
-    "total": 3
    }
   },
   {
@@ -10647,6 +10427,28 @@
     "quick": 2,
     "fast": 0,
     "total": 2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.188459,
+     22.277981
+    ]
+   },
+   "properties": {
+    "district_tc": "灣仔區",
+    "district_en": "Wan Chai",
+    "location_tc": "聖保祿醫院（第二期）Ｂ座",
+    "location_en": "St. Paul Hospital (Phase 2) Block B",
+    "address_en": "EASTERN HOSPITAL ROAD, WAN CHAI",
+    "std": 0,
+    "medium": 1,
+    "quick": 2,
+    "fast": 0,
+    "total": 3
    }
   },
   {
@@ -11534,6 +11336,28 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
+     114.145801,
+     22.338226
+    ]
+   },
+   "properties": {
+    "district_tc": "深水埗區",
+    "district_en": "Sham Shui Po",
+    "location_tc": "永康街9號",
+    "location_en": "9 WING HONG STREET",
+    "address_en": "9 WING HONG STREET",
+    "std": 0,
+    "medium": 0,
+    "quick": 0,
+    "fast": 4,
+    "total": 4
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
      114.2001,
      22.338518
     ]
@@ -11879,6 +11703,28 @@
     "quick": 0,
     "fast": 0,
     "total": 143
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.179594,
+     22.27711
+    ]
+   },
+   "properties": {
+    "district_tc": "灣仔區",
+    "district_en": "Wan Chai",
+    "location_tc": "愛群商業大廈",
+    "location_en": "Guardian House",
+    "address_en": "32 Oi Kwan Road, Wan Chai, Hong Kong",
+    "std": 0,
+    "medium": 0,
+    "quick": 2,
+    "fast": 0,
+    "total": 2
    }
   },
   {
@@ -13877,10 +13723,10 @@
     "location_en": "+WOO Phase 1 Car Park",
     "address_en": "12-18 Tin Yan Road, Tin Shui Wai, Yuen Long, NT",
     "std": 0,
-    "medium": 0,
+    "medium": 4,
     "quick": 0,
     "fast": 1,
-    "total": 1
+    "total": 5
    }
   },
   {
@@ -14120,9 +13966,9 @@
     "address_en": "2 Concorde Road, Kai Tak, Kowloon, Hong Kong",
     "std": 566,
     "medium": 259,
-    "quick": 29,
+    "quick": 33,
     "fast": 1,
-    "total": 855
+    "total": 859
    }
   },
   {
@@ -14296,9 +14142,9 @@
     "address_en": "Tung Chau Street, Sham Shui Po",
     "std": 0,
     "medium": 0,
-    "quick": 8,
+    "quick": 2,
     "fast": 0,
-    "total": 8
+    "total": 2
    }
   },
   {
@@ -16022,28 +15868,6 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     114.221172,
-     22.312797
-    ]
-   },
-   "properties": {
-    "district_tc": "觀塘區",
-    "district_en": "Kwun Tong",
-    "location_tc": "The Millennity",
-    "location_en": "The Millennity",
-    "address_en": "98 How Ming Street, Kwun Tong, Kowloon",
-    "std": 0,
-    "medium": 12,
-    "quick": 0,
-    "fast": 0,
-    "total": 12
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
      114.226112,
      22.311284
     ]
@@ -16101,8 +15925,8 @@
     "std": 0,
     "medium": 74,
     "quick": 7,
-    "fast": 0,
-    "total": 81
+    "fast": 6,
+    "total": 87
    }
   },
   {
@@ -16924,28 +16748,6 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     114.108441,
-     22.332142
-    ]
-   },
-   "properties": {
-    "district_tc": "葵青區",
-    "district_en": "Kwai Tsing",
-    "location_tc": "嘉民領達中心",
-    "location_en": "Goodman Interlink",
-    "address_en": "39 Tsing Yi Road",
-    "std": 0,
-    "medium": 6,
-    "quick": 8,
-    "fast": 2,
-    "total": 16
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
      114.190953,
      22.397415
     ]
@@ -17291,28 +17093,6 @@
     "quick": 4,
     "fast": 0,
     "total": 4
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     114.171108,
-     22.274491
-    ]
-   },
-   "properties": {
-    "district_tc": "灣仔區",
-    "district_en": "Wan Chai",
-    "location_tc": "合和中心2期",
-    "location_en": "Hopewell Centre II",
-    "address_en": "15 Kennedy Rd, Wan Chai",
-    "std": 0,
-    "medium": 32,
-    "quick": 0,
-    "fast": 0,
-    "total": 32
    }
   },
   {
@@ -21324,28 +21104,6 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     114.113003,
-     22.36847
-    ]
-   },
-   "properties": {
-    "district_tc": "荃灣區",
-    "district_en": "Tsuen Wan",
-    "location_tc": "如心廣場",
-    "location_en": "Nina Tower",
-    "address_en": "8 Yeung Uk Road, Tsuen Wan, N.T.",
-    "std": 0,
-    "medium": 0,
-    "quick": 3,
-    "fast": 0,
-    "total": 3
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
      114.111406,
      22.368725
     ]
@@ -21478,6 +21236,28 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
+     114.001701,
+     22.459601
+    ]
+   },
+   "properties": {
+    "district_tc": "黃大仙區",
+    "district_en": "Wong Tai Sin",
+    "location_tc": "立安工業大廈",
+    "location_en": "Lead On Industrial Building",
+    "address_en": "18 Ng Fong Street, San Po Kong",
+    "std": 0,
+    "medium": 0,
+    "quick": 2,
+    "fast": 0,
+    "total": 2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
      114.15454,
      22.505183
     ]
@@ -21522,8 +21302,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     114.171606,
-     22.292503
+     114.268977,
+     22.379677
     ]
    },
    "properties": {
@@ -21544,8 +21324,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     114.171606,
-     22.292503
+     114.16258,
+     22.28105
     ]
    },
    "properties": {
@@ -21668,6 +21448,50 @@
     "medium": 0,
     "quick": 2,
     "fast": 0,
+    "total": 2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.108786,
+     22.372826
+    ]
+   },
+   "properties": {
+    "district_tc": "荃灣區",
+    "district_en": "Tsuen Wan",
+    "location_tc": "金岸科技中心",
+    "location_en": "Cameron Sino Technology Centre",
+    "address_en": "73 Chai Wan Kok Street, Tsuen Wan,",
+    "std": 0,
+    "medium": 0,
+    "quick": 0,
+    "fast": 8,
+    "total": 8
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.208329,
+     22.392565
+    ]
+   },
+   "properties": {
+    "district_tc": "沙田區",
+    "district_en": "Sha Tin",
+    "location_tc": "埃索石門油電站",
+    "location_en": "ESSO Shek Mun Petro-cum-Charging Station",
+    "address_en": "11 On Ping Street, Shek Mun, Shatin",
+    "std": 0,
+    "medium": 0,
+    "quick": 0,
+    "fast": 2,
     "total": 2
    }
   },
@@ -22050,21 +21874,175 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     114.150359,
-     22.339516
+     114.143331,
+     22.49395
     ]
    },
    "properties": {
-    "district_tc": "深水埗區",
-    "district_en": "Sham Shui Po",
-    "location_tc": "江博士中心",
-    "location_en": "Dr Kong Centre",
-    "address_en": "550-556 Castle Peak Road",
+    "district_tc": "北區",
+    "district_en": "North",
+    "location_tc": "粉嶺儲存易集團中心",
+    "location_en": "Fanling Storefriendly Tower",
+    "address_en": "31 Yip Cheong Street",
     "std": 0,
     "medium": 0,
-    "quick": 3,
-    "fast": 0,
+    "quick": 0,
+    "fast": 3,
     "total": 3
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.137648,
+     22.369921
+    ]
+   },
+   "properties": {
+    "district_tc": "葵青區",
+    "district_en": "Kwai Tsing",
+    "location_tc": "達利中心",
+    "location_en": "RILEY HOUSE",
+    "address_en": "LEI MUK ROAD, KWAI TSING",
+    "std": 0,
+    "medium": 0,
+    "quick": 13,
+    "fast": 0,
+    "total": 13
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.21965,
+     22.313345
+    ]
+   },
+   "properties": {
+    "district_tc": "觀塘區",
+    "district_en": "Kwun Tong",
+    "location_tc": "訊科中心",
+    "location_en": "Infotech Centre",
+    "address_en": "21 Hung To Road, Kwun Tong",
+    "std": 1,
+    "medium": 0,
+    "quick": 0,
+    "fast": 0,
+    "total": 1
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.22045,
+     22.312692
+    ]
+   },
+   "properties": {
+    "district_tc": "觀塘區",
+    "district_en": "Kwun Tong",
+    "location_tc": "鴻貿中心",
+    "location_en": "Billion Trade Centre",
+    "address_en": "31 Hung To Road, Kwun Tong",
+    "std": 1,
+    "medium": 0,
+    "quick": 0,
+    "fast": 0,
+    "total": 1
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.219335,
+     22.314665
+    ]
+   },
+   "properties": {
+    "district_tc": "觀塘區",
+    "district_en": "Kwun Tong",
+    "location_tc": "波頓科創中心",
+    "location_en": "Boton Technology Innovation Tower",
+    "address_en": "368 Kwun Tong Road",
+    "std": 0,
+    "medium": 12,
+    "quick": 0,
+    "fast": 0,
+    "total": 12
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.22578,
+     22.308835
+    ]
+   },
+   "properties": {
+    "district_tc": "觀塘區",
+    "district_en": "Kwun Tong",
+    "location_tc": "萬有引力",
+    "location_en": "Gravity",
+    "address_en": "29 Hing Yip Street, Kwun Tong",
+    "std": 0,
+    "medium": 2,
+    "quick": 0,
+    "fast": 0,
+    "total": 2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.108514,
+     22.331933
+    ]
+   },
+   "properties": {
+    "district_tc": "葵青區",
+    "district_en": "Kwai Tsing",
+    "location_tc": "嘉民領達中心",
+    "location_en": "Goodman Interlink",
+    "address_en": "39 Tsing Yi Road, Tsing Yi",
+    "std": 0,
+    "medium": 6,
+    "quick": 8,
+    "fast": 2,
+    "total": 16
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.113506,
+     22.375101
+    ]
+   },
+   "properties": {
+    "district_tc": "荃灣區",
+    "district_en": "Tsuen Wan",
+    "location_tc": "森那美集團大廈",
+    "location_en": "Sime Darby House",
+    "address_en": "374–380 Castle Peak Road – Tsuen Wan, Tsuen Wan",
+    "std": 0,
+    "medium": 0,
+    "quick": 8,
+    "fast": 0,
+    "total": 8
    }
   }
  ]

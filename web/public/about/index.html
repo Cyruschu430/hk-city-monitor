@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>About · 關於 — HK City Monitor</title>
+<meta name="description" content="About HK City Monitor: open-source Hong Kong situational-awareness dashboard, engineering honesty rules, licensing (AGPL-3.0-only) and publisher attribution." />
+<link rel="canonical" href="https://hkcm.cyruschu.com/about/" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2305070d'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%2322d3ee' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%2322d3ee'/%3E%3C/svg%3E" />
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<meta name="theme-color" content="#05070d" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="HK City Monitor" />
+<meta property="og:url" content="https://hkcm.cyruschu.com/about/" />
+<meta property="og:title" content="About · 關於 — HK City Monitor" />
+<meta property="og:description" content="About HK City Monitor: open-source Hong Kong situational-awareness dashboard, engineering honesty rules, licensing (AGPL-3.0-only) and publisher attribution." />
+<meta property="og:image" content="https://hkcm.cyruschu.com/og-image.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:locale" content="en_HK" />
+<meta property="og:locale:alternate" content="zh_HK" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="About · 關於 — HK City Monitor" />
+<meta name="twitter:description" content="About HK City Monitor: open-source Hong Kong situational-awareness dashboard, engineering honesty rules, licensing (AGPL-3.0-only) and publisher attribution." />
+<meta name="twitter:image" content="https://hkcm.cyruschu.com/og-image.png" />
+<link rel="stylesheet" href="/landing.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand-link" href="/">
+    <img class="brand-icon" src="/icon-192.png" alt="" width="24" height="24" />
+    <span class="brand-name">HK CITY MONITOR</span>
+    <span class="brand-sub">香港城市監察</span>
+  </a>
+  <nav class="topnav" aria-label="Primary">
+    <a class="nav-link" href="/sources/"><span class="t-en">Sources</span><span class="t-tc">數據來源</span></a>
+    <a class="nav-link" href="/about/" aria-current="page"><span class="t-en">About</span><span class="t-tc">關於</span></a>
+    <div class="lang-switch" role="group" aria-label="Language">
+      <button type="button" data-set-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-set-lang="tc" aria-pressed="false">繁中</button>
+    </div>
+    <a class="nav-cta" href="/dashboard"><span class="t-en">Live Map</span><span class="t-tc">即時地圖</span></a>
+  </nav>
+</header>
+<main>
+  <div class="wrap hero">
+    <p class="crumb"><a href="/"><span class="t-en">Home</span><span class="t-tc">首頁</span></a> / <span><span class="t-en">About</span><span class="t-tc">關於</span></span></p>
+    <p class="eyebrow"><span class="t-en">About the Project</span><span class="t-tc">項目簡介</span></p>
+    <h1><span class="t-en">About HK City Monitor</span><span class="t-tc t-tc-block">關於 HK City Monitor 香港城市監察</span></h1>
+    <p class="lede"><span class="t-en">HK City Monitor is an open-source, browser-based situational-awareness dashboard built by Cyrus Chu to consolidate Hong Kong&#39;s public open data onto one verifiable map.</span><span class="t-tc t-tc-block">HK City Monitor（香港城市監察）是由 Cyrus Chu 建立的開源瀏覽器實時情況儀表板，旨在將香港的公開開放數據匯聚於單一可查證的地圖上。</span></p>
+  </div>
+
+  <div class="wrap">
+    <section>
+      <h2><span class="t-en">Scope and registries</span><span class="t-tc">項目範圍與登記冊</span></h2>
+      <p><span class="t-en">The current build tracks 210 data sources, 42 panels, 28 map layers and 10 modes. Every panel, layer and scenario mode is declared in machine-checked JSON registries rather than hard-coded in prose.</span><span class="t-tc t-tc-block">現有版本涵蓋 210 個公開資料源、42 個資訊面板、28 個地圖圖層及 10 個情境模式。所有面板、圖層及情境模式均由程式驗證的 JSON 登記冊驅動。</span></p>
+      <p><span class="t-en">The application ships as static files with no database, no user account, no analytics cookies and no personal-data collection. Sources without permissive CORS headers pass through a single whitelist-limited edge proxy.</span><span class="t-tc t-tc-block">應用程式以純靜態檔案發佈，不設資料庫、無須用戶帳戶、不使用追蹤 Cookie，亦不收集任何個人資料。未提供跨域標頭（CORS）的數據源，則經由設有白名單限制的邊緣代理讀取。</span></p>
+    </section>
+
+    <section>
+      <h2><span class="t-en">Non-affiliation and legal boundaries</span><span class="t-tc">非官方聲明與法律界線</span></h2>
+      <p><span class="t-en">HK City Monitor is NOT affiliated with, endorsed by, or part of the Government of the Hong Kong Special Administrative Region. It does not use the official programme name 「AI城市大腦」.</span><span class="t-tc t-tc-block">HK City Monitor 並非政府系統，與香港特別行政區政府並無任何從屬、合作或認可關係，亦不會以官方計劃名稱「AI城市大腦」自稱。</span></p>
+      <p><span class="t-en">Source code is licensed under AGPL-3.0-only. All displayed data remains the property of its respective publishers, including HKSAR Government departments (data.gov.hk, CSDI), the Lands Department (map and 3D data), and Esri (Powered by Esri world basemap and imagery).</span><span class="t-tc t-tc-block">本項目原始碼採用 AGPL-3.0-only 授權。所有展示數據之版權均歸原發佈機構所有，包括香港特別行政區政府部門（data.gov.hk、CSDI）、地政總署（地圖及三維數據）以及 Esri（Powered by Esri 底圖及影像）。</span></p>
+    </section>
+
+    <section>
+      <h2><span class="t-en">Links</span><span class="t-tc">相關連結</span></h2>
+      <div class="actions">
+        <a class="btn btn-primary" href="/dashboard"><span class="t-en">Open the live map</span><span class="t-tc">開啟即時地圖</span></a>
+        <a class="btn btn-ghost" href="/sources/"><span class="t-en">Source catalogue</span><span class="t-tc">數據來源目錄</span></a>
+        <a class="btn btn-ghost" href="https://github.com/Cyruschu430/hk-city-monitor/blob/master/ATTRIBUTION.md" rel="noopener">ATTRIBUTION.md</a>
+        <a class="btn btn-ghost" href="https://github.com/Cyruschu430/hk-city-monitor" rel="noopener">GitHub</a>
+      </div>
+    </section>
+  </div>
+</main>
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <h3><span class="t-en">HK City Monitor</span><span class="t-tc">香港城市監察</span></h3>
+        <p><span class="t-en">An independent open-source situational-awareness dashboard for Hong Kong, licensed under AGPL-3.0-only.</span><span class="t-tc t-tc-block">獨立開源香港實時情況儀表板，原始碼採用 AGPL-3.0-only 授權條款。</span></p>
+        <p><span class="t-en">Not affiliated with, endorsed by, or part of the Government of the Hong Kong Special Administrative Region.</span><span class="t-tc t-tc-block">本項目並非官方系統，與香港特別行政區政府並無任何從屬、合作或認可關係。</span></p>
+      </div>
+      <div>
+        <h3><span class="t-en">Explore</span><span class="t-tc">瀏覽</span></h3>
+        <ul class="foot-links">
+          <li><a href="/dashboard"><span class="t-en">Open the live map (/dashboard)</span><span class="t-tc">開啟即時地圖（/dashboard）</span></a></li>
+          <li><a href="/sources/"><span class="t-en">Source catalogue (/sources/)</span><span class="t-tc">公開數據來源目錄（/sources/）</span></a></li>
+          <li><a href="/about/"><span class="t-en">About &amp;amp; principles (/about/)</span><span class="t-tc">關於與工程原則（/about/）</span></a></li>
+          <li><a href="/guide.html"><span class="t-en">User guide</span><span class="t-tc">使用指南</span></a></li>
+        </ul>
+      </div>
+      <div>
+        <h3><span class="t-en">Licensing &amp;amp; Attribution</span><span class="t-tc">授權與鳴謝</span></h3>
+        <ul class="foot-links">
+          <li><a href="https://github.com/Cyruschu430/hk-city-monitor/blob/master/LICENSE" rel="noopener">AGPL-3.0-only (LICENSE)</a></li>
+          <li><a href="https://github.com/Cyruschu430/hk-city-monitor/blob/master/ATTRIBUTION.md" rel="noopener"><span class="t-en">Publisher attribution (ATTRIBUTION.md)</span><span class="t-tc">發佈機構鳴謝清單（ATTRIBUTION.md）</span></a></li>
+          <li><a href="https://github.com/Cyruschu430/hk-city-monitor" rel="noopener">GitHub · Cyruschu430/hk-city-monitor</a></li>
+          <li><a href="/llms.txt">llms.txt</a> · <a href="/index.md">index.md</a> · <a href="/sitemap.xml">sitemap.xml</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-meta">
+      <span>AGPL-3.0-only</span>
+      <span>Powered by Esri (World Basemap &amp; Imagery)</span>
+      <span><span class="t-en">Map &amp;amp; 3D data from Lands Department (LandsD)</span><span class="t-tc">地圖及三維數據由地政總署提供</span></span>
+      <span><span class="t-en">Not affiliated with the HKSAR Government</span><span class="t-tc">非香港特別行政區政府系統</span></span>
+    </div>
+  </div>
+</footer>
+<script src="/landing.js" defer></script>
+</body>
+</html>

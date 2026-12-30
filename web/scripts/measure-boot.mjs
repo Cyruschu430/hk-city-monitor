@@ -9,7 +9,7 @@
 import { chromium } from "playwright-core";
 import { browserExe } from "./browser.mjs";
 
-const BASE = process.env.HKCM_URL ?? (process.env.HKCM_URL ?? process.env.BASE ?? "http://localhost:4173/");
+const BASE = process.env.HKCM_URL ?? (process.env.HKCM_URL ?? process.env.BASE ?? "http://localhost:4173/dashboard");
 const exe = browserExe();
 
 const browser = await chromium.launch({ executablePath: exe, headless: true });

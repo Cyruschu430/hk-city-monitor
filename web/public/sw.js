@@ -7,9 +7,9 @@
  *  - /data/*.json & /cesium/* → network / browser HTTP cache directly.
  *  - navigation & manifest → network-first with shell fallback offline.
  */
-const SHELL_CACHE = "hkcm-shell-v2";
-const ASSET_CACHE = "hkcm-assets-v2";
-const SHELL = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
+const SHELL_CACHE = "hkcm-shell-v3";
+const ASSET_CACHE = "hkcm-assets-v3";
+const SHELL = ["/", "/dashboard", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
 
 function isHtmlResponse(res) {
   const ct = (res.headers.get("content-type") || "").toLowerCase();
@@ -76,7 +76,11 @@ self.addEventListener("fetch", (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(event.request).then((hit) => hit || caches.match("/"))),
+        .catch(() =>
+          caches
+            .match(event.request)
+            .then((hit) => hit || (path.startsWith("/dashboard") ? caches.match("/dashboard") : null) || caches.match("/")),
+        ),
     );
   }
 });

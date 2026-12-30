@@ -20,7 +20,7 @@
 import { chromium } from "playwright-core";
 import { browserExe } from "./browser.mjs";
 
-const BASE = process.argv[2] ?? process.env.BASE ?? (process.env.HKCM_URL ?? process.env.BASE ?? "http://localhost:4173/");
+const BASE = process.argv[2] ?? process.env.BASE ?? (process.env.HKCM_URL ?? process.env.BASE ?? "http://localhost:4173/dashboard");
 const BUDGET = 34;
 const SETTLE_MS = 35_000; // long enough for the below-the-fold panels to fire
 

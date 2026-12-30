@@ -10,7 +10,7 @@ import { chromium } from "playwright-core";
 import { browserExe } from "./browser.mjs";
 
 const exe = browserExe();
-const BASE = process.env.HKCM_URL ?? process.env.BASE ?? "http://localhost:4173/";
+const BASE = process.env.HKCM_URL ?? process.env.BASE ?? "http://localhost:4173/dashboard";
 const fails = [];
 const ok = (cond, msg) => { console.log(`${cond ? "OK  " : "FAIL"} ${msg}`); if (!cond) fails.push(msg); };
 

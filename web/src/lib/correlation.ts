@@ -157,5 +157,43 @@ export function detectCorrelations(pulse: PulseSnapshot | null): CorrelationCard
     });
   }
 
+  // 5) Road Event Chain (derived: HyD roadworks within 300 m of TD speed drop below 7-day hourly median)
+  const roadChain = pulse.derived?.road_events;
+  if (roadChain && Array.isArray(roadChain.events) && roadChain.events.length > 0) {
+    const top = roadChain.events[0]!;
+    const roadTc = top.road_name_tc || top.road_name;
+    const roadEn = top.road_name_en || top.road_name;
+    cards.push({
+      id: "road-event-chain",
+      severity: top.speed_drop_pct >= 40 ? "alert" : "warn",
+      title: {
+        tc: `推算：道路工程車速下降事件鏈（${roadChain.events.length} 項）`,
+        en: `Estimated: Roadworks speed-drop chain (${roadChain.events.length})`,
+      },
+      summary: {
+        tc: `推算：${roadTc} 300 米內 ${top.segment_ids.length} 個路段現速 ${top.speed_now} km/h（7 日同時段中位數 ${top.speed_before} km/h，-${top.speed_drop_pct}%）${top.news_ids.length ? `，並附 ${top.news_ids.length} 則特別交通消息` : ""}。`,
+        en: `Estimated: ${roadEn} — ${top.segment_ids.length} segment(s) within 300 m at ${top.speed_now} km/h vs ${top.speed_before} km/h 7-day hourly median (-${top.speed_drop_pct}%)${top.news_ids.length ? `, linked to ${top.news_ids.length} Special Traffic News item(s)` : ""}.`,
+      },
+      lat: top.lat,
+      lon: top.lon,
+      evidence: [
+        {
+          source: "td_roadworks",
+          label: { tc: "路政署／運輸署道路工程", en: "TD / HyD Roadworks" },
+          value: `${roadTc} · ${top.lane_tc || top.lane_en || "—"} (${top.works_status_tc || top.works_status_en || "—"})`,
+          observedAt: top.sources.find((s) => s.id === "td_roadworks")?.observedAt ?? roadChain.computed_at,
+          url: pulse.feeds["td_roadworks"]?.url,
+        },
+        {
+          source: "td_detector_avg_speed",
+          label: { tc: "運輸署路段車速（對比 7 日中位數）", en: "TD Segment Speed vs 7-day Median" },
+          value: `${top.speed_now} km/h vs ${top.speed_before} km/h (-${top.speed_drop_pct}%)`,
+          observedAt: top.sources.find((s) => s.id === "td_detector_avg_speed")?.observedAt ?? roadChain.computed_at,
+          url: pulse.feeds["td_detector_avg_speed"]?.url,
+        },
+      ],
+    });
+  }
+
   return cards;
 }

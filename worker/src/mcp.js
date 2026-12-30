@@ -142,6 +142,7 @@ function callTool(name, args, pulse) {
         sourceUrl: feeds.td_specialtrafficnews?.url,
         count: msgs.length,
         messages: msgs,
+        roadEventChain: pulse?.derived?.road_events || null,
         twinUrl: `${SITE_URL}/?mode=traffic&view=3d`,
       };
     }

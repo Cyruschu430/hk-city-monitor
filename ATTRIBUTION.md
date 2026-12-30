@@ -10,15 +10,15 @@ file is a licence requirement, not a courtesy.
 
 ## Summary
 
-- Total sources: **180**
-- Licence confirmed: **170**
-- Unverified (intentionally blank): **10**
+- Total sources: **211**
+- Licence confirmed: **185**
+- Unverified (intentionally blank): **26**
 
 ## Licence register
 
 ### HKSAR Government open data (data.gov.hk terms) — attribution required
 
-150 source(s).
+162 source(s).
 
 | Source | Name | URL |
 |---|---|---|
@@ -27,6 +27,7 @@ file is a licence requirement, not a courtesy.
 | `afcd_red_tide` | AFCD Red Tide Situation (weekly) | [link](https://redtide.afcd.gov.hk/data/RTMS_ob_RTLC.json) |
 | `als_address_lookup` | LandsD Address Lookup (ALS / Location Search API) | [link](https://www.als.gov.hk/lookup?q=30%20Luen%20Wan%20Street) |
 | `aqhi_city_dashboard` | EPD Air Quality Health Index (AQHI) | [link](https://dashboard.data.gov.hk/api/aqhi-individual?format=json) |
+| `bus_eta` | Bus ETA — All Hong Kong | [link](https://data.etabus.gov.hk/v1/transport/kmb/stop-eta) |
 | `bus_eta_citybus_nlb` | Citybus / NLB ETA | [link](https://rt.data.gov.hk/v1/transport/batch/stop-eta) |
 | `cc_complaints_stats` | Consumer Council Complaint Statistics | [link](https://data.gov.hk/tc-data/dataset/cc-complaints-complaints-statistics) |
 | `censtatd_2021_census` | 2021 Population Census (latest published) | [link](https://www.censtatd.gov.hk/tc/scode500.html) |
@@ -68,7 +69,7 @@ file is a licence requirement, not a courtesy.
 | `ck_hk_td_sm_3_speed_map_panels` | Speed map panels | [link](https://static.data.gov.hk/td/speed-map-panels/notification.csv) |
 | `ck_hk_td_sm_4_traffic_data_strategic_major_roads` | Traffic Data of Strategic / Major Roads | [link](https://static.data.gov.hk/td/traffic-data-strategic-major-roads/info/traffic_speed_volume_occ_info.csv) |
 | `ck_hk_td_sm_7_real_time_arrival_data_of_gmb` | Real-time arrival data of green minibuses (GMBs) | [link](https://data.etagmb.gov.hk/last-update/) |
-| `ck_hk_td_sm_8_journey_time_indicators_v2` | Journey time indicators (2nd Generation) | [link](https://resource.data.one.gov.hk/td/jss/Journeytimev2.xml) |
+| `ck_hk_td_sm_8_journey_time_indicators_v2` | Journey Time Indicators (2nd Generation) | [link](https://resource.data.one.gov.hk/td/jss/Journeytimev2.xml) |
 | `ck_hk_td_sm_9_speed_map_panels_v2` | Speed map panels (2nd Generation) | [link](https://static.data.gov.hk/td/speed-map-panels-v2/info/Speed_Map_Panel_Locations_tc.csv) |
 | `ck_hk_td_tis_19_special_traffic_news_v2` | Special Traffic News (2nd Generation) | [link](https://www.td.gov.hk/tc/special_news/trafficnews.xml) |
 | `ck_hk_td_tis_1_special_traffic_news` | Special Traffic News | [link](https://resource.data.one.gov.hk/td/en/specialtrafficnews.xml) |
@@ -91,6 +92,7 @@ file is a licence requirement, not a courtesy.
 | `epd_aqhi_forecast` | EPD AQHI Forecast / Health Risk Levels | [link](https://www.aqhi.gov.hk/js/data/forecast_aqhi.js) |
 | `epd_aqhi_rss` | EPD Air Quality Health Index (by monitoring station, RSS) | [link](https://www.aqhi.gov.hk/epd/ddata/html/out/aqhi_ind_rss_Eng.xml) |
 | `epd_beach_grading` | EPD Beach Water Quality Grades (within 48 hours of sampling) | [link](https://cd.epic.epd.gov.hk/beachpsi/tc/beach2.rss) |
+| `epd_ev_chargers` | Electric Vehicle Chargers for Public Access | data/ev_chargers.geojson |
 | `fsd_aed` | FSD Automated External Defibrillator (AED) Locations (real-time) | data/aed.json |
 | `fsd_press` | FSD Press Releases | [link](https://www.hkfsd.gov.hk/chi/fsd_info/publications/pressrelease) |
 | `gmb_eta` | Green Minibus ETA (1 min) | [link](https://data.etagmb.gov.hk/route/HKI) |
@@ -148,6 +150,7 @@ file is a licence requirement, not a courtesy.
 | `lwb_eta` | LWB ETA | [link](https://data.etabus.gov.hk/v1/transport/lwb/route/) |
 | `mardep_crossboundary_ferry` | Marine Department Cross-boundary Ferry Arrivals / Departures (5 min) | [link](https://www.mardep.gov.hk/e_files/hk/opendata/arrival_tc.csv) |
 | `mardep_vessel_arrivals` | Marine Department Vessel Arrivals / Departures (20 min) | [link](https://www.mardep.gov.hk/e_files/en/opendata/RN0010.XML) |
+| `mtr_bus_eta` | MTR Feeder Bus — Next Bus | [link](https://rt.data.gov.hk/v1/transport/mtr/bus/getSchedule) |
 | `mtr_lines` | MTR lines (reference) | data/mtr_lines.json |
 | `mtr_next_train` | MTR Next Train | [link](https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php?line=ISL&sta=ADM) |
 | `mtr_trains` | MTR train positions (estimated) | [link](https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php?line=ISL&sta=ADM) |
@@ -163,10 +166,19 @@ file is a licence requirement, not a courtesy.
 | `rvd_property_market` | RVD Property Market Statistics (official price / rental indices) | [link](https://www.rvd.gov.hk/datagovhk/1.1A(86-98).csv) |
 | `sb_bwt_json` | SB Easy Boundary Land Control Point Real-time Status (JSON) | [link](https://www.sb.gov.hk/bwt/json/overview_tc.json) |
 | `sb_bwt_status` | SB Easy Boundary Land Control Point Status | [link](https://www.sb.gov.hk/chi/bwt/status.html?type=outbound) |
+| `td_ai_cctv` | Traffic Data from AI Video Analytics System of CCTVs | [link](https://portal.csdi.gov.hk/csdi-webpage/file-api?dataset_id=td_rcd_1671693527354_28926&format=geojson&layer_name=Traffic_Data_from_AI_Video_Analytics_System_of_CCTVs) |
+| `td_ai_video_analytics` | TD AI Video Analytics (traffic) | [link](https://td2132022opendata.td.gov.hk/K121F) |
 | `td_camera_list` | TD Traffic Camera Locations | [link](https://static.data.gov.hk/td/traffic-snapshot-images/code/Traffic_Camera_Locations_Tc.csv) |
 | `td_carpark_info` | TD Car Park Basic Information (capacity / name) | data/carpark_info.json |
 | `td_carpark_vacancy` | TD Real-time Car Park Vacancy | [link](https://resource.data.one.gov.hk/td/carpark/vacancy_all.json) |
+| `td_detector_avg_speed` | TD Traffic Detectors — Average Speed | [link](https://resource.data.one.gov.hk/td/traffic-detectors/irnAvgSpeed-all.xml) |
+| `td_detector_raw_speed_vol` | TD Traffic Detectors — Raw Speed and Volume | [link](https://resource.data.one.gov.hk/td/traffic-detectors/rawSpeedVol-all.xml) |
+| `td_detector_slp_speed_vol` | TD Smart Lamppost Detectors — Speed and Volume | [link](https://resource.data.one.gov.hk/td/traffic-detectors/rawSpeedVol_SLP-all.xml) |
+| `td_journey_time_v2` | TD Journey Time Indicators v2 | [link](https://resource.data.one.gov.hk/td/jss/Journeytimev2.xml) |
+| `td_road_network_v2_updated` | TD Road Network v2 — Last Updated | [link](https://static.data.gov.hk/td/road-network-v2/DATA_LAST_UPDATED_DATE.csv) |
+| `td_roadworks` | TD / HyD Roadworks Locations (GeoJSON) | [link](https://resource.data.one.gov.hk/td/roadworks-location/get_all_the_roadworks.geojson) |
 | `td_routes_and_fares` | TD Public Transport Routes and Fares (bus/minibus/ferry/tram) | [link](https://static.data.gov.hk/td/routes-and-fares/FARE_BUS.csv) |
+| `td_sensor_parking_occupancy` | TD On-street Sensor Parking — Live Occupancy | [link](https://resource.data.one.gov.hk/td/psiparkingspaces/occupancystatus/occupancystatus.csv) |
 | `td_snapshot` | TD Traffic Snapshots (single image) | [link](https://tdcctv.data.one.gov.hk/H109F.JPG) |
 | `td_specialtrafficnews` | TD Special Traffic News | [link](https://resource.data.one.gov.hk/td/tc/specialtrafficnews.xml) |
 | `td_traffic_speed_city` | Speed Map (City Dashboard, JSON) | [link](https://static.data.gov.hk/opendata/dataset/traffic-speed/traffic-speed-info.json) |
@@ -237,6 +249,30 @@ file is a licence requirement, not a courtesy.
 |---|---|---|
 | `carto_dark_style` | CARTO dark-matter Basemap Style | [link](https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json) |
 
+### Esri ArcGIS Living Atlas Live Feeds (public domain / Esri Terms of Use)
+
+1 source(s).
+
+| Source | Name | URL |
+|---|---|---|
+| `esri_living_atlas_live` | Esri ArcGIS Living Atlas Global Live Feeds (Cyclones / Quakes / VIIRS Fire / METAR) | [link](https://services9.arcgis.com/RHVPKKiFTONKtxq3/arcgis/rest/services/USGS_Seismic_Data_v1/FeatureServer/0/query?where=mag%3E%3D4.0&f=geojson&resultRecordCount=1) |
+
+### Esri — ArcGIS Online public vector basemap services (Esri Terms of Use)
+
+1 source(s).
+
+| Source | Name | URL |
+|---|---|---|
+| `esri_nova_basemap` | Esri Nova Cyberpunk Vector Basemap (World Basemap v2) | [link](https://basemaps.arcgis.com/arcgis/rest/services/World_Basemap_v2/VectorTileServer/tile/13/3575/6693.pbf) |
+
+### HKSAR Government open data (data.gov.hk terms)
+
+1 source(s).
+
+| Source | Name | URL |
+|---|---|---|
+| `td_ai_cctv_json` | AI Video Analytics (per-camera live reading) | [link](https://td2132022opendata.td.gov.hk/K121F) |
+
 ### Hospital Authority open data — attribution required
 
 1 source(s).
@@ -285,14 +321,30 @@ none**. Verify each publisher's own terms before use.
 | Source | Publisher / host | Name |
 |---|---|---|
 | `adsbdb` | api.adsbdb.com | adsbdb Aircraft Registration / Type Supplementary Data |
+| `afcd_hiking_trails` | (no URL) | AFCD Hiking Trails in Country Parks |
 | `ai_brief` | (no URL) | City brief (AI summary of open data) |
+| `aqhi_stations` | (no URL) | EPD AQHI Monitoring Station Positions |
 | `centaline_ccl` | hk.centanet.com | Centaline Centa-City Index CCL / CRI (private, no public API) |
 | `ck_wkcda_wkcarpark_wkcarpark` | openapi.westkowloon.hk | Car Park Information of West Kowloon Cultural District Authority |
+| `epd_beaches` | (no URL) | EPD Beach Water Quality (positions) |
+| `epd_smart_lampposts` | (no URL) | EPD Smart Lamppost Air-Quality Stations |
+| `fortune_ferry_timetable` | www.fortuneferry.com.hk | Fortune Ferry Timetable |
 | `hkkf_eta` | www.hkkfeta.com | HK & Kowloon Ferry ETA / Timetable / Fares |
+| `lcsd_facilities` | (no URL) | LCSD Leisure Facilities (CSDI merged) |
 | `live_community` | (no URL) | Live Wall (community curated) |
+| `mtr_bus_stops` | opendata.mtr.com.hk | MTR Feeder Bus Stops |
+| `mtr_bus_stops_geojson` | (no URL) | MTR Feeder Bus Stops (positions) |
+| `openfreemap_basemap` | tiles.openfreemap.org | OpenFreeMap Basemap Styles (keyless) |
+| `star_ferry_timetable` | www.starferry.com.hk | Star Ferry Timetable |
 | `sunferry_eta` | www.sunferry.com.hk | Sun Ferry Next Ferry ETA (1 min) |
+| `td_ai_cctv_stations` | (no URL) | TD AI Video Analytics CCTV (positions) |
+| `td_journey_time_locations` | (no URL) | TD Journey Time Indicator Locations (CSDI) |
 | `td_journeytime` | (no URL) | TD Journey Time Indicators |
+| `td_parking_grid` | (no URL) | TD On-street Parking Grid (aggregated for map display) |
+| `td_parking_meters` | (no URL) | TD On-street Parking Space Positions (sensor meters) |
+| `td_speed_map_panels_v2` | (no URL) | TD Speed Map Panels (2nd Generation) |
 | `td_speedmap` | (no URL) | TD Speed Map |
+| `terrarium_dem_tiles` | s3.amazonaws.com | Mapzen Terrarium Terrain Tiles |
 | `urbtix_event_batch` | fs-open-1304240968.cos.ap-hongkong.myqcloud.com | URBTIX Ticketed Events (daily batch) |
 
 ## Basemaps and place names

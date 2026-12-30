@@ -2409,7 +2409,8 @@
       "url": "https://resource.data.one.gov.hk/td/jss/Journeytimev2.xml",
       "auth": "none",
       "cadence": "2 minutes",
-      "notes": "LIVE estimated journey time of major roads and cross-harbour tunnels: 83 readings of {LOCATION_ID, DESTINATION_ID → JOURNEY_DATA minutes, COLOUR_ID 1/2/3 = red/amber/green}. Joined onto td_journey_time_locations by location|destination id. The td_journeytime entry (v1, path removed from resource.data.one.gov.hk) is superseded by this one."
+      "notes": "LIVE estimated journey time of major roads and cross-harbour tunnels: 83 readings of {LOCATION_ID, DESTINATION_ID → JOURNEY_DATA minutes, COLOUR_ID 1/2/3 = red/amber/green}. Joined onto td_journey_time_locations by location|destination id. The td_journeytime entry (v1, path removed from resource.data.one.gov.hk) is superseded by this one.",
+      "license": "HKSAR Government open data (data.gov.hk terms) — attribution required"
     },
     {
       "id": "epd_ev_chargers",
@@ -3330,7 +3331,8 @@
       "notes": "Live occupancy of on-street parking spaces installed with sensors (O=occupied / V=vacant, date in the row). ~20.7k spaces. No coordinates in this feed and the ids do NOT join the nmospiot coordinate file (different schemes, measured 0 overlap) — so this powers the sensor_parking_occupancy PANEL only, never a map layer.",
       "kind": "api",
       "fetch": "browser",
-      "cost": "free"
+      "cost": "free",
+      "license": "HKSAR Government open data (data.gov.hk terms) — attribution required"
     },
     {
       "id": "td_speed_map_panels_v2",
@@ -3590,7 +3592,8 @@
       "auth": "none",
       "cadence": "every 2 minutes",
       "fetch": "browser",
-      "notes": "Live journey time between 80 indicator pairs across HK. Colour: 3=green, 2=amber, 1=red."
+      "notes": "Live journey time between 80 indicator pairs across HK. Colour: 3=green, 2=amber, 1=red.",
+      "license": "HKSAR Government open data (data.gov.hk terms) — attribution required"
     },
     {
       "id": "td_journey_time_locations",
@@ -3615,7 +3618,8 @@
       "auth": "none",
       "cadence": "every 15 minutes",
       "fetch": "browser",
-      "notes": "16 CCTV cameras measuring traffic speed and flow per segment. Live API: https://td2132022opendata.td.gov.hk/{key}. Positions baked to data/ai_cctv_stations.geojson."
+      "notes": "16 CCTV cameras measuring traffic speed and flow per segment. Live API: https://td2132022opendata.td.gov.hk/{key}. Positions baked to data/ai_cctv_stations.geojson.",
+      "license": "HKSAR Government open data (data.gov.hk terms) — attribution required"
     },
     {
       "id": "td_parking_grid",
@@ -3641,7 +3645,8 @@
       "cadence": "live",
       "notes": "KMB/LWB/CTB ETA API. Search by route or stop. Live tracking layer estimated from ETA.",
       "fetch": "browser",
-      "cost": "free"
+      "cost": "free",
+      "license": "HKSAR Government open data (data.gov.hk terms) — attribution required"
     },
     {
       "id": "esri_nova_basemap",
@@ -3672,6 +3677,22 @@
       "notes": "VERIFIED 200, ACAO=* — Public keyless Esri ArcGIS Living Atlas Live Feeds hosting NOAA/JTWC Active Hurricanes, USGS Recent Earthquakes, NASA VIIRS Satellite Thermal Hotspots, and NOAA METAR Live Weather Stations.",
       "cost": "free",
       "license": "Esri ArcGIS Living Atlas Live Feeds (public domain / Esri Terms of Use)"
+    },
+    {
+      "id": "td_roadworks",
+      "group": "transport",
+      "name": "運輸署／路政署 道路工程位置（GeoJSON）",
+      "name_en": "TD / HyD Roadworks Locations (GeoJSON)",
+      "type": "geojson",
+      "url": "https://resource.data.one.gov.hk/td/roadworks-location/get_all_the_roadworks.geojson",
+      "auth": "none",
+      "cadence": "as issued",
+      "kind": "api",
+      "fetch": "browser",
+      "cors_note": "ACAO=*",
+      "cost": "free",
+      "notes": "Highways Department roadworks involving lane closures on public roads with speed limit >= 70 km/h (in progress or under preparation within 12 h). Returns an empty FeatureCollection when no qualifying roadworks are active.",
+      "license": "HKSAR Government open data (data.gov.hk terms) — attribution required"
     }
   ]
 }

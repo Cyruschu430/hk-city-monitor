@@ -51,6 +51,20 @@ city brief, `/pulse.json` + MCP worker, lazy Cesium 3D twin, honesty/staleness s
 19. **Offline snapshot** (README roadmap v1.0): PWA offline last-known plus a downloadable snapshot pack.
 20. **City brief archive**: a page listing past briefs with their sources and timestamps.
 
+## From user feedback (2026-12-30)
+
+- **Breaking / incident news.** The ticker already carries official incident headlines (verified live: the RTHK local feed
+  showed the Kowloon Tong station suspicious-item item, but it sat sixth in the strip with no emphasis and no map
+  link). Elevate the newest headline from the publisher's own incident sections (RTHK local, police press releases —
+  HTML only, needs a parser) to a breaking slot; classify by the publisher's section, never by an invented keyword
+  classifier; link the headline to the map when the text names a district or place.
+- **Social media monitoring (Threads, X, ...).** Research spike first: X's free API tier cannot search, so budget or
+  drop it; Threads/Instagram APIs are largely own-account only; public web scraping breaks their terms and the
+  project's honest-source rule. Ship only sources with a legitimate, documented read path.
+- **Cloudflare Workers AI as a runtime LLM/agent.** Research spike on the free daily allocation (neurons) and whether a
+  scheduled agent is worth it — the runtime-path rule (no LLM for numbers, no invented data) still applies; any brief
+  text an LLM writes must cite publisher timestamps and be labelled as generated.
+
 ## Suggested order
 
 Watchlist notifications → provenance drawer → API/MCP + embed → data.gov.hk submission pack/landing

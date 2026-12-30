@@ -166,7 +166,13 @@ export function createStatusBar(root: HTMLElement): StatusBar {
     h(
       "div",
       { class: "sb-row1" },
-      h("div", { class: "brand" }, h("h1", {}, "HK CITY MONITOR"), h("span", { class: "sub" }, "香港城市監察")),
+      h(
+        "div",
+        { class: "brand" },
+        h("img", { class: "brand-icon", src: "/icon-192.png", alt: "", width: 26, height: 26 }),
+        h("h1", {}, "HK CITY MONITOR"),
+        h("span", { class: "sub" }, "香港城市監察")
+      ),
       h(
         "div",
         { class: "meta" },

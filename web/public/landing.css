@@ -171,6 +171,7 @@ section:first-of-type { margin-top: 0; border-top: 0; }
 
 /* Hero */
 .hero { padding: 56px 0 28px; }
+.hero-mark { display: block; width: min(300px, 68vw); height: auto; margin: 0 0 18px; mix-blend-mode: screen; }
 .eyebrow {
   font-family: var(--mono);
   font-size: 11.5px;

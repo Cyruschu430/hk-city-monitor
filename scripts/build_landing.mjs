@@ -31,9 +31,6 @@ const LICENSE_URL = `${REPO_URL}/blob/master/LICENSE`;
 const ATTRIBUTION_URL = `${REPO_URL}/blob/master/ATTRIBUTION.md`;
 const OG_IMAGE = `${SITE_ORIGIN}/og-image.png`;
 
-const FAVICON_SVG =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2305070d'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%2322d3ee' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%2322d3ee'/%3E%3C/svg%3E";
-
 /** Tiny inline script on `/` that forwards legacy `/#…` and app-query deep links to `/dashboard`. */
 export const REDIRECT_INLINE_JS =
   'if(location.hash&&location.hash.length>1){location.replace("/dashboard"+location.search+location.hash);}else if(/(?:^|[?&])(view|layout|mesh|lat|lon|z|layers|tab|district|scope|mode)=/.test(location.search)){location.replace("/dashboard"+location.search);}';
@@ -316,7 +313,6 @@ function renderHead({ title, description, canonical, extraHead = "" }) {
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}" />
 <link rel="canonical" href="${esc(canonical)}" />
-<link rel="icon" href="${FAVICON_SVG}" />
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -471,6 +467,7 @@ ${renderHeader("/")}
 <main>
   <!-- 1. H1 + one-sentence definition -->
   <div class="wrap hero">
+    <img class="hero-mark" src="/brand/brand-anim.webp" alt="" width="320" height="180" />
     <p class="eyebrow">HK CITY MONITOR · 香港城市監察</p>
     <h1>${biBlock(
       "Hong Kong situational-awareness dashboard on one live map",

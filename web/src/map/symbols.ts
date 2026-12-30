@@ -75,6 +75,11 @@ export type GlyphId =
   | "traffic-road"
   // Derived roadworks event chain (TD/HyD roadworks + speed drop + Special Traffic News).
   | "roadworks"
+  // Derived flood risk (D1: HKO +0..+2h rainfall nowcast x DSD blackspots & coastal low-lying areas).
+  | "flood-risk"
+  | "flood-risk-low"
+  | "flood-risk-medium"
+  | "flood-risk-high"
   // Rail toggles that are not map layers at all (deck.gl 3D, the raster basemap).
   | "blocks"
   | "aerial"
@@ -1082,6 +1087,11 @@ const GLYPHS: Record<GlyphId, GlyphSpec> = {
   "traffic-road": { draw: drawTrafficRoad, disc: "#10b981" },
   // Derived roadworks event chain: amber construction cone on a warning disc.
   roadworks: { draw: drawRoadworks, disc: "#f97316" },
+  // Derived flood risk (D1): rising water-wave + raindrop silhouette coloured by level band.
+  "flood-risk": { draw: drawFloodRisk, disc: "#0ea5e9" },
+  "flood-risk-low": { draw: drawFloodRisk, disc: "#22c55e" },
+  "flood-risk-medium": { draw: drawFloodRisk, disc: "#f59e0b" },
+  "flood-risk-high": { draw: drawFloodRisk, disc: "#ef4444" },
   blocks: { draw: drawBlocks },
   aerial: { draw: drawAerial },
   // Journey-time indicators: a dark sign disc with a clock; the live minutes
@@ -1104,6 +1114,34 @@ const GLYPHS: Record<GlyphId, GlyphSpec> = {
   "meter-vacant": { draw: (ctx, size) => drawMeter(ctx, size, "#22c55e") },
   "meter-unknown": { draw: (ctx, size) => drawMeter(ctx, size, "#5b6472") },
 };
+
+/** Derived flood risk (D1): raindrop above twin flood waves inside a level-coloured disc. */
+function drawFloodRisk(ctx: CanvasRenderingContext2D, size: number): void {
+  const c = size / 2;
+  ctx.save();
+  ctx.translate(c, c);
+  // Raindrop at top
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.moveTo(0, -9.2);
+  ctx.bezierCurveTo(4.2, -4.4, 4.4, -1.6, 0, -1.6);
+  ctx.bezierCurveTo(-4.4, -1.6, -4.2, -4.4, 0, -9.2);
+  ctx.closePath();
+  ctx.fill();
+  // Two crisp wave crests below so the flood icon reads cleanly at 16px legend size
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const y of [2.4, 6.8]) {
+    ctx.beginPath();
+    ctx.moveTo(-8.2, y);
+    ctx.quadraticCurveTo(-4.1, y - 2.6, 0, y);
+    ctx.quadraticCurveTo(4.1, y + 2.6, 8.2, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 
 /** Derived roadworks event chain: traffic cone with reflective stripe inside amber badge. */
 function drawRoadworks(ctx: CanvasRenderingContext2D, size: number): void {

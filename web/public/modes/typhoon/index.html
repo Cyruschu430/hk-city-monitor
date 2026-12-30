@@ -60,7 +60,7 @@
   <div class="wrap">
     <section aria-labelledby="panels-heading">
       <p class="sec-label"><span class="t-en">Included Panels</span><span class="t-tc">包含面板</span></p>
-      <h2 id="panels-heading"><span class="t-en">Panels shown in Typhoon Mode (7)</span><span class="t-tc">颱風模式顯示的面板（共 7 項）</span></h2>
+      <h2 id="panels-heading"><span class="t-en">Panels shown in Typhoon Mode (8)</span><span class="t-tc">颱風模式顯示的面板（共 8 項）</span></h2>
       <ul class="item-list">
         <li>
           <span class="item-main"><span class="t-en">City brief</span><span class="t-tc">城市簡報</span></span>
@@ -77,6 +77,10 @@
         <li>
           <span class="item-main"><span class="t-en">Gridded Rainfall Nowcast</span><span class="t-tc">格網降雨臨近預報</span></span>
           <span class="item-meta"><span class="t-en">Every 12 minutes</span><span class="t-tc">每 12 分鐘</span> · <a href="/sources/#hko_rain_nowcast">hko_rain_nowcast</a></span>
+        </li>
+        <li>
+          <span class="item-main"><span class="t-en">Flood Risk (Estimated)</span><span class="t-tc">水浸風險（推算）</span></span>
+          <span class="item-meta"><span class="t-en">Estimated · every 12 min</span><span class="t-tc">推算 · 每 12 分鐘</span> · <a href="/sources/#dsd_flooding_blackspots">dsd_flooding_blackspots</a></span>
         </li>
         <li>
           <span class="item-main"><span class="t-en">Airport Flights</span><span class="t-tc">機場航班</span></span>
@@ -110,7 +114,7 @@
 
     <section aria-labelledby="sources-heading">
       <p class="sec-label"><span class="t-en">Data Sources</span><span class="t-tc">數據來源</span></p>
-      <h2 id="sources-heading"><span class="t-en">Data sources feeding Typhoon Mode (10)</span><span class="t-tc">驅動颱風模式的數據來源（共 10 項）</span></h2>
+      <h2 id="sources-heading"><span class="t-en">Data sources feeding Typhoon Mode (11)</span><span class="t-tc">驅動颱風模式的數據來源（共 11 項）</span></h2>
       <p><span class="t-en">Every reading in this mode traces back to one of the public sources below. Select any source id to inspect its full licence, cadence and endpoint in the source catalogue.</span><span class="t-tc t-tc-block">此模式內的每項讀數均可溯源至下列公開資料源。點擊任何資料源編號，即可於數據來源目錄查閱其授權條款、更新頻率及端點。</span></p>
       <ul class="item-list">
         <li>
@@ -119,6 +123,13 @@
             <div class="item-main"><span class="t-en">City brief (AI summary of open data)</span><span class="t-tc">城市簡報（AI 整理開放數據）</span></div>
           </div>
           <span class="item-meta"><span class="t-en">HK City Monitor (Scheduled Brief)</span><span class="t-tc">香港城市監察（定時簡報）</span> · 2x daily (08:00, 20:00 HKT) — .github/workflows/ai-brief.yml</span>
+        </li>
+        <li>
+          <div>
+            <a class="src-id" href="/sources/#dsd_flooding_blackspots">dsd_flooding_blackspots</a>
+            <div class="item-main"><span class="t-en">DSD Flooding Blackspots (CSDI)</span><span class="t-tc">渠務署 水浸黑點（CSDI）</span></div>
+          </div>
+          <span class="item-meta"><span class="t-en">CSDI (HKSAR Spatial Data)</span><span class="t-tc">空間數據共享平台（CSDI）</span> · snapshot</span>
         </li>
         <li>
           <div>

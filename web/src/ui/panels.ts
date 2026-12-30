@@ -78,6 +78,7 @@ const EMPTY_TEXT: Record<string, { tc: string; en: string }> = {
   wsd_water_suspension: { tc: "現時無臨時停水通知", en: "No temporary water suspension notices" },
   td_specialtrafficnews: { tc: "現時無特別交通消息", en: "No special traffic news" },
   td_roadworks: { tc: "現時無道路工程引致之車速下降事件（推算）", en: "No roadworks-linked speed drops detected (estimated)" },
+  dsd_flooding_blackspots: { tc: "現時無天文台降雨臨近預報或水浸風險推算資料", en: "No HKO rainfall nowcast or derived flood-risk data available" },
   hko_tc_track: { tc: "現時無熱帶氣旋", en: "No active tropical cyclone" },
   hkia_flights: { tc: "現時無航班資料", en: "No flight data" },
   mardep_crossboundary_ferry: { tc: "現時無跨境渡輪班次", en: "No cross-boundary ferry services" },

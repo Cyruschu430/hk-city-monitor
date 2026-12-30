@@ -12,12 +12,18 @@
 //   source id, and canonical URL. Nothing is inferred, scored, or fabricated.
 
 import ROAD_SEGMENTS from "./roadSegments.generated.js";
+import FLOOD_SITES from "./floodSites.generated.js";
 import {
   buildRoadEvents,
   extractRoadworksObservedAt,
   parseIrnSpeedXml,
   parseSpecialTrafficMessages,
 } from "./roadEvents.js";
+import {
+  HKO_RAIN_NOWCAST_URL,
+  buildFloodRisk,
+  shouldRecomputeFloodRisk,
+} from "./floodRisk.js";
 
 export const PULSE_SCHEMA_VERSION = 2;
 
@@ -139,31 +145,52 @@ export async function buildPulse(fetchImpl = fetch, timeoutMs = 8000, options = 
   const feeds = {};
   const errors = {};
 
-  await Promise.all(
-    PULSE_FEEDS.map(async (f) => {
-      try {
-        const res = await fetchImpl(f.url, {
-          headers: { "User-Agent": UA },
-          signal: AbortSignal.timeout(timeoutMs),
-        });
-        if (!res.ok) {
-          errors[f.id] = `HTTP ${res.status}`;
-          return;
-        }
-        const data = f.format === "json" ? await res.json() : await res.text();
-        feeds[f.id] = {
-          group: f.group,
-          publisher: f.publisher,
-          url: f.url,
-          observedAt: extractObserved(f.id, data),
-          format: f.format,
-          data,
-        };
-      } catch (err) {
-        errors[f.id] = err && err.message ? String(err.message) : "fetch_failed";
+  const needFloodRisk =
+    options.forceFloodRisk === true ||
+    shouldRecomputeFloodRisk(options.previousFloodRisk, nowDate);
+  let nowcastCsv = "";
+
+  const tasks = PULSE_FEEDS.map(async (f) => {
+    try {
+      const res = await fetchImpl(f.url, {
+        headers: { "User-Agent": UA },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (!res.ok) {
+        errors[f.id] = `HTTP ${res.status}`;
+        return;
       }
-    }),
-  );
+      const data = f.format === "json" ? await res.json() : await res.text();
+      feeds[f.id] = {
+        group: f.group,
+        publisher: f.publisher,
+        url: f.url,
+        observedAt: extractObserved(f.id, data),
+        format: f.format,
+        data,
+      };
+    } catch (err) {
+      errors[f.id] = err && err.message ? String(err.message) : "fetch_failed";
+    }
+  });
+
+  await Promise.all(tasks);
+
+  if (needFloodRisk) {
+    try {
+      const res = await fetchImpl(HKO_RAIN_NOWCAST_URL, {
+        headers: { "User-Agent": UA },
+        signal: AbortSignal.timeout(Math.max(timeoutMs, 20_000)),
+      });
+      if (!res.ok) {
+        errors.hko_rain_nowcast = `HTTP ${res.status}`;
+      } else {
+        nowcastCsv = await res.text();
+      }
+    } catch (err) {
+      errors.hko_rain_nowcast = err && err.message ? String(err.message) : "fetch_failed";
+    }
+  }
 
   const parsedSpeeds = parseIrnSpeedXml(feeds.td_detector_avg_speed?.data);
   const roadEvents = buildRoadEvents({
@@ -179,6 +206,18 @@ export async function buildPulse(fetchImpl = fetch, timeoutMs = 8000, options = 
     nowIso: generatedAt,
   });
 
+  const floodRisk = needFloodRisk
+    ? buildFloodRisk({
+        nowcastCsv,
+        sites: options.floodSites ?? FLOOD_SITES,
+        rhrread: feeds.hko_rhrread?.data ?? null,
+        rhrreadObservedAt: feeds.hko_rhrread?.observedAt ?? null,
+        warnsum: feeds.hko_warnsum?.data ?? null,
+        warnsumObservedAt: feeds.hko_warnsum?.observedAt ?? null,
+        nowIso: generatedAt,
+      })
+    : options.previousFloodRisk;
+
   return {
     v: PULSE_SCHEMA_VERSION,
     generatedAt,
@@ -188,9 +227,10 @@ export async function buildPulse(fetchImpl = fetch, timeoutMs = 8000, options = 
     errors,
     derived: {
       road_events: roadEvents,
+      flood_risk: floodRisk,
     },
     attribution:
-      "Hong Kong public open data (HKO, TD, HyD, HA, ImmD, EPD) · Not affiliated with the HKSAR Government.",
+      "Hong Kong public open data (HKO, DSD, TD, HyD, HA, ImmD, EPD) · Not affiliated with the HKSAR Government.",
   };
 }
 

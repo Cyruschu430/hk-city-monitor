@@ -9,7 +9,7 @@
 - About & attribution: https://hkcm.cyruschu.com/about/
 - Repository: https://github.com/Cyruschu430/hk-city-monitor
 - Licence: AGPL-3.0-only
-- Registry totals: 211 data sources, 10 modes, 43 panels, 29 map layers
+- Registry totals: 213 data sources, 10 modes, 44 panels, 30 map layers
 - Affiliation: Independent open-source project; not affiliated with the HKSAR Government
 
 ## How Honesty Works

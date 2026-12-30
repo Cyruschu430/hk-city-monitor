@@ -43,6 +43,7 @@
         "tc_track_image",
         "radar_image",
         "rain_nowcast_map",
+        "flood_risk_list",
         "flight_table",
         "special_traffic_list"
       ],
@@ -57,6 +58,7 @@
         "warnings_list",
         "tc_track_image",
         "rain_nowcast_map",
+        "flood_risk_list",
         "flight_table",
         "radar_image",
         "special_traffic_list"
@@ -144,6 +146,7 @@
         "warnings_list",
         "radar_image",
         "rain_nowcast_map",
+        "flood_risk_list",
         "satellite_image",
         "aqhi_gauge_grid",
         "wind_status"
@@ -161,6 +164,7 @@
         "warnings_list",
         "radar_image",
         "rain_nowcast_map",
+        "flood_risk_list",
         "satellite_image",
         "aqhi_gauge_grid",
         "wind_status"

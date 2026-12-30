@@ -506,6 +506,28 @@
     "scope": "hk"
    },
    "_comment": "Deterministic derived layer. Links TD/HyD roadworks locations within 300 m of TD speed segments whose live speed dropped below their 7-day hourly median, attaching matching Special Traffic News items. Labelled 推算 / Estimated; ships OFF by default. Produces zero events when the roadworks feed is empty."
+  },
+  {
+   "id": "flood_risk",
+   "source": "dsd_flooding_blackspots",
+   "render": "list",
+   "geom": "point",
+   "symbol": "flood-risk",
+   "title": {
+    "tc": "水浸風險（推算）",
+    "en": "Flood risk (estimated)"
+   },
+   "popup": "flood_risk_popup",
+   "refresh_ms": 720000,
+   "filters": {
+    "scope": "hk"
+   },
+   "legend": [
+    { "tc": "高 ≥60 mm/2h", "en": "High ≥60 mm/2h", "color": "#ef4444" },
+    { "tc": "中 20–<60", "en": "Med 20–<60", "color": "#f59e0b" },
+    { "tc": "低 <20", "en": "Low <20", "color": "#22c55e" }
+   ],
+   "_comment": "Deterministic derived layer (D1). Combines HKO 0–2 h gridded rainfall nowcast (500 m buffer mean / nearest cell) with 4 DSD flooding blackspots and 26 DSD coastal low-lying/windy residential areas. Thresholds: <20 mm low, 20–<60 mm medium, >=60 mm high. Labelled 推算 / Estimated; ships OFF by default."
   }
  ]
 }

@@ -10,15 +10,15 @@ file is a licence requirement, not a courtesy.
 
 ## Summary
 
-- Total sources: **211**
-- Licence confirmed: **185**
+- Total sources: **213**
+- Licence confirmed: **187**
 - Unverified (intentionally blank): **26**
 
 ## Licence register
 
 ### HKSAR Government open data (data.gov.hk terms) — attribution required
 
-162 source(s).
+164 source(s).
 
 | Source | Name | URL |
 |---|---|---|
@@ -88,6 +88,8 @@ file is a licence requirement, not a courtesy.
 | `csdi_lcsd_tennis` | LCSD Tennis Courts (CSDI) | [link](https://portal.csdi.gov.hk/server/rest/services/common/lcsd_rcd_1629267205215_84141/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson) |
 | `csdi_portal_api` | CSDI Common Spatial Data Infrastructure API | [link](https://portal.csdi.gov.hk/csdi-webpage/file-api?dataset_id=lcsd_rcd_1634540558875_77434&format=geojson&layer_name=SP) |
 | `drone_rfz` | Drone Restricted Flight Zones (CAD) | data/drone_restricted_zone.geojson |
+| `dsd_flooding_blackspots` | DSD Flooding Blackspots (CSDI) | [link](https://portal.csdi.gov.hk/server/rest/services/common/dsd_rcd_1728891975004_392/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson) |
+| `dsd_low_lying_areas` | DSD Coastal Low-lying & Windy Residential Areas (CSDI) | [link](https://portal.csdi.gov.hk/server/rest/services/common/dsd_rcd_1728893209259_45363/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson) |
 | `epd_aqhi_24h` | EPD AQHI Past 24 Hours by Station | [link](https://www.aqhi.gov.hk/js/data/past_24_pollutant.js) |
 | `epd_aqhi_forecast` | EPD AQHI Forecast / Health Risk Levels | [link](https://www.aqhi.gov.hk/js/data/forecast_aqhi.js) |
 | `epd_aqhi_rss` | EPD Air Quality Health Index (by monitoring station, RSS) | [link](https://www.aqhi.gov.hk/epd/ddata/html/out/aqhi_ind_rss_Eng.xml) |

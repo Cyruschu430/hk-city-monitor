@@ -125,6 +125,7 @@ function callTool(name, args, pulse) {
         atmosphere: atmo,
         warnings: feeds.hko_warnsum?.data || {},
         specialTips: feeds.hko_swt?.data || {},
+        floodRisk: pulse?.derived?.flood_risk || null,
         sourceUrl: feeds.hko_warnsum?.url,
         twinUrl: `${SITE_URL}/?mode=weather&view=3d`,
       };

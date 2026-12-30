@@ -17,7 +17,7 @@
     "check:encoding": "node scripts/check-encoding.mjs src scripts ../data ../sources.json",
     "check:basemap": "node scripts/check-basemap.mjs",
     "check:static": "npm run check:css && npm run check:encoding && npm run check:basemap",
-"test": "node src/lib/trigger.test.ts && node src/lib/context.test.ts && node src/lib/honesty.test.ts && node src/lib/render.test.ts && node src/lib/parsers.test.ts && node src/lib/sources.test.ts && node src/lib/bus.test.ts && node src/lib/roadEvents.test.ts && node src/core/kinetics.test.ts && node src/core/cameraDeclutter.test.ts && node src/lib/mtrTrack.test.ts && node src/lib/roadSnap.test.ts && node src/twin/dtmGrid.test.ts && node src/twin/transitIcons.test.ts",
+"test": "node src/lib/trigger.test.ts && node src/lib/context.test.ts && node src/lib/honesty.test.ts && node src/lib/render.test.ts && node src/lib/parsers.test.ts && node src/lib/sources.test.ts && node src/lib/bus.test.ts && node src/lib/roadEvents.test.ts && node src/lib/floodRisk.test.ts && node src/core/kinetics.test.ts && node src/core/cameraDeclutter.test.ts && node src/lib/mtrTrack.test.ts && node src/lib/roadSnap.test.ts && node src/twin/dtmGrid.test.ts && node src/twin/transitIcons.test.ts",
     "check:contrast": "node scripts/check-contrast.mjs",
     "check:all": "node scripts/check-all.mjs",
     "check:layout": "node scripts/check-layout.mjs",

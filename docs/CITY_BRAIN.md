@@ -65,7 +65,7 @@ a publisher timestamp, and anything the model wrote is labelled as generated.
 | 7 | **Cantonese voice brief** | text-to-speech reads the deterministic brief as a 60-second audio summary | the text is the brief; no new claims | 🟢 small cost; TTS vendor already in the stack |
 
 **Camera AI, measured (2026-12-30):** 1,013 TD traffic cameras + 34 HKO cameras, JPEG 320x240, ~2-minute refresh.
-`yolo11n` at imgsz 640 on the RTX 3050 laptop: 17–22 ms per frame. On six sample cameras at night, vehicle
+`yolo11n` at imgsz 640 on a laptop GPU: 17–22 ms per frame. On six sample cameras at night, vehicle
 detections were 4 / 0 / 1 / 1 / 0 / 0; on the annotated frame the boxes sat on a real bus and cars, but a bright-headlight
 truck and distant cars were missed. So a single frame gives a **coarse density hint at night, not a count** —
 TD's own segment speed stays the authoritative congestion signal. A full sweep of every camera every two minutes
@@ -81,18 +81,18 @@ resident can use, both keep numbers in code, and both fit the Cloudflare free al
 ### Hourly camera sweep — the free-tier arithmetic
 
 One sweep of every TD camera (1,013 frames) at `yolo11n` imgsz 640: **91 s CPU** on the 2-core Codespace (90 ms/frame),
-**~2 min** with ONNX on the 2-vCPU VPS (~120 ms/frame). Hourly, that is 36 min of CPU a day — about 18 CPU-hours a
+**~2 min** with ONNX on a 2-vCPU machine (~120 ms/frame). Hourly, that is 36 min of CPU a day — about 18 CPU-hours a
 month, 36 core-hours as Codespaces bills it, against the free allowance of 120 core-hours. Even every 20 minutes
 fits. So the cadence that costs nothing is not the constraint; the constraint is that Codespaces auto-stops after
-4 idle hours and its terms exclude continuous production jobs — the hourly job belongs on the VPS (or the PC when
-awake), and Codespaces is kept for burst pilots.
+4 idle hours and its terms exclude continuous production jobs — the hourly job belongs on an always-on host (a small
+VM) or a desktop when awake, and hosted dev containers are kept for burst pilots.
 
 What to store per camera per sweep: vehicle count by class, frame time (the camera overlay), model + imgsz + conf,
 and the HTTP status. 1,013 rows × 24 = ~24k rows a day, a few MB — a day of counts gives a diurnal curve per
 camera ("this junction shows 8–12 vehicles at 08:00") and a baseline for anomaly flags. No images stored.
 
-**Decision (deferred, 2026-12-30):** when this is built, the hourly sweep runs on the Oracle A1 VM (Always Free, 2 OCPU /
-12GB, already hosting several small services) with `nice -n 19`, one thread, and the frames spread across the hour
+**Decision (deferred, 2026-12-30):** when this is built, the hourly sweep runs on a small always-on ARM VM (2 OCPU /
+12GB) with `nice -n 19`, one thread, and the frames spread across the hour
 (one camera every ~3.5 s) so it is a steady ~7% of one core instead of a burst; Cloudflare keeps the cron trigger,
 storage (R2/KV) and public read path. Cloudflare Workers AI has no YOLO/DETR model and a 10ms CPU limit on the free
 plan, so the inference cannot live there.

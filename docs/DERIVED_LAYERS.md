@@ -68,7 +68,7 @@ Method: nearest-with-vacancy within N metres of the map centre; vacancy = live c
 
 ## D6. Microclimate hotspots
 
-Inputs: HKO 1-minute temperature (~39 stations, `ck_hk_hko_rss_latest_one_minute_mean_air_temp`), HKO Heat Index (`hko_heat_index`), optionally EPD lamppost AQ (only if a collector can reach its host — currently unreachable from both VPS and box).
+Inputs: HKO 1-minute temperature (~39 stations, `ck_hk_hko_rss_latest_one_minute_mean_air_temp`), HKO Heat Index (`hko_heat_index`), optionally EPD lamppost AQ (only if a collector can reach its host — currently unreachable from the probe vantage points).
 Method: IDW interpolation onto a coarse grid, `estimated:true`, station count shown.
 
 ## Status

@@ -2,7 +2,7 @@
 //
 // Lets any MCP-capable AI agent query Hong Kong's live city pulse with strict source
 // attribution and clickable 3D Digital Twin deep links — complementary to
-// Cyruschu430/hk-spatial-mcp (which covers 1,154 static CSDI spatial datasets).
+// a separate CSDI catalogue project (not published here).
 
 import { extractAtmosphere } from "./pulse.js";
 
@@ -93,7 +93,6 @@ function callTool(name, args, pulse) {
         specialTrafficMessages: tdn,
         twinUrl: `${SITE_URL}/?view=3d`,
         attribution: pulse.attribution,
-        spatialCatalogComplement: "https://github.com/Cyruschu430/hk-spatial-mcp",
       };
     }
     case "hkcm_border_wait": {

@@ -10,7 +10,7 @@
 3. **Two-Tier Honest 60fps Kinetics:** Dead-reckoned GPS aircraft with 3D altitude drop-curtains (auto-freezing past `60s` staleness), plus polyline-snapped `[推算]` Victoria Harbour & Outlying Island ferries and MTR trains.
 4. **4D Time-Machine Scrubber (`-24h ↔ LIVE ↔ +2h`):** Replay rolling R2 snapshots and scrub forward across official HKO forecasts.
 5. **500m Neighbourhood Dossier & Universal `⌘K`:** Search any HK building/address via LandsD ALS, right-click anywhere on the map, or tap **附近簡報 (Near Me)** for nearest 3 live cameras (pinnable up to 4 floating PiPs!), MTR station, public AED access status, carpark, EV charger, and active WSD water cuts.
-6. **Evidence-First Correlation + Open Civic API / MCP:** Zero runtime LLM calls. Deterministic spatial alerts cite every raw source & timestamp. Open `pulse.json` schema + stateless `/mcp` endpoint (complementary to `hk-spatial-mcp`).
+6. **Evidence-First Correlation + Open Civic API / MCP:** Zero runtime LLM calls. Deterministic spatial alerts cite every raw source & timestamp. Open `pulse.json` schema + stateless `/mcp` endpoint (complementary to a separate CSDI catalogue project).
 7. **Built to Survive Typhoon Days (\$0/mo):** Consolidated 1-min `pulse.json` in Cloudflare R2 CDN eliminates the cold-load Worker request ceiling, scaling smoothly to 1M+ visits/day.
 
 ## Keyboard Shortcuts

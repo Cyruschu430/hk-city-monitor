@@ -2,7 +2,7 @@
 
 HK City Monitor 2.0 publishes a zero-key, CORS-open consolidated snapshot (**`pulse.json`**) and a stateless **Model Context Protocol (`/mcp`)** endpoint. Every reading preserves its publisher's own observation timestamp and canonical URL.
 
-For Hong Kong's **1,154 static CSDI spatial datasets**, use the companion project [hk-spatial-mcp](https://github.com/Cyruschu430/hk-spatial-mcp).
+Static CSDI catalogue layers are outside the scope of this API; the snapshot below covers the live feeds only.
 
 ## 1. Endpoints
 

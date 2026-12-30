@@ -25,7 +25,7 @@ import { browserExe } from "./browser.mjs";
 const firstArg = process.argv[2];
 const BASE = (firstArg && !firstArg.startsWith("--"))
   ? firstArg
-  : (process.env.BASE ?? (process.env.HKCM_URL ?? process.env.BASE ?? "http://localhost:4173/"));
+  : (process.env.BASE ?? (process.env.HKCM_URL ?? process.env.BASE ?? "http://localhost:4173/dashboard"));
 const exe = browserExe();
 
 const browser = await chromium.launch({ executablePath: exe, headless: true });

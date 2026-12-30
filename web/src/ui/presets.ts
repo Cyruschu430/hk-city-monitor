@@ -101,10 +101,10 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
       st.engine === "cesium" ? (tc ? "3D 實景 · 開" : "3D Twin ON") : tc ? "3D 實景" : "3D Twin",
     );
 
-    const LENS_CYCLE: MeshMode[] = ["building", "tilemodel", "thermal", "tactical"];
+    const LENS_CYCLE: MeshMode[] = ["tilemodel", "building", "thermal", "tactical"];
     const LENS_LABELS: Record<MeshMode, { tc: string; en: string }> = {
-      building: { tc: "數碼天際", en: "Cyber 3D" },
-      tilemodel: { tc: "實景日照", en: "Solar 3D" },
+      tilemodel: { tc: "實景底圖", en: "Photorealistic" },
+      building: { tc: "賽博濾鏡", en: "Cyberpunk" },
       thermal: { tc: "微氣候熱力", en: "Thermal" },
       tactical: { tc: "戰術夜視", en: "Tactical" },
     };
@@ -114,11 +114,11 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
         ? h(
             "button",
             {
-              class: `v2-pill${st.meshMode === "thermal" ? " is-thermal" : st.meshMode === "tactical" ? " is-tactical" : ""}`,
+              class: `v2-pill${st.meshMode === "building" ? " is-on" : st.meshMode === "thermal" ? " is-thermal" : st.meshMode === "tactical" ? " is-tactical" : ""}`,
               type: "button",
               title: tc
-                ? "切換 3D 視角光學：數碼天際 → 實景日照 → 微氣候熱力 → 戰術夜視"
-                : "Cycle 3D visual mode: Cyber 3D → Solar 3D → HKO Thermal → Tactical",
+                ? "預設為高清實景底圖；點擊可按需切換濾鏡：實景底圖 → 賽博濾鏡 → 微氣候熱力 → 戰術夜視"
+                : "Default photorealistic basemap; click to apply optional filter: Photorealistic → Cyberpunk → Thermal → Tactical",
               onclick: () => deps.onMesh(nextLens),
             },
             tc ? LENS_LABELS[st.meshMode].tc : LENS_LABELS[st.meshMode].en,

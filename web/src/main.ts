@@ -1082,7 +1082,20 @@ async function boot(): Promise<void> {
   });
 
   // --- go ---------------------------------------------------------------------
-  activateMode("overview", false);
+  const modeFromLocation = (): string | null => {
+    const fromHash = location.hash.replace(/^#\/?/, "").split(/[?&]/)[0]?.trim() ?? "";
+    const fromQuery = new URLSearchParams(location.search).get("mode")?.trim() ?? "";
+    const candidate = fromHash || fromQuery;
+    if (!candidate) return null;
+    if (candidate === "overview") return "overview";
+    return registry.verticals.some((v) => v.id === candidate) ? candidate : null;
+  };
+  const initialMode = modeFromLocation();
+  activateMode(initialMode ?? "overview", initialMode !== null && initialMode !== "overview");
+  window.addEventListener("hashchange", () => {
+    const next = modeFromLocation();
+    if (next && next !== currentMode) activateMode(next, true);
+  });
   // Paint the hidden state from storage: without this a reload shows the hidden
   // panels gone and no restore chip, which makes hiding a one-way door.
   paintRestore(engine.hiddenIds());

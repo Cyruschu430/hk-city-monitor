@@ -262,15 +262,17 @@ export async function addHkWater(viewer: Cesium.Viewer): Promise<HkWaterHandle |
       /* shoreline glow is decorative */
     }
 
+    let lastMode: MeshMode = "tilemodel";
     const setMode = (mode: MeshMode) => {
+      lastMode = mode;
       if (mode === "tilemodel") {
-        // Photorealistic daytime turquoise-navy Victoria Harbour
-        material.uniforms.uDeep = new Cesium.Color(0.03, 0.11, 0.2, 1.0);
-        material.uniforms.uShallow = new Cesium.Color(0.08, 0.28, 0.36, 1.0);
-        material.uniforms.uSky = new Cesium.Color(0.32, 0.54, 0.78, 1.0);
-        material.uniforms.uSunColor = new Cesium.Color(1.0, 0.96, 0.85, 1.0);
-        material.uniforms.uFoamAmount = 0.6;
-        material.uniforms.uAlpha = 0.82;
+        // Clear, natural photorealistic daytime Victoria Harbour & HK coastal waters
+        material.uniforms.uDeep = new Cesium.Color(0.05, 0.22, 0.36, 1.0);
+        material.uniforms.uShallow = new Cesium.Color(0.11, 0.42, 0.52, 1.0);
+        material.uniforms.uSky = new Cesium.Color(0.46, 0.68, 0.88, 1.0);
+        material.uniforms.uSunColor = new Cesium.Color(1.0, 0.98, 0.92, 1.0);
+        material.uniforms.uFoamAmount = 0.42;
+        material.uniforms.uAlpha = 0.54;
         shoreDs.show = false;
       } else if (mode === "tactical") {
         material.uniforms.uDeep = new Cesium.Color(0.006, 0.028, 0.024, 1.0);
@@ -295,7 +297,7 @@ export async function addHkWater(viewer: Cesium.Viewer): Promise<HkWaterHandle |
       setMode,
       setVisible(show: boolean) {
         primitive.show = show;
-        shoreDs.show = show;
+        shoreDs.show = show && lastMode !== "tilemodel";
       },
       dispose() {
         stopPreRender();

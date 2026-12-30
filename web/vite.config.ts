@@ -18,16 +18,51 @@ function copyCesiumAssets() {
   };
 }
 
+/** Keep `/dashboard` and `/dashboard/` resolving cleanly in dev & preview (matching Cloudflare Pages). */
+function dashboardCleanUrl() {
+  const middleware = (req: { url?: string }, res: { statusCode: number; setHeader(k: string, v: string): void; end(): void }, next: () => void) => {
+    const raw = req.url ?? "";
+    const qIdx = raw.indexOf("?");
+    const pathname = qIdx >= 0 ? raw.slice(0, qIdx) : raw;
+    const search = qIdx >= 0 ? raw.slice(qIdx) : "";
+    if (pathname === "/dashboard/") {
+      res.statusCode = 308;
+      res.setHeader("Location", `/dashboard${search}`);
+      res.end();
+      return;
+    }
+    if (pathname === "/dashboard") {
+      req.url = `/dashboard.html${search}`;
+    }
+    next();
+  };
+  return {
+    name: "hkcm-dashboard-clean-url",
+    configureServer(server: { middlewares: { use(fn: typeof middleware): void } }) {
+      server.middlewares.use(middleware);
+    },
+    configurePreviewServer(server: { middlewares: { use(fn: typeof middleware): void } }) {
+      server.middlewares.use(middleware);
+    },
+  };
+}
+
 // base "./" — the bundle deploys by copying dist/* under an existing site root
 // (e.g. /hkmonitor/), so asset URLs must stay relative.
 export default defineConfig({
   base: "./",
-  plugins: [copyCesiumAssets()],
+  plugins: [copyCesiumAssets(), dashboardCleanUrl()],
   build: {
     target: "es2022",
     // CesiumJS and deck.gl are only reachable through dynamic imports behind the
     // 3D Twin toggle; they never ship on first paint.
     chunkSizeWarningLimit: 1200,
+    rollupOptions: {
+      input: {
+        index: resolve("index.html"),
+        dashboard: resolve("dashboard.html"),
+      },
+    },
   },
 });
 

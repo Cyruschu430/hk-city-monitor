@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>Border Crossing Mode (口岸模式) — HK City Monitor</title>
+<meta name="description" content="How long is the queue at the control point right now? Live Hong Kong border crossing mode view combining official open-data panels and map layers on HK City Monitor." />
+<link rel="canonical" href="https://hkcm.cyruschu.com/modes/border/" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2305070d'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%2322d3ee' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%2322d3ee'/%3E%3C/svg%3E" />
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<meta name="theme-color" content="#05070d" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="HK City Monitor" />
+<meta property="og:url" content="https://hkcm.cyruschu.com/modes/border/" />
+<meta property="og:title" content="Border Crossing Mode (口岸模式) — HK City Monitor" />
+<meta property="og:description" content="How long is the queue at the control point right now? Live Hong Kong border crossing mode view combining official open-data panels and map layers on HK City Monitor." />
+<meta property="og:image" content="https://hkcm.cyruschu.com/og-image.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:locale" content="en_HK" />
+<meta property="og:locale:alternate" content="zh_HK" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Border Crossing Mode (口岸模式) — HK City Monitor" />
+<meta name="twitter:description" content="How long is the queue at the control point right now? Live Hong Kong border crossing mode view combining official open-data panels and map layers on HK City Monitor." />
+<meta name="twitter:image" content="https://hkcm.cyruschu.com/og-image.png" />
+<link rel="stylesheet" href="/landing.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand-link" href="/">
+    <img class="brand-icon" src="/icon-192.png" alt="" width="24" height="24" />
+    <span class="brand-name">HK CITY MONITOR</span>
+    <span class="brand-sub">香港城市監察</span>
+  </a>
+  <nav class="topnav" aria-label="Primary">
+    <a class="nav-link" href="/sources/"><span class="t-en">Sources</span><span class="t-tc">數據來源</span></a>
+    <a class="nav-link" href="/about/"><span class="t-en">About</span><span class="t-tc">關於</span></a>
+    <div class="lang-switch" role="group" aria-label="Language">
+      <button type="button" data-set-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-set-lang="tc" aria-pressed="false">繁中</button>
+    </div>
+    <a class="nav-cta" href="/dashboard"><span class="t-en">Live Map</span><span class="t-tc">即時地圖</span></a>
+  </nav>
+</header>
+<main>
+  <div class="wrap hero">
+    <p class="crumb"><a href="/"><span class="t-en">Home</span><span class="t-tc">首頁</span></a> / <span><span class="t-en">Modes</span><span class="t-tc">情境模式</span></span> / <span><span class="t-en">Border Crossing Mode</span><span class="t-tc">口岸模式</span></span></p>
+    <p class="eyebrow"><span class="t-en">Border Crossing Mode</span><span class="t-tc">口岸模式</span></p>
+    <h1><span class="t-en">How long is the queue at the control point right now?</span><span class="t-tc t-tc-block">各出入境管制站現時輪候時間為多久？</span></h1>
+    <p class="lede"><span class="t-en">Border Crossing Mode arranges the Hong Kong live map around the specific panels, map layers and official feeds needed to answer this question.</span><span class="t-tc t-tc-block">「口岸模式」圍繞上述問題，於香港實時地圖預先編排所需的資訊面板、地圖圖層與官方開放數據來源。</span></p>
+    <div class="actions">
+      <a class="btn btn-primary" href="/dashboard#border"><span class="t-en">Open this mode live</span><span class="t-tc">即時開啟此模式</span></a>
+      <a class="btn btn-ghost" href="/sources/"><span class="t-en">Full source catalogue</span><span class="t-tc">完整數據來源目錄</span></a>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <section aria-labelledby="panels-heading">
+      <p class="sec-label"><span class="t-en">Included Panels</span><span class="t-tc">包含面板</span></p>
+      <h2 id="panels-heading"><span class="t-en">Panels shown in Border Crossing Mode (4)</span><span class="t-tc">口岸模式顯示的面板（共 4 項）</span></h2>
+      <ul class="item-list">
+        <li>
+          <span class="item-main"><span class="t-en">City brief</span><span class="t-tc">城市簡報</span></span>
+          <span class="item-meta"><span class="t-en">Twice daily (08:00 / 20:00) - a free model reading published data back</span><span class="t-tc">一日兩次（08:00 / 20:00）由免費模型覆述已發佈數據</span> · <a href="/sources/#ai_brief">ai_brief</a></span>
+        </li>
+        <li>
+          <span class="item-main"><span class="t-en">Control Point Queue Times</span><span class="t-tc">管制站輪候時間</span></span>
+          <span class="item-meta"><span class="t-en">Every 15 minutes</span><span class="t-tc">每 15 分鐘</span> · <a href="/sources/#immd_cp_queue">immd_cp_queue</a></span>
+        </li>
+        <li>
+          <span class="item-main"><span class="t-en">Cross-boundary Ferry Services</span><span class="t-tc">跨境渡輪班次</span></span>
+          <span class="item-meta"><span class="t-en">Every 5 minutes</span><span class="t-tc">每 5 分鐘</span> · <a href="/sources/#mardep_crossboundary_ferry">mardep_crossboundary_ferry</a></span>
+        </li>
+        <li>
+          <span class="item-main"><span class="t-en">Special Traffic News</span><span class="t-tc">特別交通消息</span></span>
+          <span class="item-meta"><span class="t-en">Real-time</span><span class="t-tc">即時</span> · <a href="/sources/#td_specialtrafficnews">td_specialtrafficnews</a></span>
+        </li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="layers-heading">
+      <p class="sec-label"><span class="t-en">Map Layers</span><span class="t-tc">地圖圖層</span></p>
+      <h2 id="layers-heading"><span class="t-en">Map layers shown in Border Crossing Mode (2)</span><span class="t-tc">口岸模式顯示的地圖圖層（共 2 項）</span></h2>
+      <ul class="item-list">
+        <li>
+          <span class="item-main"><span class="t-en">Immigration Control Points</span><span class="t-tc">出入境管制站</span></span>
+          <span class="item-meta"><span class="t-en">Control-point POIs</span><span class="t-tc">管制站地點</span> · <a href="/sources/#immd_cp_queue">immd_cp_queue</a></span>
+        </li>
+        <li>
+          <span class="item-main"><span class="t-en">Traffic Cameras</span><span class="t-tc">交通快拍相機</span></span>
+          <span class="item-meta"><span class="t-en">Point markers</span><span class="t-tc">點位標記</span> · <a href="/sources/#td_camera_list">td_camera_list</a></span>
+        </li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="sources-heading">
+      <p class="sec-label"><span class="t-en">Data Sources</span><span class="t-tc">數據來源</span></p>
+      <h2 id="sources-heading"><span class="t-en">Data sources feeding Border Crossing Mode (5)</span><span class="t-tc">驅動口岸模式的數據來源（共 5 項）</span></h2>
+      <p><span class="t-en">Every reading in this mode traces back to one of the public sources below. Select any source id to inspect its full licence, cadence and endpoint in the source catalogue.</span><span class="t-tc t-tc-block">此模式內的每項讀數均可溯源至下列公開資料源。點擊任何資料源編號，即可於數據來源目錄查閱其授權條款、更新頻率及端點。</span></p>
+      <ul class="item-list">
+        <li>
+          <div>
+            <a class="src-id" href="/sources/#ai_brief">ai_brief</a>
+            <div class="item-main"><span class="t-en">City brief (AI summary of open data)</span><span class="t-tc">城市簡報（AI 整理開放數據）</span></div>
+          </div>
+          <span class="item-meta"><span class="t-en">HK City Monitor (Scheduled Brief)</span><span class="t-tc">香港城市監察（定時簡報）</span> · 2x daily (08:00, 20:00 HKT) — .github/workflows/ai-brief.yml</span>
+        </li>
+        <li>
+          <div>
+            <a class="src-id" href="/sources/#immd_cp_queue">immd_cp_queue</a>
+            <div class="item-main"><span class="t-en">ImmD Land Control Point Queue Times (official, 15 min)</span><span class="t-tc">入境處 陸路管制站輪候時間（官方 15 分鐘）</span></div>
+          </div>
+          <span class="item-meta"><span class="t-en">Immigration Department</span><span class="t-tc">入境事務處</span> · 15 minutes</span>
+        </li>
+        <li>
+          <div>
+            <a class="src-id" href="/sources/#mardep_crossboundary_ferry">mardep_crossboundary_ferry</a>
+            <div class="item-main"><span class="t-en">Marine Department Cross-boundary Ferry Arrivals / Departures (5 min)</span><span class="t-tc">海事處 跨境渡輪到港／離港（5 分鐘）</span></div>
+          </div>
+          <span class="item-meta"><span class="t-en">Marine Department</span><span class="t-tc">海事處</span> · 5 minutes</span>
+        </li>
+        <li>
+          <div>
+            <a class="src-id" href="/sources/#td_camera_list">td_camera_list</a>
+            <div class="item-main"><span class="t-en">TD Traffic Camera Locations</span><span class="t-tc">運輸署 交通快拍攝影機位置</span></div>
+          </div>
+          <span class="item-meta"><span class="t-en">Transport Department</span><span class="t-tc">運輸署</span> · irregular</span>
+        </li>
+        <li>
+          <div>
+            <a class="src-id" href="/sources/#td_specialtrafficnews">td_specialtrafficnews</a>
+            <div class="item-main"><span class="t-en">TD Special Traffic News</span><span class="t-tc">運輸署 特別交通消息</span></div>
+          </div>
+          <span class="item-meta"><span class="t-en">Transport Department</span><span class="t-tc">運輸署</span> · as issued</span>
+        </li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="other-modes-heading">
+      <p class="sec-label"><span class="t-en">All Scenario Modes</span><span class="t-tc">全部情境模式</span></p>
+      <h2 id="other-modes-heading"><span class="t-en">Explore other modes</span><span class="t-tc">瀏覽其他情境模式</span></h2>
+      <nav class="pill-nav" aria-label="Scenario modes">
+        <a class="pill-link" href="/modes/typhoon/"><span class="t-en">Typhoon Mode</span><span class="t-tc">颱風模式</span></a>
+        <a class="pill-link" href="/modes/border/" aria-current="page"><span class="t-en">Border Crossing Mode</span><span class="t-tc">口岸模式</span></a>
+        <a class="pill-link" href="/modes/water_supply/"><span class="t-en">Water Suspension Mode</span><span class="t-tc">停水模式</span></a>
+        <a class="pill-link" href="/modes/weather/"><span class="t-en">Weather Mode</span><span class="t-tc">天氣模式</span></a>
+        <a class="pill-link" href="/modes/traffic/"><span class="t-en">Traffic Mode</span><span class="t-tc">交通模式</span></a>
+        <a class="pill-link" href="/modes/drone/"><span class="t-en">Drone Mode</span><span class="t-tc">無人機模式</span></a>
+        <a class="pill-link" href="/modes/freight/"><span class="t-en">Freight Mode</span><span class="t-tc">貨運模式</span></a>
+        <a class="pill-link" href="/modes/health/"><span class="t-en">Health Mode</span><span class="t-tc">醫療模式</span></a>
+        <a class="pill-link" href="/modes/civic/"><span class="t-en">Civic Mode</span><span class="t-tc">民生模式</span></a>
+        <a class="pill-link" href="/modes/live/"><span class="t-en">Live Mode</span><span class="t-tc">直擊模式</span></a>
+      </nav>
+    </section>
+  </div>
+</main>
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <h3><span class="t-en">HK City Monitor</span><span class="t-tc">香港城市監察</span></h3>
+        <p><span class="t-en">An independent open-source situational-awareness dashboard for Hong Kong, licensed under AGPL-3.0-only.</span><span class="t-tc t-tc-block">獨立開源香港實時情況儀表板，原始碼採用 AGPL-3.0-only 授權條款。</span></p>
+        <p><span class="t-en">Not affiliated with, endorsed by, or part of the Government of the Hong Kong Special Administrative Region.</span><span class="t-tc t-tc-block">本項目並非官方系統，與香港特別行政區政府並無任何從屬、合作或認可關係。</span></p>
+      </div>
+      <div>
+        <h3><span class="t-en">Explore</span><span class="t-tc">瀏覽</span></h3>
+        <ul class="foot-links">
+          <li><a href="/dashboard"><span class="t-en">Open the live map (/dashboard)</span><span class="t-tc">開啟即時地圖（/dashboard）</span></a></li>
+          <li><a href="/sources/"><span class="t-en">Source catalogue (/sources/)</span><span class="t-tc">公開數據來源目錄（/sources/）</span></a></li>
+          <li><a href="/about/"><span class="t-en">About &amp;amp; principles (/about/)</span><span class="t-tc">關於與工程原則（/about/）</span></a></li>
+          <li><a href="/guide.html"><span class="t-en">User guide</span><span class="t-tc">使用指南</span></a></li>
+        </ul>
+      </div>
+      <div>
+        <h3><span class="t-en">Licensing &amp;amp; Attribution</span><span class="t-tc">授權與鳴謝</span></h3>
+        <ul class="foot-links">
+          <li><a href="https://github.com/Cyruschu430/hk-city-monitor/blob/master/LICENSE" rel="noopener">AGPL-3.0-only (LICENSE)</a></li>
+          <li><a href="https://github.com/Cyruschu430/hk-city-monitor/blob/master/ATTRIBUTION.md" rel="noopener"><span class="t-en">Publisher attribution (ATTRIBUTION.md)</span><span class="t-tc">發佈機構鳴謝清單（ATTRIBUTION.md）</span></a></li>
+          <li><a href="https://github.com/Cyruschu430/hk-city-monitor" rel="noopener">GitHub · Cyruschu430/hk-city-monitor</a></li>
+          <li><a href="/llms.txt">llms.txt</a> · <a href="/index.md">index.md</a> · <a href="/sitemap.xml">sitemap.xml</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-meta">
+      <span>AGPL-3.0-only</span>
+      <span>Powered by Esri (World Basemap &amp; Imagery)</span>
+      <span><span class="t-en">Map &amp;amp; 3D data from Lands Department (LandsD)</span><span class="t-tc">地圖及三維數據由地政總署提供</span></span>
+      <span><span class="t-en">Not affiliated with the HKSAR Government</span><span class="t-tc">非香港特別行政區政府系統</span></span>
+    </div>
+  </div>
+</footer>
+<script src="/landing.js" defer></script>
+</body>
+</html>

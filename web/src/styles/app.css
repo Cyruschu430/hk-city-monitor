@@ -15,6 +15,10 @@ a:hover{color:var(--cyan)}
 #ticker{flex:0 0 26px;border-bottom:1px solid var(--hairline);background:rgba(10,16,26,.92);
   display:flex;overflow:hidden;z-index:25}
 #ticker[hidden]{display:none}
+/* embed=1: map-only view for iframes; all chrome off, map takes the full width. */
+html[data-embed] #statusbar,html[data-embed] #ticker,html[data-embed] #panelCol,html[data-embed] .app-foot{display:none}
+html[data-embed] #layout{grid-template-columns:1fr}
+html[data-embed] #mapWrap{grid-column:1}
 .ticker-frame{display:flex;align-items:center;gap:0;width:100%}
 .ticker-tag{flex:0 0 auto;margin:0 10px 0 10px;padding:3px 9px;border-radius:var(--radius-pill);
   background:var(--alert-fill);color:#fff;font-size:11px;font-weight:600;letter-spacing:.12em}

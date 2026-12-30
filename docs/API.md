@@ -4,6 +4,8 @@ HK City Monitor 2.0 publishes a zero-key, CORS-open consolidated snapshot (**`pu
 
 Static CSDI catalogue layers are outside the scope of this API; the snapshot below covers the live feeds only.
 
+Embed the map without the dashboard chrome with `/dashboard?embed=1` (header, ticker and side panels hidden; layers still selectable by URL, e.g. `&layers=flood_risk`).
+
 ## 1. Endpoints
 
 | Endpoint | Description | Cache / Cost |

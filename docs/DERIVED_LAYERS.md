@@ -4,7 +4,7 @@ Rule for every derived layer: the output is labelled **推算 / Estimated** and 
 computed from (id, timestamp, method). It may never be presented as an official forecast or reading.
 Deterministic only — no LLM in the computation path.
 
-## D1. Flood risk — rain nowcast × DSD blackspots / low-lying areas
+## D1. Flood risk — rain nowcast × DSD blackspots / low-lying areas — **implemented (PR #12)**
 
 Inputs
 - HKO `hko_rain_nowcast` — `https://data.weather.gov.hk/weatherAPI/hko_data/F3/Gridded_rainfall_nowcast.csv` (every 12 min, already in registry)
@@ -54,7 +54,7 @@ Acceptance
 - With a synthetic roadworks feature and a synthetic speed drop the event is produced; with no
   roadworks nothing is produced (no false "closure").
 
-## D4. Typhoon scenario panel — assembly, no new feed
+## D4. Typhoon scenario panel — assembly, no new feed — **implemented (PR #13)**
 
 Inputs: `hko_warnsum`, `hko_swt`, DSD coastal low-lying (D1), MD Typhoon Shelters (`hk-md-hydro-typhoon-shelters`, static), `sunferry_eta` / `hkkf_eta`, `hkia_flights`, `ha_ae_waiting`.
 Output: one "颱風" mode section that lists, by district: warnings, low-lying spots at risk, nearest
@@ -73,7 +73,7 @@ Method: IDW interpolation onto a coarse grid, `estimated:true`, station count sh
 
 ## Status
 
-- D3 shipped (PR #9).
-- D1, D2, D4, D5, D6 are candidates; each ships as its own PR through the registries.
+- D1 shipped (PR #12), D3 shipped (PR #9), D4 shipped (PR #13).
+- D2, D5, D6 are candidates; each ships as its own PR through the registries.
 - Every new source must also be added to `sources.json` (licence, cadence, attribution) and `ATTRIBUTION.md` must be regenerated with `scripts/apply_licenses.py`.
 - After any change to `sources.json`, `data/panels.json` or `data/layers.json`, run `node scripts/build_landing.mjs` and commit the regenerated public pages so `scripts/check_doc_counts.py` stays green.

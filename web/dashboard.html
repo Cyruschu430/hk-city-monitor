@@ -25,6 +25,7 @@
    light-theme user sees a black flash on every load. Four lines here remove
    that; src/lib/theme.ts reads the same key and re-applies it once the app is
    up (belt and braces, and it keeps the OS listener in one place). */
+try{if(new URLSearchParams(location.search).get("embed")==="1")document.documentElement.dataset.embed="1";}catch(e){}
 try{var t=localStorage.getItem("hkcm.theme")||"system";
 document.documentElement.dataset.theme=(t==="light"||(t==="system"&&!matchMedia("(prefers-color-scheme: dark)").matches))?"light":"dark";}catch(e){}
 </script>

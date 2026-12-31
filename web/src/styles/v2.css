@@ -255,14 +255,16 @@ body[data-engine="cesium"] .landsd-badge {
   display: flex;
   align-items: center;
   gap: 7px;
+  color: var(--map-face);
+  font-size: 11px;
+}
+#v2Timeline.is-expanded {
   padding: 3px 9px;
-  width: clamp(240px, 26vw, 420px);
+  width: clamp(320px, 32vw, 520px);
   border-radius: var(--radius-pill);
   border: 1px solid var(--map-face-line);
   background: var(--map-face-bg);
   backdrop-filter: var(--glass);
-  color: var(--map-face);
-  font-size: 11px;
 }
 .tl-btn {
   width: 24px;
@@ -291,6 +293,9 @@ body[data-engine="cesium"] .landsd-badge {
   font-weight: 600;
   color: var(--ok);
   white-space: nowrap;
+}
+#v2Timeline.is-expanded .tl-badge {
+  cursor: pointer;
 }
 .tl-badge[data-mode="past"] {
   color: var(--amber);

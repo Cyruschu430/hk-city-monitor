@@ -14,6 +14,7 @@
 import ROAD_SEGMENTS from "./roadSegments.generated.js";
 import FLOOD_SITES from "./floodSites.generated.js";
 import SLOPE_GRID from "./slopeGrid.generated.js";
+import HKO_STATIONS from "./hkoStations.generated.js";
 import {
   buildRoadEvents,
   extractRoadworksObservedAt,
@@ -26,6 +27,11 @@ import {
   shouldRecomputeFloodRisk,
 } from "./floodRisk.js";
 import { buildSlopeRisk } from "./slopeRisk.js";
+import {
+  buildMicroclimateHotspots,
+  parse1MinTempCsv,
+  parseHeatIndexCsv,
+} from "./microclimate.js";
 
 export const PULSE_SCHEMA_VERSION = 2;
 
@@ -121,6 +127,20 @@ export const PULSE_FEEDS = [
     publisher: { tc: "運輸署／路政署", en: "Transport Department / Highways Department" },
     url: "https://resource.data.one.gov.hk/td/roadworks-location/get_all_the_roadworks.geojson",
   },
+  {
+    id: "hko_1min_temperature",
+    group: "weather",
+    format: "text",
+    publisher: { tc: "香港天文台", en: "Hong Kong Observatory" },
+    url: "https://data.weather.gov.hk/weatherAPI/hko_data/regional-weather/latest_1min_temperature.csv",
+  },
+  {
+    id: "hko_heat_index",
+    group: "weather",
+    format: "text",
+    publisher: { tc: "香港天文台", en: "Hong Kong Observatory" },
+    url: "https://data.weather.gov.hk/weatherAPI/hko_data/regional-weather/recent10_10min_hkhi.csv",
+  },
 ];
 
 const UA = "hk-city-monitor/2.0 (+https://github.com/Cyruschu430/hk-city-monitor)";
@@ -137,6 +157,8 @@ function extractObserved(id, data) {
   if (id === "td_roadworks" && typeof data === "object") return extractRoadworksObservedAt(data);
   if (id === "td_detector_avg_speed" && typeof data === "string") return parseIrnSpeedXml(data).observedAt;
   if (id === "td_specialtrafficnews" && typeof data === "string") return parseSpecialTrafficMessages(data).observedAt;
+  if (id === "hko_1min_temperature" && typeof data === "string") return parse1MinTempCsv(data).observedAt;
+  if (id === "hko_heat_index" && typeof data === "string") return parseHeatIndexCsv(data).observedAt;
   return null;
 }
 
@@ -230,6 +252,15 @@ export async function buildPulse(fetchImpl = fetch, timeoutMs = 8000, options = 
     nowIso: generatedAt,
   });
 
+  const microclimate = buildMicroclimateHotspots({
+    stations: options.hkoStations ?? HKO_STATIONS,
+    tempCsv: typeof feeds.hko_1min_temperature?.data === "string" ? feeds.hko_1min_temperature.data : "",
+    heatIndexCsv: typeof feeds.hko_heat_index?.data === "string" ? feeds.hko_heat_index.data : "",
+    rhrread: feeds.hko_rhrread?.data ?? null,
+    rhrreadObservedAt: feeds.hko_rhrread?.observedAt ?? null,
+    nowIso: generatedAt,
+  });
+
   return {
     v: PULSE_SCHEMA_VERSION,
     generatedAt,
@@ -241,6 +272,7 @@ export async function buildPulse(fetchImpl = fetch, timeoutMs = 8000, options = 
       road_events: roadEvents,
       flood_risk: floodRisk,
       slope_risk: slopeRisk,
+      microclimate,
     },
     attribution:
       "Hong Kong public open data (HKO, DSD, CEDD, TD, HyD, HA, ImmD, EPD) · Not affiliated with the HKSAR Government.",

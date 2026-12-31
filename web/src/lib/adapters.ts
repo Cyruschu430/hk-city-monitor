@@ -52,6 +52,11 @@ import {
   type DevbKeCarparkRaw,
   type OgcioVacancyEntryRaw,
 } from "./parkingFinder.ts";
+import {
+  buildMicroclimateHotspots,
+  type HkoStationsFile,
+  type MicroclimateCollection,
+} from "./microclimate.ts";
 
 let _busRoadSnapperPromise: Promise<RoadSnapper> | null = null;
 function loadBusRoadSnapper(): Promise<RoadSnapper> {
@@ -2271,6 +2276,140 @@ const ADAPTERS: Record<string, Adapter> = {
         columns: tc ? ["停車場 / EV", "距離", "空位", "發佈時間"] : ["Carpark / EV", "Dist", "Vacancy", "Reported"],
         rows,
       },
+      observedAt,
+    };
+  },
+
+  async hko_1min_temperature(src, _panel, ctx) {
+    // D6 Microclimate Hotspots: IDW grid from HKO 1-minute mean air temperature (~39 stations)
+    // and HKO 10-minute Hong Kong Heat Index (~10 stations), falling back cleanly to live
+    // hko_rhrread station temperatures when running without a Worker proxy.
+    const pulse = getCachedPulse();
+    let mc: MicroclimateCollection | null = pulse?.derived?.microclimate ?? null;
+
+    if (!mc && hasWorker()) {
+      try {
+        const res = await fetch(`${WORKER_BASE}/derived/microclimate.geojson`, { signal: AbortSignal.timeout(8_000) });
+        if (res.ok) {
+          const parsed = (await res.json()) as MicroclimateCollection;
+          if (parsed && parsed.type === "FeatureCollection") mc = parsed;
+        }
+      } catch {
+        /* fall through to deterministic local build */
+      }
+    }
+
+    if (!mc) {
+      let stationsFile: HkoStationsFile | null = null;
+      try {
+        stationsFile = (await (await fetchDataFile("data/hko_stations.json")).json()) as HkoStationsFile;
+      } catch {
+        stationsFile = null;
+      }
+
+      let tempCsv = "";
+      let heatIndexCsv = "";
+      if (hasWorker()) {
+        const heatSrc = ctx.registry.byId.get("hko_heat_index");
+        const [tRes, hRes] = await Promise.allSettled([
+          get(src).then(text),
+          heatSrc ? get(heatSrc).then(text) : Promise.resolve(""),
+        ]);
+        if (tRes.status === "fulfilled") tempCsv = tRes.value;
+        if (hRes.status === "fulfilled") heatIndexCsv = hRes.value;
+      }
+
+      let rhrread: Record<string, unknown> | null = (pulse?.feeds?.["hko_rhrread"]?.data as Record<string, unknown>) ?? null;
+      let rhrreadObs: string | null = pulse?.feeds?.["hko_rhrread"]?.observedAt ?? null;
+      if (!tempCsv && !rhrread) {
+        const rhrSrc = ctx.registry.byId.get("hko_rhrread");
+        if (rhrSrc) {
+          try {
+            rhrread = (await json(await get(rhrSrc))) as Record<string, unknown>;
+            rhrreadObs = String(rhrread?.["updateTime"] ?? "") || null;
+          } catch {
+            rhrread = null;
+          }
+        }
+      }
+
+      mc = buildMicroclimateHotspots({
+        stations: stationsFile,
+        tempCsv,
+        heatIndexCsv,
+        rhrread: rhrread as NonNullable<Parameters<typeof buildMicroclimateHotspots>[0]>["rhrread"],
+        rhrreadObservedAt: rhrreadObs,
+        nowIso: new Date().toISOString(),
+      });
+    }
+
+    const tc = lang() === "tc";
+    const badge = tc ? "推算" : "Estimated";
+    const fmtStamp = (iso: string | null | undefined): string => {
+      if (!iso) return tc ? "無時間" : "n/a";
+      const d = new Date(iso);
+      if (!Number.isFinite(d.getTime())) return iso;
+      const hkt = new Date(d.getTime() + 8 * 3600_000);
+      const pad = (n: number) => String(n).padStart(2, "0");
+      return `${hkt.getUTCFullYear()}-${pad(hkt.getUTCMonth() + 1)}-${pad(hkt.getUTCDate())} ${pad(hkt.getUTCHours())}:${pad(hkt.getUTCMinutes())}`;
+    };
+
+    const tempInput = mc.inputs.find((i) => i.id === "hko_1min_temperature" || i.id === "hko_rhrread");
+    const heatInput = mc.inputs.find((i) => i.id === "hko_heat_index");
+    const tempTs = fmtStamp(tempInput?.observedAt);
+    const compTs = fmtStamp(mc.computed_at);
+
+    const legendStr = mc.legend.map((b) => (tc ? b.tc : b.en)).join(" · ");
+    const stations = Array.isArray(mc.stations) ? mc.stations : [];
+    const hottest = mc.summary.hottest_station;
+    const coolest = mc.summary.coolest_station;
+
+    const items =
+      mc.station_count === 0
+        ? []
+        : [
+            {
+              title: tc
+                ? `[${badge}] IDW 格網（${mc.station_count} 站 · ${mc.summary.cell_count} 格）· ${mc.summary.min_temp_c?.toFixed(1)}–${mc.summary.max_temp_c?.toFixed(1)}°C${mc.summary.max_heat_index !== null ? ` · 暑熱最高 ${mc.summary.max_heat_index.toFixed(1)}` : ""}`
+                : `[${badge}] IDW grid (${mc.station_count} stations · ${mc.summary.cell_count} cells) · ${mc.summary.min_temp_c?.toFixed(1)}–${mc.summary.max_temp_c?.toFixed(1)}°C${mc.summary.max_heat_index !== null ? ` · Max HKHI ${mc.summary.max_heat_index.toFixed(1)}` : ""}`,
+              sub: tc
+                ? `圖例：${legendStr} · 輸入：${tempInput?.id ?? "hko"} ${tempTs}${heatInput ? ` · HKHI ${fmtStamp(heatInput.observedAt)}` : ""} · 計算 ${compTs}`
+                : `Legend: ${legendStr} · Inputs: ${tempInput?.id ?? "hko"} ${tempTs}${heatInput ? ` · HKHI ${fmtStamp(heatInput.observedAt)}` : ""} · Computed ${compTs}`,
+              time: tempTs,
+              ok: (mc.summary.max_temp_c ?? 0) < 33,
+              icon: (mc.summary.max_temp_c ?? 0) >= 33 ? "warn" : "temp",
+            },
+            ...(hottest && coolest
+              ? [
+                  {
+                    title: tc
+                      ? `[${badge}] 最熱：${hottest.name_tc || hottest.name_en} ${hottest.temp_c.toFixed(1)}°C · 最涼：${coolest.name_tc || coolest.name_en} ${coolest.temp_c.toFixed(1)}°C`
+                      : `[${badge}] Warmest: ${hottest.name_en} ${hottest.temp_c.toFixed(1)}°C · Coolest: ${coolest.name_en} ${coolest.temp_c.toFixed(1)}°C`,
+                    sub: tc
+                      ? `全港 ${mc.station_count} 個實測氣象站均值 ${mc.summary.mean_temp_c?.toFixed(1) ?? "—"}°C`
+                      : `Mean across ${mc.station_count} observed stations: ${mc.summary.mean_temp_c?.toFixed(1) ?? "—"}°C`,
+                    time: tempTs,
+                    ok: hottest.temp_c < 33,
+                    icon: hottest.temp_c >= 33 ? "warn" : "temp",
+                  },
+                ]
+              : []),
+            ...stations.slice(0, 8).map((s) => ({
+              title: `${tc ? s.name_tc || s.name_en : s.name_en} · ${s.temp_c.toFixed(1)}°C`,
+              sub: tc ? `實測站（納入 ${mc!.station_count} 站 IDW 推算）` : `Observed station (input to ${mc!.station_count}-station IDW)`,
+              time: tempTs,
+              ok: s.temp_c < 33,
+              icon: s.temp_c >= 33 ? "warn" : "temp",
+            })),
+          ];
+
+    const tsRaw = tempInput?.observedAt ?? mc.computed_at;
+    const parsedTs = tsRaw ? new Date(tsRaw) : null;
+    const observedAt = parsedTs && Number.isFinite(parsedTs.getTime()) ? parsedTs : new Date(mc.computed_at);
+
+    return {
+      data: { kind: "list", items },
+      geo: { type: "FeatureCollection", features: mc.features ?? [] },
       observedAt,
     };
   },

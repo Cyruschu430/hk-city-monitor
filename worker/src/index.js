@@ -593,6 +593,31 @@ async function handleDerivedSlopeRisk(env, ctx) {
   });
 }
 
+async function handleDerivedMicroclimate(env, ctx) {
+  const pulse = await readOrBuildPulse(env, ctx);
+  const payload = pulse?.derived?.microclimate ?? {
+    type: "FeatureCollection",
+    estimated: true,
+    label: { tc: "推算", en: "Estimated" },
+    status: "no_stations",
+    computed_at: pulse?.generatedAt ?? new Date().toISOString(),
+    inputs: [],
+    station_count: 0,
+    heat_index_station_count: 0,
+    legend: [],
+    summary: { station_count: 0, heat_index_station_count: 0, cell_count: 0, min_temp_c: null, max_temp_c: null, mean_temp_c: null, max_heat_index: null, hottest_station: null, coolest_station: null },
+    stations: [],
+    features: [],
+  };
+  return new Response(JSON.stringify(payload), {
+    status: 200,
+    headers: corsHeaders({
+      "Content-Type": "application/geo+json; charset=utf-8",
+      "Cache-Control": "public, max-age=120",
+    }),
+  });
+}
+
 async function handleHistory(pathname, env) {
   if (!env || !env.PULSE_BUCKET) {
     return jsonError(503, "history_unconfigured", "R2 PULSE_BUCKET is not bound — 24h replay unavailable");
@@ -649,12 +674,14 @@ export default {
         return handleDerivedFloodRisk(env, ctx);
       case "/derived/slope_risk.geojson":
         return handleDerivedSlopeRisk(env, ctx);
+      case "/derived/microclimate.geojson":
+        return handleDerivedMicroclimate(env, ctx);
       case "/config/3d":
         return handleConfig3d(env);
       case "/proxy":
         return handleProxy(request, ctx);
       default:
-        return jsonError(404, "not_found", "routes: /pulse.json, /derived/road_events.geojson, /derived/flood_risk.geojson, /derived/slope_risk.geojson, /history/index.json, /mcp, /proxy?url=…, /config/3d, /health");
+        return jsonError(404, "not_found", "routes: /pulse.json, /derived/road_events.geojson, /derived/flood_risk.geojson, /derived/slope_risk.geojson, /derived/microclimate.geojson, /history/index.json, /mcp, /proxy?url=…, /config/3d, /health");
     }
   },
 

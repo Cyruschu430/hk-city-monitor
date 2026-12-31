@@ -152,6 +152,7 @@
         "rain_nowcast_map",
         "flood_risk_list",
         "slope_risk_list",
+        "microclimate_hotspots",
         "satellite_image",
         "aqhi_gauge_grid",
         "wind_status"
@@ -171,6 +172,7 @@
         "rain_nowcast_map",
         "flood_risk_list",
         "slope_risk_list",
+        "microclimate_hotspots",
         "satellite_image",
         "aqhi_gauge_grid",
         "wind_status"
@@ -343,6 +345,7 @@
         "ai_brief",
         "water_suspension_list",
         "stations_status",
+        "microclimate_hotspots",
         "aqhi_gauge_grid",
         "parking_finder",
         "carpark_vacancy_list",
@@ -362,6 +365,7 @@
         "ai_brief",
         "water_suspension_list",
         "stations_status",
+        "microclimate_hotspots",
         "aqhi_gauge_grid",
         "parking_finder",
         "carpark_vacancy_list",

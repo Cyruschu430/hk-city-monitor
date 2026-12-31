@@ -1683,6 +1683,59 @@ async function polygonLayer(map: maplibregl.Map, def: LayerDefRaw, args: LayerAr
     return;
   }
 
+  if (def.popup === "microclimate_popup") {
+    map.on("click", `${id}-fill`, (e) => {
+      const f = e.features?.[0];
+      if (!f) return;
+      const p = (f.properties ?? {}) as Record<string, unknown>;
+      const tc = lang() === "tc";
+      const fill = String(p["fill"] ?? "#f59e0b");
+      const tempC = Number(p["temp_c"]);
+      const heatIdx = p["heat_index"] !== null && p["heat_index"] !== undefined ? Number(p["heat_index"]) : null;
+      const stationCount = Number(p["station_count"] ?? 0);
+      const nearest = tc
+        ? String(p["nearest_station_tc"] || p["nearest_station_en"] || "")
+        : String(p["nearest_station_en"] || p["nearest_station_tc"] || "");
+      const nearestDist = Number(p["nearest_dist_m"] ?? 0);
+      const computedAt = String(p["computed_at"] ?? "");
+      let inputsList: { id?: string; observedAt?: string | null }[] = [];
+      const rawInputs = p["inputs"];
+      if (Array.isArray(rawInputs)) inputsList = rawInputs as { id?: string; observedAt?: string | null }[];
+      else if (typeof rawInputs === "string" && rawInputs.startsWith("[")) {
+        try {
+          const parsed = JSON.parse(rawInputs);
+          if (Array.isArray(parsed)) inputsList = parsed as { id?: string; observedAt?: string | null }[];
+        } catch {
+          /* ignore */
+        }
+      }
+      const inputsLine = inputsList
+        .map((i) => `${i.id ?? ""}${i.observedAt ? ` @ ${i.observedAt}` : ""}`)
+        .filter(Boolean)
+        .join(" · ");
+      new maplibregl.Popup({ closeButton: true, className: "cam-popup", maxWidth: "330px" })
+        .setLngLat(e.lngLat)
+        .setHTML(
+          `<div class="attr-popup">` +
+            `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">` +
+            `<span style="padding:1px 6px;border-radius:4px;background:rgba(249,115,22,.2);border:1px solid ${esc(fill)};color:${esc(fill)};font-size:10px;font-weight:700">${tc ? "推算 · IDW" : "ESTIMATED · IDW"}</span>` +
+            `<b>${Number.isFinite(tempC) ? `${esc(tempC.toFixed(1))}°C` : "—"}</b></div>` +
+            (heatIdx !== null && Number.isFinite(heatIdx)
+              ? `<div style="font-size:11px;margin-top:4px">${tc ? "香港暑熱指數（IDW）" : "HK Heat Index (IDW)"}: <b>${esc(heatIdx.toFixed(1))}</b></div>`
+              : "") +
+            `<div style="font-size:11px;margin-top:3px">${tc ? "採用氣象站數目" : "Stations used"}: <b>${esc(stationCount)}</b>${nearest ? ` · ${tc ? "最近站" : "Nearest"}: ${esc(nearest)} (${Math.round(nearestDist)} m)` : ""}</div>` +
+            `<div style="color:var(--night-dim);font-size:10px;margin-top:6px">${tc ? "反距離加權推算格網，非天文台官方格點預報" : "IDW interpolated grid — not an official HKO gridded forecast"}</div>` +
+            (inputsLine ? `<div style="color:var(--night-dim);font-size:10px;margin-top:4px">${tc ? "輸入" : "Inputs"}: ${esc(inputsLine)}</div>` : "") +
+            (computedAt ? `<div style="color:var(--night-dim);font-size:10px;margin-top:2px">${tc ? "計算時間" : "Computed"}: ${esc(computedAt)}</div>` : "") +
+            `</div>`,
+        )
+        .addTo(map);
+    });
+    map.on("mouseenter", `${id}-fill`, () => (map.getCanvas().style.cursor = "pointer"));
+    map.on("mouseleave", `${id}-fill`, () => (map.getCanvas().style.cursor = ""));
+    return;
+  }
+
   if (def.popup === "shelter_popup") {
     map.on("click", `${id}-fill`, (e) => {
       const f = e.features?.[0];

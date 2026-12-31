@@ -51,6 +51,7 @@ Some useful questions are not answered by any single feed. A small set of **deri
 
 - **Flood risk (estimated)** — HKO's 0–2 h gridded rainfall nowcast combined with the Drainage Services Department's flooding blackspots and coastal low-lying areas; thresholds are printed next to the number.
 - **Rain-on-slope hint (estimated)** — 500 m Hong Kong grid combining CEDD historical landslide incidents with HKO district rainfall ("歷史紀錄 + 今日雨量", never predicting a collapse; zero rain emits no cells).
+- **Microclimate hotspots (estimated)** — coarse IDW grid interpolated from HKO 1-minute station temperatures and Hong Kong Heat Index, with station count and colour legend.
 - **Road event chain (estimated)** — TD roadworks matched against measured speed drops on the same road segments.
 - **Typhoon scenario** — an assembly panel that groups warnings, the low-lying list, Marine Department typhoon shelters, ferry ETAs, flights and A&E waits under each publisher's own timestamp.
 
@@ -103,7 +104,7 @@ The project is built around a single principle: **OSINT depends on breadth, open
 
 ## Features
 
-Data is organised into **panels** (individual readouts) that appear in context-specific **verticals** (pre-arranged views for a scenario, such as typhoon mode). The current build ships 47 panels.
+Data is organised into **panels** (individual readouts) that appear in context-specific **verticals** (pre-arranged views for a scenario, such as typhoon mode). The current build ships 48 panels.
 
 **Live imagery**
 - Transport Department traffic snapshots (1,013 cameras, ~2-minute cadence)

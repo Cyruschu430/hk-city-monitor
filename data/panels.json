@@ -816,6 +816,26 @@
     "en": "Combines TD real-time vacancy, OGCIO one-stop vacancy, DEVB Kowloon East carpark info, and 988 EPD public EV charger sites ranked by distance from map centre and live vacancy; unknown vacancy is shown as Unknown (never 0) and each row keeps its publisher timestamp."
    },
    "wide": true
+  },
+  {
+   "id": "microclimate_hotspots",
+   "source": "hko_1min_temperature",
+   "render": "list",
+   "title": {
+    "tc": "微氣候熱點（推算）",
+    "en": "Microclimate Hotspots (Estimated)"
+   },
+   "params": {
+    "max": 10
+   },
+   "cadence_note": {
+    "tc": "推算（IDW 內插）· 每 10 分鐘",
+    "en": "Estimated (IDW grid) · every 10 min"
+   },
+   "disclaimer": {
+    "tc": "推算微氣候格網（非官方格點氣溫預報）：以反距離加權（IDW, p=2）結合天文台 1 分鐘平均氣溫及香港暑熱指數內插至全港粗格網，並標示實際採用的氣象站數目及色帶圖例。",
+    "en": "Estimated microclimate grid (not an official gridded temperature forecast): Inverse Distance Weighting (IDW, p=2) from HKO 1-minute mean air temperature and Hong Kong Heat Index with exact station count and colour legend."
+   }
   }
  ]
 }

@@ -8,6 +8,7 @@ import type { TwinAtmosphere } from "../core/twinStore.ts";
 import type { RoadEventChain } from "./roadEvents.ts";
 import type { FloodRiskCollection } from "./floodRisk.ts";
 import type { SlopeRiskCollection } from "./slopeRisk.ts";
+import type { MicroclimateCollection } from "./microclimate.ts";
 
 export interface PulseFeed {
   group: string;
@@ -29,6 +30,7 @@ export interface PulseSnapshot {
     road_events?: RoadEventChain;
     flood_risk?: FloodRiskCollection;
     slope_risk?: SlopeRiskCollection;
+    microclimate?: MicroclimateCollection;
   };
   attribution: string;
 }

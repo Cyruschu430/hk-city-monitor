@@ -564,6 +564,29 @@
     { "tc": "低 >0–<30 mm", "en": "Low >0–<30 mm", "color": "#eab308" }
    ],
    "_comment": "Deterministic derived layer (D2). 500 m Hong Kong grid combining 10,854 CEDD historical landslide incidents (CSDI cedd_rcd_1640249280153_17521) with HKO district rolling 24 h rainfall. Wording: 歷史紀錄 + 今日雨量, never predicting a collapse. Zero rain emits zero features. Labelled 推算 / Estimated; ships OFF by default."
+  },
+  {
+   "id": "microclimate_hotspots",
+   "source": "hko_1min_temperature",
+   "render": "list",
+   "geom": "polygon",
+   "title": {
+    "tc": "微氣候熱點（推算）",
+    "en": "Microclimate hotspots (estimated)"
+   },
+   "popup": "microclimate_popup",
+   "refresh_ms": 600000,
+   "filters": {
+    "scope": "hk"
+   },
+   "legend": [
+    { "tc": "≥33°C 酷熱", "en": "≥33°C Very hot", "color": "#ef4444" },
+    { "tc": "28–32.9°C 炎熱", "en": "28–32.9°C Hot", "color": "#f59e0b" },
+    { "tc": "22–27.9°C 溫暖", "en": "22–27.9°C Warm", "color": "#22c55e" },
+    { "tc": "16–21.9°C 溫和", "en": "16–21.9°C Mild", "color": "#06b6d4" },
+    { "tc": "<16°C 偏涼", "en": "<16°C Cool", "color": "#3b82f6" }
+   ],
+   "_comment": "Deterministic derived layer (D6). Coarse IDW (p=2) grid from HKO 1-minute mean air temperature (~39 stations) and HKO 10-minute Hong Kong Heat Index (~10 stations). Masked beyond 7.5 km from any station; shows station count and legend. Labelled 推算 / Estimated; ships OFF by default."
   }
  ]
 }

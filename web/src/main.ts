@@ -129,6 +129,9 @@ const RAIL_LAYERS: { id: string; label: { tc: string; en: string }; on?: boolean
   // Derived rain-on-slope hint (D2: CEDD 500 m historical landslide grid x HKO district rainfall).
   // Ships OFF by default per standing rule for all new layers; zero rain emits zero features.
   { id: "slope_risk", label: { tc: "斜坡降雨提示（推算）", en: "Rain-on-slope hint (estimated)" }, on: false },
+  // Derived microclimate hotspots (D6: HKO 1-min temp + Heat Index IDW grid).
+  // Ships OFF by default per standing rule for all new layers; carries （推算）/ (estimated) label.
+  { id: "microclimate_hotspots", label: { tc: "微氣候熱點（推算）", en: "Microclimate hotspots (estimated)" }, on: false },
   // Official Marine Department designated typhoon shelters (hk-md-hydro-typhoon-shelters, CSDI).
   // Ships OFF by default per standing rule for all new layers.
   { id: "typhoon_shelters", label: { tc: "海事處避風塘", en: "Typhoon shelters (MD)" }, on: false },

@@ -24,6 +24,9 @@ WORKER_VERSION = "2.0.0"
 TILES3D_BUILDING_URL = "https://data.map.gov.hk/api/3d-data/3dsd/WGS84/building/tileset.json"
 TILES3D_INFRASTRUCTURE_URL = "https://data.map.gov.hk/api/3d-data/3dsd/WGS84/infrastructure/tileset.json"
 TILES3D_TILEMODEL_URL = "https://data.map.gov.hk/api/3d-data/3dtiles/f2/tileset.json"
+# Optional secret for LandsD F1 (non-textured) & F2 (textured mesh) 3D APIs:
+#   wrangler secret put LANDSD_3D_API_KEY
+# When set, /config/3d exposes /tiles3d/f1/* and /tiles3d/f2/* proxy URLs with the key injected server-side.
 
 # Optional R2 bucket for 1-min consolidated pulse.json + 24h 15-min history ring buffer.
 # Forks without R2 can leave this commented out; /pulse.json falls back to Edge Cache API.

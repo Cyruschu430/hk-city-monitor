@@ -1154,6 +1154,19 @@ async function boot(): Promise<void> {
       drawer.openCamera(cam);
       v2.highlightCamera(cam);
     },
+    onFocusPanel: (candidateIds) => {
+      if (currentTab !== null) {
+        currentTab = null;
+        applyTab();
+      }
+      const focused = engine.focusPanel(candidateIds);
+      if (focused) return focused;
+      if (currentMode !== "overview") {
+        activateMode("overview", true);
+        return engine.focusPanel(candidateIds);
+      }
+      return null;
+    },
   });
   v2Highlight = v2.highlightCamera;
   v2ClearCamKind = v2.clearCameraHighlight;

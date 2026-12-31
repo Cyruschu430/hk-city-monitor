@@ -12,6 +12,8 @@ export interface PresetsBarDeps {
   onToggleEngine(next: "maplibre" | "cesium"): void;
   onLayout(layout: LayoutMode): void;
   onMesh(mode: MeshMode): void;
+  getActiveLodTier(): "f1" | "f2";
+  onOpenGuide(): void;
   onToggleHud(): void;
   isHudOn(): boolean;
   onToggleBrain(): void;
@@ -101,27 +103,38 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
       st.engine === "cesium" ? (tc ? "3D 實景 · 開" : "3D Twin ON") : tc ? "3D 實景" : "3D Twin",
     );
 
-    const LENS_CYCLE: MeshMode[] = ["tilemodel", "building", "thermal", "tactical"];
-    const LENS_LABELS: Record<MeshMode, { tc: string; en: string }> = {
-      tilemodel: { tc: "實景底圖", en: "Photorealistic" },
-      building: { tc: "賽博濾鏡", en: "Cyberpunk" },
-      thermal: { tc: "微氣候熱力", en: "Thermal" },
-      tactical: { tc: "戰術夜視", en: "Tactical" },
-    };
-    const nextLens = LENS_CYCLE[(LENS_CYCLE.indexOf(st.meshMode) + 1) % LENS_CYCLE.length]!;
+    const LOD_CYCLE: MeshMode[] = ["auto", "f1", "f2"];
+    const activeTier = deps.getActiveLodTier();
+    const lodLabel =
+      st.meshMode === "auto"
+        ? activeTier === "f2"
+          ? tc
+            ? "自動 · F2 精細"
+            : "Auto · F2 Detail"
+          : tc
+            ? "自動 · F1 透視"
+            : "Auto · F1 Glass"
+        : st.meshMode === "f1"
+          ? tc
+            ? "F1 高透視"
+            : "F1 Holo Glass"
+          : tc
+            ? "F2 近距精細"
+            : "F2 Close Detail";
+    const nextLod = LOD_CYCLE[(LOD_CYCLE.indexOf(st.meshMode) + 1) % LOD_CYCLE.length]!;
     const meshBtn =
       st.engine === "cesium"
         ? h(
             "button",
             {
-              class: `v2-pill${st.meshMode === "building" ? " is-on" : st.meshMode === "thermal" ? " is-thermal" : st.meshMode === "tactical" ? " is-tactical" : ""}`,
+              class: `v2-pill${activeTier === "f1" ? " is-hud-on" : " is-on"}`,
               type: "button",
               title: tc
-                ? "預設為高清實景底圖；點擊可按需切換濾鏡：實景底圖 → 賽博濾鏡 → 微氣候熱力 → 戰術夜視"
-                : "Default photorealistic basemap; click to apply optional filter: Photorealistic → Cyberpunk → Thermal → Tactical",
-              onclick: () => deps.onMesh(nextLens),
+                ? "遠景以 F1 高透明玻璃加速渲染；拉近（<900m）自動切換 F2 精細 3D 環境。點擊可手動切換：自動 → F1 高透視 → F2 近距精細"
+                : "Overview uses fast high-transparency F1 glass; close zoom (<900m) switches to F2 detail. Click to cycle: Auto → F1 → F2",
+              onclick: () => deps.onMesh(nextLod),
             },
-            tc ? LENS_LABELS[st.meshMode].tc : LENS_LABELS[st.meshMode].en,
+            lodLabel,
           )
         : null;
 
@@ -334,12 +347,23 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
       "9:16",
     );
 
+    const guideBtn = h(
+      "button",
+      {
+        class: "v2-pill v2-pill-guide",
+        type: "button",
+        title: tc ? "開啟互動功能導覽簡報（快捷鍵 ?）" : "Open interactive feature walkthrough presentation (Shortcut: ?)",
+        onclick: () => deps.onOpenGuide(),
+      },
+      tc ? "📖 導覽" : "📖 Guide",
+    );
+
     root.append(engineBtn);
     if (meshBtn) root.append(meshBtn);
     if (flowBtn) root.append(flowBtn);
     if (cam3dBtn) root.append(cam3dBtn);
     if (orbitBtn) root.append(orbitBtn);
-    root.append(cloudsBtn, globalBtn, layoutWrap, brainBtn, hudBtn, nearBtn);
+    root.append(cloudsBtn, globalBtn, layoutWrap, brainBtn, hudBtn, nearBtn, guideBtn);
     if (speedChip) root.append(speedChip);
     root.append(vps, share16, share916);
   };

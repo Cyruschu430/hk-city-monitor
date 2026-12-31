@@ -16,7 +16,15 @@ import { WORKER_BASE, hasWorker, proxied } from "../config.ts";
 import { cameraFovPolygon, cameraOrientation } from "../core/cameraMeta.ts";
 import { filterNonOverlappingBoxes, selectDeclutteredCameras } from "../core/cameraDeclutter.ts";
 import { deadReckonGps, type GpsTrack } from "../core/kinetics.ts";
-import type { AssetKind, CameraPose, ChaseCamMode, MeshMode, TrackedAsset, TwinAtmosphere } from "../core/twinStore.ts";
+import {
+  resolve3dLodTier,
+  type AssetKind,
+  type CameraPose,
+  type ChaseCamMode,
+  type MeshMode,
+  type TrackedAsset,
+  type TwinAtmosphere,
+} from "../core/twinStore.ts";
 import { HARBOUR_FAIRWAYS, estimateHarbourFerries } from "../data/harbour_fairways.ts";
 import type { BrainInsight } from "../lib/spatialBrain.ts";
 import { hkoStandardUrl, type Camera } from "../map/cameras.ts";
@@ -26,10 +34,12 @@ import { addHkWater, type HkWaterHandle } from "./hkWater.ts";
 import { createHkTerrainProvider, WORLD_TERRAIN_URL } from "./hkTerrain.ts";
 import { createTrafficFlow3d } from "./trafficFlow3d.ts";
 import {
+  busOperatorStyle,
   incidentPulseState,
   makeBusMonitorIcon,
   makeIncidentGlowIcon,
   makeMtrMonitorIcon,
+  mtrLineColor,
   parseBusTitle,
   parseMtrLineCode,
 } from "./transitIcons.ts";
@@ -56,6 +66,7 @@ export interface CesiumTwinHandle {
   flyToPose(pose: CameraPose, durationS?: number): void;
   getPose(): CameraPose;
   setMeshMode(mode: MeshMode): Promise<void>;
+  getActiveLodTier(): "f1" | "f2";
   setClockOffsetMinutes(offsetMin: number): void;
   setAtmosphere(atmo: TwinAtmosphere): void;
   setLiveTrafficRoads(fc: GeoJSON.FeatureCollection | null): void;
@@ -64,7 +75,6 @@ export interface CesiumTwinHandle {
   setLivingAtlas(snap: LivingAtlasSnapshot | null, visible: boolean): void;
   setTrafficFlow(on: boolean): void;
   isTrafficFlowOn(): boolean;
-  setMicroclimateTemps(temps: { place: string; value: number }[]): void;
   setBrainInsights(insights: BrainInsight[], focusId?: string | null): void;
   set3dCameras(cams: Camera[], show: boolean): void;
   setOrbit(on: boolean): void;
@@ -92,46 +102,6 @@ const LIGHTNING_REGIONS: Record<string, [number, number]> = {
   "大嶼山": [22.265, 113.94],
 };
 
-const HKO_TEMP_COORDS: Record<string, [number, number]> = {
-  "香港天文台": [22.3019, 114.1742],
-  "京士柏": [22.3119, 114.1728],
-  "黃竹坑": [22.2478, 114.1736],
-  "打鼓嶺": [22.5286, 114.1567],
-  "流浮山": [22.4689, 113.9836],
-  "大埔": [22.4461, 114.1789],
-  "沙田": [22.4025, 114.2100],
-  "屯門": [22.3858, 113.9642],
-  "將軍澳": [22.3158, 114.2556],
-  "西貢": [22.3756, 114.2744],
-  "長洲": [22.2011, 114.0267],
-  "赤鱲角": [22.3094, 113.9219],
-  "青衣": [22.3442, 114.1100],
-  "石崗": [22.4361, 114.0847],
-  "荃灣可觀": [22.3836, 114.1078],
-  "荃灣城門谷": [22.3756, 114.1267],
-  "香港公園": [22.2783, 114.1622],
-  "筲箕灣": [22.2817, 114.2361],
-  "九龍城": [22.3350, 114.1847],
-  "跑馬地": [22.2706, 114.1836],
-  "黃大仙": [22.3394, 114.2053],
-  "赤柱": [22.2142, 114.2186],
-  "觀塘": [22.3186, 114.2247],
-  "深水埗": [22.3358, 114.1369],
-  "啟德跑道公園": [22.3097, 114.2142],
-  "元朗公園": [22.4408, 114.0183],
-  "大美督": [22.4753, 114.2375],
-  "山頂": [22.2711, 114.1497],
-};
-
-function tempToThermalHex(c: number): string {
-  if (c < 14) return "#38bdf8";
-  if (c < 18) return "#22d3ee";
-  if (c < 22) return "#10b981";
-  if (c < 27) return "#f59e0b";
-  if (c < 31) return "#fb7185";
-  return "#ef4444";
-}
-
 /** Orient a glTF 2.0 (+Z forward, +Y up) vehicle along compass bearing (deg CW from N) & pitch. */
 function glbOrientation(pos: Cesium.Cartesian3, bearingDeg: number, pitchRad = 0): Cesium.Quaternion {
   const headingRad = Cesium.Math.toRadians(bearingDeg) - Math.PI / 2;
@@ -150,7 +120,16 @@ function shiftTilesetHeight(tileset: Cesium.Cesium3DTileset, heightOffsetM: numb
   tileset.modelMatrix = Cesium.Matrix4.fromTranslation(translation);
 }
 
-async function resolve3dsdUrls(): Promise<{ building: string; infrastructure: string }> {
+interface Resolved3dUrls {
+  building: string;
+  infrastructure: string;
+  /** Optional LandsD F1 non-textured 3D Visualisation Map tileset (available when Worker configures LANDSD_3D_API_KEY). */
+  f1?: string;
+  /** Optional LandsD F2 textured 3D Visualisation Map tileset (available when Worker configures LANDSD_3D_API_KEY). */
+  f2?: string;
+}
+
+async function resolve3dsdUrls(): Promise<Resolved3dUrls> {
   if (!hasWorker()) return { building: DEFAULT_BUILDING_URL, infrastructure: DEFAULT_INFRA_URL };
   try {
     const res = await fetch(`${WORKER_BASE}/config/3d`, { signal: AbortSignal.timeout(8_000) });
@@ -159,6 +138,8 @@ async function resolve3dsdUrls(): Promise<{ building: string; infrastructure: st
     return {
       building: cfg.wgs84?.["building"] ?? DEFAULT_BUILDING_URL,
       infrastructure: cfg.wgs84?.["infrastructure"] ?? DEFAULT_INFRA_URL,
+      f1: cfg.wgs84?.["f1"],
+      f2: cfg.wgs84?.["f2"],
     };
   } catch {
     return { building: DEFAULT_BUILDING_URL, infrastructure: DEFAULT_INFRA_URL };
@@ -174,6 +155,7 @@ export async function mountCesiumTwin(
   onSelectAsset?: (asset: TrackedAsset) => void,
   onSelectBrainInsight?: (insightId: string) => void,
   onSelectCamera?: (cam: Camera) => void,
+  onLodChange?: (tier: "f1" | "f2") => void,
 ): Promise<CesiumTwinHandle> {
   (window as unknown as Record<string, unknown>)["CESIUM_BASE_URL"] = "./cesium/";
 
@@ -239,25 +221,15 @@ export async function mountCesiumTwin(
     return Number.isFinite(h) ? Math.max(0, h!) : 0;
   };
 
-  // Photorealistic CesiumJS Post-Processing Bloom (hardware GPU) + HK Ocean Water + Traffic Light Trails
+  // Subtle post-processing + HK Ocean Water + Traffic Light Trails
   const bloomStage = viewer.scene.postProcessStages.bloom;
-  const syncBloom = (mode: MeshMode) => {
-    const on = mode !== "tilemodel" && !isSoftwareGl;
-    bloomStage.enabled = on;
-    if (on) {
-      bloomStage.uniforms.contrast = 96;
-      bloomStage.uniforms.brightness = -0.22;
-      bloomStage.uniforms.delta = 1.0;
-      bloomStage.uniforms.sigma = 2.0;
-      bloomStage.uniforms.stepSize = 2.0;
-    }
-  };
+  bloomStage.enabled = false;
   let waterHandle: HkWaterHandle | null = null;
   let undergroundXrayActive = false;
   let trafficFlowUserOn = true;
   const trafficFlow = createTrafficFlow3d(viewer);
   const syncTrafficFlow = () => {
-    trafficFlow.setEnabled(trafficFlowUserOn && currentMesh !== "tilemodel" && !undergroundXrayActive);
+    trafficFlow.setEnabled(trafficFlowUserOn && !undergroundXrayActive);
   };
   void addHkWater(viewer).then((wh) => {
     if (!wh || viewer.isDestroyed()) {
@@ -312,6 +284,7 @@ export async function mountCesiumTwin(
 
   let clockOffsetMin = 0;
   let currentMesh: MeshMode = initialMesh;
+  let activeLodTier: "f1" | "f2" = resolve3dLodTier(initialMesh, initialPose.altitudeM, "f1");
 
   const updateSceneLighting = () => {
     const simMs = Date.now() + clockOffsetMin * 60_000;
@@ -320,50 +293,28 @@ export async function mountCesiumTwin(
     const hktHours = ((simDate.getUTCHours() + 8 + simDate.getUTCMinutes() / 60) % 24 + 24) % 24;
     const isHkDaytime = hktHours >= 6.5 && hktHours <= 17.75;
 
-    const azRad = ((hktHours - 6) / 24) * Math.PI * 2;
-    const elRad = Cesium.Math.toRadians(38);
+    // Photorealistic daylight sun: keeps Hong Kong's green mountains, sea, and PBR models crisp & clearly lit.
     const enu = Cesium.Transforms.eastNorthUpToFixedFrame(Cesium.Cartesian3.fromDegrees(114.1695, 22.2905, 200));
-    const localDir = new Cesium.Cartesian3(
-      -Math.cos(elRad) * Math.cos(azRad),
-      -Math.cos(elRad) * Math.sin(azRad),
-      -Math.sin(elRad),
+    const dayEl = Cesium.Math.toRadians(52);
+    const dayAz = Cesium.Math.toRadians(isHkDaytime ? ((hktHours - 6) / 24) * 360 : 135);
+    const dayLocal = new Cesium.Cartesian3(
+      -Math.cos(dayEl) * Math.cos(dayAz),
+      -Math.cos(dayEl) * Math.sin(dayAz),
+      -Math.sin(dayEl),
     );
-    const worldDir = Cesium.Matrix4.multiplyByPointAsVector(enu, localDir, new Cesium.Cartesian3());
-    Cesium.Cartesian3.normalize(worldDir, worldDir);
-
-    if (currentMesh === "building" || currentMesh === "thermal" || currentMesh === "tactical") {
-      viewer.scene.globe.enableLighting = false;
-      const lightColor =
-        currentMesh === "thermal" ? "#c4b5fd" : currentMesh === "tactical" ? "#a7f3d0" : "#e0f2fe";
-      viewer.scene.light = new Cesium.DirectionalLight({
-        direction: worldDir,
-        color: Cesium.Color.fromCssColorString(lightColor),
-        intensity: currentMesh === "thermal" ? 2.15 : 2.6,
-      });
-    } else {
-      // Photorealistic default: keep Hong Kong's green mountains and harbour waters crisp & clearly lit
-      // regardless of viewing hour (high-elevation SE daylight directional sun).
-      const dayEl = Cesium.Math.toRadians(52);
-      const dayAz = Cesium.Math.toRadians(isHkDaytime ? ((hktHours - 6) / 24) * 360 : 135);
-      const dayLocal = new Cesium.Cartesian3(
-        -Math.cos(dayEl) * Math.cos(dayAz),
-        -Math.cos(dayEl) * Math.sin(dayAz),
-        -Math.sin(dayEl),
-      );
-      const dayDir = Cesium.Matrix4.multiplyByPointAsVector(enu, dayLocal, new Cesium.Cartesian3());
-      Cesium.Cartesian3.normalize(dayDir, dayDir);
-      viewer.scene.globe.enableLighting = false;
-      viewer.scene.light = new Cesium.DirectionalLight({
-        direction: dayDir,
-        color: Cesium.Color.fromCssColorString("#fffdf6"),
-        intensity: 2.35,
-      });
-    }
+    const dayDir = Cesium.Matrix4.multiplyByPointAsVector(enu, dayLocal, new Cesium.Cartesian3());
+    Cesium.Cartesian3.normalize(dayDir, dayDir);
+    viewer.scene.globe.enableLighting = false;
+    viewer.scene.light = new Cesium.DirectionalLight({
+      direction: dayDir,
+      color: Cesium.Color.fromCssColorString("#fffdf6"),
+      intensity: 2.35,
+    });
   };
   updateSceneLighting();
   viewer.clock.shouldAnimate = false;
 
-  // DataSources for all 3D GLB vehicles, CCTV projectors, City Brain beacons, lightning & thermal
+  // DataSources for 3D PBR aircraft/ferries, elevated 2D bus/MTR monitor pins, CCTV projectors, City Brain beacons & lightning
   const ferryFairwaySource = new Cesium.CustomDataSource("ferry-fairways-3d");
   const ferrySource = new Cesium.CustomDataSource("ferries-glb-3d");
   const aircraftSource = new Cesium.CustomDataSource("aircraft-glb-3d");
@@ -375,8 +326,6 @@ export async function mountCesiumTwin(
   const brainSource = new Cesium.CustomDataSource("city-brain-beacons-3d");
   const livingAtlasSource = new Cesium.CustomDataSource("living-atlas-global-3d");
   const lightningSource = new Cesium.CustomDataSource("lightning-3d");
-  const thermalSource = new Cesium.CustomDataSource("microclimate-thermal-3d");
-  thermalSource.show = initialMesh === "thermal";
 
   for (const ds of [
     ferryFairwaySource,
@@ -390,7 +339,6 @@ export async function mountCesiumTwin(
     brainSource,
     livingAtlasSource,
     lightningSource,
-    thermalSource,
   ]) {
     await viewer.dataSources.add(ds);
   }
@@ -412,11 +360,12 @@ export async function mountCesiumTwin(
     });
   }
 
-  // Cyberpunk Nova GPU CustomShader: Blade-Runner / Esri Nova deep obsidian glass facades
-  // with directional 3D architectural shading, selective lit window floors, crisp cyan Fresnel
-  // silhouettes & luminous supertall crowns (tuned for Cesium bloom without washing out detail).
-  const novaBuildingShader = new Cesium.CustomShader({
+  // LandsD F1 Non-Textured Overview Shader: high-transparency futuristic holo-glass volumes
+  // so Hong Kong's photorealistic mountains, coastlines, and harbour shine clearly through
+  // while skyline massing carries a crisp translucent cyan glass cyberpunk sheen.
+  const f1GlassShader = new Cesium.CustomShader({
     lightingModel: Cesium.LightingModel.UNLIT,
+    translucencyMode: Cesium.CustomShaderTranslucencyMode.TRANSLUCENT,
     fragmentShaderText: `
       void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
         vec3 p = fsInput.attributes.positionWC;
@@ -430,57 +379,23 @@ export async function mountCesiumTwin(
         float roofMask = smoothstep(0.68, 0.92, abs(dot(nEC, upEC)));
         float facadeMask = 1.0 - roofMask;
 
-        // Crisp 3D architectural key/fill directional shading so every building face has depth
         vec3 keyDir = normalize(vec3(0.55, 0.45, 0.70));
         float ndl = clamp(dot(nEC, keyDir) * 0.5 + 0.5, 0.0, 1.0);
-        float fresnel = pow(1.0 - clamp(abs(dot(nEC, vEC)), 0.0, 1.0), 3.4);
+        float fresnel = pow(1.0 - clamp(abs(dot(nEC, vEC)), 0.0, 1.0), 2.4);
 
-        // Deep Esri Nova obsidian-midnight glass body rising to cool steel-teal near tower crowns
-        vec3 cBase = vec3(0.014, 0.038, 0.075);
-        vec3 cMid  = vec3(0.025, 0.110, 0.195);
-        vec3 cTop  = vec3(0.055, 0.280, 0.410);
-        vec3 body = mix(cBase, cMid, smoothstep(0.0, 0.50, h));
-        body = mix(body, cTop, smoothstep(0.45, 1.0, h));
-        vec3 col = body * (0.48 + 0.72 * ndl);
+        // Translucent cyan-ice architectural glass rising from cool deep teal to luminous sky-cyan crowns
+        vec3 cBase = vec3(0.05, 0.24, 0.42);
+        vec3 cTop  = vec3(0.32, 0.84, 0.98);
+        vec3 glass = mix(cBase, cTop, smoothstep(0.0, 1.0, h)) * (0.68 + 0.48 * ndl);
 
-        // Selective illuminated skyscraper window floors + subtle slow vertical data-scan ribbon
-        float floorWave = sin(altM * 0.62) * 0.5 + 0.5;
-        float windowLine = smoothstep(0.84, 0.98, floorWave) * facadeMask * smoothstep(0.06, 0.22, h);
-        float scan = smoothstep(0.95, 1.0, sin(altM * 0.04 - czm_frameNumber * 0.026) * 0.5 + 0.5) * facadeMask;
+        // Subtle architectural floor ribs so skyscrapers retain crisp visual structure
+        float floorLine = smoothstep(0.86, 0.99, sin(altM * 0.58) * 0.5 + 0.5) * facadeMask * 0.22;
+        vec3 edgeCyan = vec3(0.30, 0.94, 1.0);
 
-        vec3 novaCyan = vec3(0.0, 0.82, 0.96);
-        vec3 warmAmber = vec3(0.95, 0.72, 0.35);
-        float warmMix = smoothstep(0.4, 0.9, sin(altM * 0.17 + dot(nEC, vec3(1.7, 2.3, 0.9))) * 0.5 + 0.5);
-        vec3 winCol = mix(novaCyan, warmAmber, warmMix * 0.28);
-
-        // Luminous rim glow + rooftop neon accent on tall towers (blooms cleanly without blowing out walls)
-        float crownGlow = smoothstep(0.42, 1.0, h) * (roofMask * 0.32 + fresnel * 0.55);
-        vec3 emit = winCol * windowLine * 0.22 + novaCyan * (fresnel * 0.18 + crownGlow * 0.42 + scan * 0.24);
-
-        material.diffuse = col + novaCyan * (fresnel * 0.14 + roofMask * 0.06 * h);
-        material.emissive = emit;
-        material.alpha = 0.95;
-      }
-    `,
-  });
-
-  const tacticalBuildingShader = new Cesium.CustomShader({
-    lightingModel: Cesium.LightingModel.UNLIT,
-    fragmentShaderText: `
-      void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
-        vec3 p = fsInput.attributes.positionWC;
-        vec3 r = vec3(6378137.0, 6378137.0, 6356752.314245);
-        float altM = max(0.0, (length(p / r) - 1.0) * 6371000.0);
-        float h = clamp(altM / 220.0, 0.0, 1.0);
-        vec3 nEC = normalize(fsInput.attributes.normalEC);
-        vec3 vEC = normalize(-fsInput.attributes.positionEC);
-        float fresnel = pow(1.0 - clamp(abs(dot(nEC, vEC)), 0.0, 1.0), 2.2);
-        float contour = smoothstep(0.82, 0.98, sin(altM * 0.35) * 0.5 + 0.5);
-        vec3 col = mix(vec3(0.015, 0.12, 0.09), vec3(0.14, 0.82, 0.58), h);
-        vec3 phos = vec3(0.22, 1.0, 0.72);
-        material.diffuse = col + phos * (fresnel * 0.45 + contour * 0.22);
-        material.emissive = phos * (fresnel * 0.22 + contour * 0.14);
-        material.alpha = 0.88;
+        material.diffuse = glass + edgeCyan * (fresnel * 0.42 + roofMask * 0.14 + floorLine);
+        material.emissive = edgeCyan * (fresnel * 0.26 + roofMask * 0.12 * h);
+        // High transparency so the underlying photorealistic terrain, greenery & roads stay clear
+        material.alpha = clamp(0.30 + fresnel * 0.28 + roofMask * 0.08 + h * 0.08, 0.28, 0.62);
       }
     `,
   });
@@ -488,97 +403,116 @@ export async function mountCesiumTwin(
   const urls = await resolve3dsdUrls();
   let buildingTileset: Cesium.Cesium3DTileset | null = null;
   let infraTileset: Cesium.Cesium3DTileset | null = null;
+  let f2Tileset: Cesium.Cesium3DTileset | null = null;
+  let f2Loading = false;
+  let f2Unavailable = !urls.f2;
 
-  const applyVisualStyle = (mode: MeshMode) => {
-    currentMesh = mode;
-    thermalSource.show = mode === "thermal";
-    syncBloom(mode);
-    waterHandle?.setMode(mode);
-    syncTrafficFlow();
-    updateSceneLighting();
-    if (mode === "building") {
-      baseImageryLayer.brightness = 0.44;
-      baseImageryLayer.contrast = 1.28;
-      baseImageryLayer.saturation = 0.48;
-      viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#011222");
-      viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#010a14");
-      if (viewer.scene.skyAtmosphere) {
-        viewer.scene.skyAtmosphere.hueShift = -0.06;
-        viewer.scene.skyAtmosphere.saturationShift = 0.15;
-        viewer.scene.skyAtmosphere.brightnessShift = -0.18;
-      }
-      if (buildingTileset) {
-        buildingTileset.style = undefined;
-        buildingTileset.customShader = novaBuildingShader;
-      }
-      if (infraTileset) infraTileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#00cfe1', 0.96)" });
-    } else if (mode === "thermal") {
-      baseImageryLayer.brightness = 0.26;
-      baseImageryLayer.contrast = 1.35;
-      baseImageryLayer.saturation = 0.18;
-      viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#07081a");
-      viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#050614");
-      if (viewer.scene.skyAtmosphere) {
-        viewer.scene.skyAtmosphere.hueShift = -0.12;
-        viewer.scene.skyAtmosphere.saturationShift = 0.1;
-        viewer.scene.skyAtmosphere.brightnessShift = -0.25;
-      }
-      if (buildingTileset) {
-        buildingTileset.customShader = undefined;
-        buildingTileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#818cf8', 0.74)" });
-      }
-      if (infraTileset) infraTileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#a78bfa', 0.86)" });
-    } else if (mode === "tactical") {
-      baseImageryLayer.brightness = 0.22;
-      baseImageryLayer.contrast = 1.48;
-      baseImageryLayer.saturation = 0.08;
-      viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#021410");
-      viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#010c09");
-      if (viewer.scene.skyAtmosphere) {
-        viewer.scene.skyAtmosphere.hueShift = 0.12;
-        viewer.scene.skyAtmosphere.saturationShift = 0.08;
-        viewer.scene.skyAtmosphere.brightnessShift = -0.24;
-      }
-      if (buildingTileset) {
-        buildingTileset.style = undefined;
-        buildingTileset.customShader = tacticalBuildingShader;
-      }
-      if (infraTileset) infraTileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#10b981', 0.95)" });
-    } else {
-      // Photorealistic default: full-clarity satellite imagery so Hong Kong mountains and sea read clearly.
-      baseImageryLayer.brightness = 1.04;
-      baseImageryLayer.contrast = 1.06;
-      baseImageryLayer.saturation = 1.08;
-      viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#0c3556");
-      viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#0a2540");
-      if (viewer.scene.skyAtmosphere) {
-        viewer.scene.skyAtmosphere.hueShift = 0.0;
-        viewer.scene.skyAtmosphere.saturationShift = 0.05;
-        viewer.scene.skyAtmosphere.brightnessShift = 0.08;
-      }
-      if (buildingTileset) {
-        buildingTileset.customShader = undefined;
-        buildingTileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#f8fafc', 0.96)" });
-      }
-      if (infraTileset) infraTileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#e2e8f0', 0.96)" });
+  const ensureF2Tileset = async () => {
+    if (f2Tileset || f2Loading || f2Unavailable || !urls.f2) return;
+    f2Loading = true;
+    try {
+      const ts = await Cesium.Cesium3DTileset.fromUrl(urls.f2, {
+        maximumScreenSpaceError: 8,
+        dynamicScreenSpaceError: true,
+      });
+      if (viewer.isDestroyed()) return;
+      f2Tileset = ts;
+      shiftTilesetHeight(ts, HK_GEOID_OFFSET_M);
+      viewer.scene.primitives.add(ts);
+      applyLodTier(activeLodTier);
+    } catch (err) {
+      f2Unavailable = true;
+      console.warn("[hkcm] LandsD F2 textured tileset unavailable, using close-zoom 3dsd detail:", err);
+    } finally {
+      f2Loading = false;
     }
   };
 
-  // Apply initial visual style immediately so imagery & sky are photorealistic from frame 1.
-  applyVisualStyle(initialMesh);
+  const applyPhotorealisticBase = () => {
+    baseImageryLayer.brightness = 1.04;
+    baseImageryLayer.contrast = 1.06;
+    baseImageryLayer.saturation = 1.08;
+    viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#0c3556");
+    viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#0a2540");
+    if (viewer.scene.skyAtmosphere) {
+      viewer.scene.skyAtmosphere.hueShift = 0.0;
+      viewer.scene.skyAtmosphere.saturationShift = 0.05;
+      viewer.scene.skyAtmosphere.brightnessShift = 0.08;
+    }
+  };
+
+  const applyLodTier = (tier: "f1" | "f2") => {
+    const changed = tier !== activeLodTier;
+    activeLodTier = tier;
+    applyPhotorealisticBase();
+    waterHandle?.setMode(currentMesh);
+    syncTrafficFlow();
+    updateSceneLighting();
+
+    if (tier === "f2") {
+      if (urls.f2 && !f2Tileset && !f2Unavailable) {
+        void ensureF2Tileset();
+      }
+      if (f2Tileset) {
+        f2Tileset.show = true;
+        if (buildingTileset) buildingTileset.show = false;
+        if (infraTileset) infraTileset.show = false;
+      } else {
+        // Keyless close-zoom detail: crisp high-precision solid architectural shading (SSE 4)
+        if (buildingTileset) {
+          buildingTileset.show = true;
+          buildingTileset.maximumScreenSpaceError = 4;
+          buildingTileset.customShader = undefined;
+          buildingTileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#f1f5f9', 0.96)" });
+        }
+        if (infraTileset) {
+          infraTileset.show = true;
+          infraTileset.maximumScreenSpaceError = 4;
+          infraTileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#cbd5e1', 0.96)" });
+        }
+      }
+    } else {
+      // F1 fast high-transparency overview
+      if (f2Tileset) f2Tileset.show = false;
+      if (buildingTileset) {
+        buildingTileset.show = true;
+        buildingTileset.maximumScreenSpaceError = 20;
+        buildingTileset.style = undefined;
+        buildingTileset.customShader = f1GlassShader;
+      }
+      if (infraTileset) {
+        infraTileset.show = true;
+        infraTileset.maximumScreenSpaceError = 20;
+        infraTileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#38bdf8', 0.42)" });
+      }
+    }
+    if (changed) onLodChange?.(tier);
+  };
+
+  const applyVisualStyle = (mode: MeshMode) => {
+    currentMesh = mode;
+    const altM = Math.max(120, Math.round(viewer.camera.positionCartographic?.height || initialPose.altitudeM));
+    const nextTier = resolve3dLodTier(mode, altM, activeLodTier);
+    applyLodTier(nextTier);
+  };
+
+  applyPhotorealisticBase();
 
   try {
+    const f1PrimaryUrl = urls.f1 ?? urls.building;
     const [bldg, infra] = await Promise.all([
-      Cesium.Cesium3DTileset.fromUrl(urls.building, {
-        maximumScreenSpaceError: 18,
+      Cesium.Cesium3DTileset.fromUrl(f1PrimaryUrl, {
+        maximumScreenSpaceError: 20,
         dynamicScreenSpaceError: true,
         dynamicScreenSpaceErrorDensity: 0.00278,
         dynamicScreenSpaceErrorFactor: 4.0,
       }),
-      Cesium.Cesium3DTileset.fromUrl(urls.infrastructure, {
-        maximumScreenSpaceError: 18,
-        dynamicScreenSpaceError: true,
-      }).catch(() => null),
+      urls.f1
+        ? Promise.resolve(null)
+        : Cesium.Cesium3DTileset.fromUrl(urls.infrastructure, {
+            maximumScreenSpaceError: 20,
+            dynamicScreenSpaceError: true,
+          }).catch(() => null),
     ]);
     buildingTileset = bldg;
     shiftTilesetHeight(bldg, HK_GEOID_OFFSET_M);
@@ -591,7 +525,7 @@ export async function mountCesiumTwin(
     applyVisualStyle(initialMesh);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    console.warn("[hkcm] LandsD 3dsd tileset failed:", msg);
+    console.warn("[hkcm] LandsD 3D tileset failed:", msg);
     onNotice?.(`地政總署 3D 建築圖磚暫時未能載入：${msg}`);
   }
 
@@ -724,43 +658,6 @@ export async function mountCesiumTwin(
   const setMtrTracks = (fc: GeoJSON.FeatureCollection | null) => {
     lastMtrTracksFc = fc;
     rebuildMtrTracks();
-  };
-
-  // Real HKO Regional Microclimate Thermal Plumes
-  const setMicroclimateTemps = (temps: { place: string; value: number }[]) => {
-    thermalSource.entities.removeAll();
-    for (const item of temps) {
-      const coords = HKO_TEMP_COORDS[item.place];
-      if (!coords || !Number.isFinite(item.value)) continue;
-      const hex = tempToThermalHex(item.value);
-      const col = Cesium.Color.fromCssColorString(hex);
-      const gH = groundHeightAt(coords[1], coords[0]);
-      thermalSource.entities.add({
-        id: `th-${item.place}`,
-        position: Cesium.Cartesian3.fromDegrees(coords[1], coords[0], gH + 35),
-        ellipse: {
-          semiMajorAxis: 1450,
-          semiMinorAxis: 1450,
-          material: col.withAlpha(0.24),
-          outline: true,
-          outlineColor: col.withAlpha(0.75),
-          classificationType: Cesium.ClassificationType.TERRAIN,
-        },
-        label: {
-          text: `${item.place} ${item.value.toFixed(1)}°C`,
-          font: "700 11px JetBrains Mono, sans-serif",
-          fillColor: Cesium.Color.WHITE,
-          outlineColor: Cesium.Color.BLACK,
-          outlineWidth: 3,
-          style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-          showBackground: true,
-          backgroundColor: col.withAlpha(0.45),
-          backgroundPadding: new Cesium.Cartesian2(6, 3),
-          pixelOffset: new Cesium.Cartesian2(0, -10),
-          disableDepthTestDistance: Number.POSITIVE_INFINITY,
-        },
-      });
-    }
   };
 
   // Single per-frame clock shared by all incident pulse CallbackProperties so
@@ -1274,8 +1171,12 @@ export async function mountCesiumTwin(
       keep.add(entId);
       const isUg = Boolean(tr.underground);
       const altM = trainElevationM(tr);
-      const pos = Cesium.Cartesian3.fromDegrees(tr.lon, tr.lat, altM + 4);
+      const trackH = altM + 1.5;
+      const poleTopH = isUg ? altM + 26 : altM + 54;
+      const pos = Cesium.Cartesian3.fromDegrees(tr.lon, tr.lat, poleTopH);
+      const stemPositions = Cesium.Cartesian3.fromDegreesArrayHeights([tr.lon, tr.lat, trackH, tr.lon, tr.lat, poleTopH]);
       const lineCode = parseMtrLineCode(tr.title, tr.lineCode);
+      const lineHex = isUg ? "#38bdf8" : mtrLineColor(lineCode);
       const iconUrl = makeMtrMonitorIcon(lineCode, isUg);
       const shouldShow = !isUg || undergroundXrayActive;
       const destText = tr.title.replace(/^[A-Z]{2,4}\s+/, "").trim();
@@ -1285,6 +1186,9 @@ export async function mountCesiumTwin(
         existing.show = shouldShow;
         if (existing.billboard) {
           existing.billboard.image = new Cesium.ConstantProperty(iconUrl);
+        }
+        if (existing.polyline) {
+          existing.polyline.positions = new Cesium.ConstantProperty(stemPositions);
         }
       } else {
         trainSource.entities.add({
@@ -1299,7 +1203,18 @@ export async function mountCesiumTwin(
             verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
             scaleByDistance: new Cesium.NearFarScalar(350, 1.15, 16_000, 0.55),
             distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 22_000),
-            disableDepthTestDistance: 4500,
+            disableDepthTestDistance: Number.POSITIVE_INFINITY,
+          },
+          polyline: {
+            positions: stemPositions,
+            width: 2.0,
+            material: isUg
+              ? new Cesium.PolylineDashMaterialProperty({
+                  color: Cesium.Color.fromCssColorString(lineHex).withAlpha(0.82),
+                  dashLength: 10,
+                })
+              : Cesium.Color.fromCssColorString(lineHex).withAlpha(0.86),
+            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 16_000),
           },
           label: destText
             ? {
@@ -1311,7 +1226,7 @@ export async function mountCesiumTwin(
                 style: Cesium.LabelStyle.FILL_AND_OUTLINE,
                 pixelOffset: new Cesium.Cartesian2(0, -34),
                 distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 5200),
-                disableDepthTestDistance: 4500,
+                disableDepthTestDistance: Number.POSITIVE_INFINITY,
               }
             : undefined,
         });
@@ -1329,14 +1244,21 @@ export async function mountCesiumTwin(
       const entId = `bus-${b.id}`;
       keep.add(entId);
       const gH = groundHeightAt(b.lon, b.lat);
-      const pos = Cesium.Cartesian3.fromDegrees(b.lon, b.lat, gH + 3.5);
+      const roadH = gH + 1.5;
+      const poleTopH = gH + 42;
+      const pos = Cesium.Cartesian3.fromDegrees(b.lon, b.lat, poleTopH);
+      const stemPositions = Cesium.Cartesian3.fromDegreesArrayHeights([b.lon, b.lat, roadH, b.lon, b.lat, poleTopH]);
       const { operator, route } = parseBusTitle(b.title, b.operator, b.route);
+      const opColor = busOperatorStyle(operator).bg;
       const iconUrl = makeBusMonitorIcon(operator, route);
       const existing = busSource.entities.getById(entId);
       if (existing) {
         existing.position = new Cesium.ConstantPositionProperty(pos);
         if (existing.billboard) {
           existing.billboard.image = new Cesium.ConstantProperty(iconUrl);
+        }
+        if (existing.polyline) {
+          existing.polyline.positions = new Cesium.ConstantProperty(stemPositions);
         }
       } else {
         busSource.entities.add({
@@ -1350,7 +1272,13 @@ export async function mountCesiumTwin(
             verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
             scaleByDistance: new Cesium.NearFarScalar(250, 1.1, 9_500, 0.5),
             distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 10_000),
-            disableDepthTestDistance: 3500,
+            disableDepthTestDistance: Number.POSITIVE_INFINITY,
+          },
+          polyline: {
+            positions: stemPositions,
+            width: 1.8,
+            material: Cesium.Color.fromCssColorString(opColor).withAlpha(0.84),
+            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 8_500),
           },
         });
       }
@@ -1675,9 +1603,21 @@ export async function mountCesiumTwin(
 
   flyToPose(initialPose, 0.15);
 
+  const syncAutoLodFromCamera = () => {
+    if (currentMesh !== "auto") return;
+    const altM = Math.max(120, Math.round(viewer.camera.positionCartographic?.height || initialPose.altitudeM));
+    const nextTier = resolve3dLodTier(currentMesh, altM, activeLodTier);
+    if (nextTier !== activeLodTier) applyLodTier(nextTier);
+  };
+
   if (onCameraChange) {
     viewer.camera.changed.addEventListener(() => onCameraChange(getPose()));
-    viewer.camera.moveEnd.addEventListener(() => onCameraChange(getPose()));
+    viewer.camera.moveEnd.addEventListener(() => {
+      onCameraChange(getPose());
+      syncAutoLodFromCamera();
+    });
+  } else {
+    viewer.camera.moveEnd.addEventListener(syncAutoLodFromCamera);
   }
 
   viewer.camera.moveEnd.addEventListener(() => {
@@ -1787,6 +1727,7 @@ export async function mountCesiumTwin(
     flyToPose,
     getPose,
     setMeshMode: async (mode) => applyVisualStyle(mode),
+    getActiveLodTier: () => activeLodTier,
     setClockOffsetMinutes,
     setAtmosphere,
     setLiveTrafficRoads,
@@ -1798,7 +1739,6 @@ export async function mountCesiumTwin(
       syncTrafficFlow();
     },
     isTrafficFlowOn: () => trafficFlow.isEnabled(),
-    setMicroclimateTemps,
     setBrainInsights,
     set3dCameras,
     setOrbit: (on) => {
@@ -1827,13 +1767,15 @@ export async function mountCesiumTwin(
   let terrainRedrapeTimer = 0;
   (window as unknown as Record<string, unknown>)["__cesiumTwin"] = {
     mesh: () => currentMesh,
+    activeLodTier: () => activeLodTier,
+    hasF2TexturedMesh: () => Boolean(f2Tileset),
     hasTerrain: () => !(viewer.terrainProvider instanceof Cesium.EllipsoidTerrainProvider),
     sampleGroundHeight: (lon: number, lat: number) => groundHeightAt(lon, lat),
     hasBuildings: () => Boolean(buildingTileset),
     hasInfrastructure: () => Boolean(infraTileset),
     hasWater: () => Boolean(waterHandle),
     hasMtrTracks: () => Boolean(mtrTrackPrimitive),
-    hasCyberShader: () => Boolean(buildingTileset?.customShader),
+    hasF1GlassShader: () => Boolean(buildingTileset?.customShader),
     bloomEnabled: () => Boolean(bloomStage.enabled),
     trafficFlowOn: () => trafficFlow.isEnabled(),
     cloudsVisible: () => cloudsVisible,

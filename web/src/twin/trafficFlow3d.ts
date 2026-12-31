@@ -19,6 +19,7 @@ import * as Cesium from "cesium";
 import { sharedDtmCache, type DtmGridCache } from "./dtmGrid.ts";
 import {
   chunkPolylineForStreaming,
+  countTunnelTrafficFeatures,
   cullTrafficSegments,
   prepareTrafficSegments,
   type PreparedTrafficSegment,
@@ -27,6 +28,7 @@ import {
 
 export interface TrafficFlow3dStats {
   totalSegments: number;
+  skippedTunnelFeatures: number;
   activeSegments: number;
   chunkCount: number;
   primitiveCount: number;
@@ -157,6 +159,7 @@ export function createTrafficFlow3d(
   const relativeHeightM = opts?.relativeHeightM ?? 0.0;
 
   let allSegments: PreparedTrafficSegment[] = [];
+  let skippedTunnelFeatures = 0;
   let visible = true;
   let nightBoost = 0;
   let disposed = false;
@@ -387,6 +390,7 @@ export function createTrafficFlow3d(
   return {
     setRoads(fc) {
       if (disposed) return;
+      skippedTunnelFeatures = fc ? countTunnelTrafficFeatures(fc) : 0;
       allSegments = fc ? prepareTrafficSegments(fc) : [];
       heightCache.clear();
       rebuildVisibleBatch(true);
@@ -416,6 +420,7 @@ export function createTrafficFlow3d(
       const b = activeBatch ?? pendingBatch;
       return {
         totalSegments: allSegments.length,
+        skippedTunnelFeatures,
         activeSegments: b?.activeSegments ?? 0,
         chunkCount: b?.chunkCount ?? 0,
         primitiveCount: b?.primitives.length ?? 0,

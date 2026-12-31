@@ -1358,10 +1358,10 @@ export async function mountCesiumTwin(
     onNotice?.("地政總署 F2 實景 3D 圖磚暫不可用（需連接 Worker /config/3d）");
   }
 
-  // Click picking on 2D vehicle icons, the single active 3D GLB model, and 3D glass landmark billboards:
+  // Click picking on 2D vehicle icons, the single active 3D GLB model, and 3D landmark leader pins:
   //   - Click a vehicle icon -> load GLB + hide icon + god's-eye chase
   //   - Click the active GLB again -> release
-  //   - Click a 3D landmark glass label -> fly smoothly to its viewpoint / calibrated pose
+  //   - Click a 3D landmark pin/dot (DOM pills handle their own clicks directly) -> fly to viewpoint
   //   - Click empty scene while locked -> release
   const pickHandler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
   pickHandler.setInputAction((click: Cesium.ScreenSpaceEventHandler.PositionedEvent) => {
@@ -1502,7 +1502,7 @@ export async function mountCesiumTwin(
     });
   };
 
-  // 3D-only glass landmark billboards with leader pins, LOD, toolbar safe-zone & click-to-fly
+  // 3D-only DOM frosted-glass landmark labels with 3D leader pins, LOD, toolbar safe-zone & click-to-fly
   landmarksHandle = addHkLandmarks(viewer, (pose) => {
     flyToPose(pose, 1.25);
   });

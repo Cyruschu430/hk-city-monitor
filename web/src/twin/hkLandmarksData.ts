@@ -341,3 +341,104 @@ export function computeLandmarkVisibility(
 
   return visible;
 }
+
+export interface Vec3Like {
+  x: number;
+  y: number;
+  z: number;
+}
+
+// WGS84 ellipsoid semi-axes (metres)
+const WGS84_A = 6_378_137.0;
+const WGS84_B = 6_356_752.3142451793;
+
+/**
+ * Returns true iff `pointWC` lies strictly in front of the camera plane (`(point - cam) · dir > 0`).
+ * Rejects points behind the camera before screen projection.
+ */
+export function isPointInFrontOfCamera(
+  camPosWC: Vec3Like,
+  camDirWC: Vec3Like,
+  pointWC: Vec3Like,
+): boolean {
+  const dx = pointWC.x - camPosWC.x;
+  const dy = pointWC.y - camPosWC.y;
+  const dz = pointWC.z - camPosWC.z;
+  return dx * camDirWC.x + dy * camDirWC.y + dz * camDirWC.z > 0;
+}
+
+/**
+ * Exact WGS84 ellipsoid horizon occlusion test (scaled unit-sphere ray-segment check,
+ * equivalent to Cesium.EllipsoidalOccluder.isPointVisible).
+ * Returns false when Earth's curvature blocks line of sight between `camPosWC` and `pointWC`.
+ */
+export function isPointAboveHorizon(
+  camPosWC: Vec3Like,
+  pointWC: Vec3Like,
+  radiusXY = WGS84_A,
+  radiusZ = WGS84_B,
+): boolean {
+  const invXY = 1 / radiusXY;
+  const invZ = 1 / radiusZ;
+  const cx = camPosWC.x * invXY;
+  const cy = camPosWC.y * invXY;
+  const cz = camPosWC.z * invZ;
+  const px = pointWC.x * invXY;
+  const py = pointWC.y * invXY;
+  const pz = pointWC.z * invZ;
+
+  const camSq = cx * cx + cy * cy + cz * cz;
+  if (camSq <= 1) return true;
+
+  const dx = px - cx;
+  const dy = py - cy;
+  const dz = pz - cz;
+  const dirSq = dx * dx + dy * dy + dz * dz;
+  if (dirSq <= 1e-18) return true;
+
+  const t = -(dx * cx + dy * cy + dz * cz) / dirSq;
+  if (t <= 0 || t >= 1) return true;
+
+  const mx = cx + t * dx;
+  const my = cy + t * dy;
+  const mz = cz + t * dz;
+  return mx * mx + my * my + mz * mz >= 1.0 - 1e-12;
+}
+
+/** Snap a CSS pixel coordinate to the nearest physical device pixel so DOM text stays sharp at any DPR. */
+export function snapToDevicePixel(cssPx: number, dpr = 1): number {
+  const scale = Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
+  return Math.round(cssPx * scale) / scale;
+}
+
+export interface LandmarkDomPlacement {
+  leftPx: number;
+  topPx: number;
+  opacity: number;
+  transform: string;
+}
+
+/**
+ * Compute crisp device-pixel-snapped DOM overlay placement for a bottom-centered landmark pill
+ * whose pointer caret meets `(screenX, screenY)` (the projected tip of its 3D leader pin).
+ * Never applies CSS scaling so native browser font rasterisation stays razor-sharp at any DPR.
+ */
+export function computeLandmarkDomPlacement(
+  screenX: number,
+  screenY: number,
+  widthPx: number,
+  heightPx: number,
+  distM: number,
+  dpr = 1,
+): LandmarkDomPlacement {
+  const leftPx = snapToDevicePixel(screenX - widthPx * 0.5, dpr);
+  const topPx = snapToDevicePixel(screenY - heightPx, dpr);
+  const t = Math.max(0, Math.min(1, (distM - 900) / (22_000 - 900)));
+  const opacity = Math.round((0.98 - t * 0.16) * 100) / 100;
+  return {
+    leftPx,
+    topPx,
+    opacity,
+    transform: `translate3d(${leftPx}px, ${topPx}px, 0)`,
+  };
+}

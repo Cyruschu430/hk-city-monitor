@@ -235,5 +235,44 @@ export function detectCorrelations(pulse: PulseSnapshot | null): CorrelationCard
     }
   }
 
+  // 7) Rain-on-Slope (D2 derived: CEDD 500 m historical landslide grid x HKO district rainfall)
+  const slopeRisk = pulse.derived?.slope_risk;
+  if (slopeRisk && Array.isArray(slopeRisk.cells) && (slopeRisk.summary.high > 0 || slopeRisk.summary.medium > 0)) {
+    const elevated = slopeRisk.cells.filter((c) => c.level === "high" || c.level === "medium");
+    const top = elevated[0];
+    if (top) {
+      const rainObs = slopeRisk.inputs.find((i) => i.id === "hko_rhrread")?.observedAt ?? slopeRisk.computed_at;
+      const ceddObs = slopeRisk.inputs.find((i) => i.id === "cedd_landslide_incidents")?.observedAt ?? slopeRisk.computed_at;
+      cards.push({
+        id: "derived-slope-risk",
+        severity: slopeRisk.summary.high > 0 ? "alert" : "warn",
+        title: {
+          tc: `推算：歷史紀錄 + 今日雨量（高 ${slopeRisk.summary.high} · 中 ${slopeRisk.summary.medium} 格）`,
+          en: `Estimated: Historical records + today's rainfall (${slopeRisk.summary.high} high · ${slopeRisk.summary.medium} med cells)`,
+        },
+        summary: {
+          tc: `推算：${top.district_tc}${top.sample_location ? `（${top.sample_location}）` : ""} 500 米格內有 ${top.incidents_total} 宗歷史山泥傾瀉紀錄${top.last_year ? `（最近 ${top.last_year} 年）` : ""}，配對雨量 ${top.rain_24h_mm.toFixed(1)} 毫米；非官方山泥傾瀉預報。`,
+          en: `Estimated: ${top.district_en} 500 m cell has ${top.incidents_total} historical CEDD landslide record(s)${top.last_year ? ` (latest ${top.last_year})` : ""} paired with ${top.rain_24h_mm.toFixed(1)} mm rainfall; not an official landslide forecast.`,
+        },
+        lat: top.lat,
+        lon: top.lon,
+        evidence: [
+          {
+            source: "hko_rhrread",
+            label: { tc: "天文台各區雨量", en: "HKO District Rainfall" },
+            value: `${top.rain_24h_mm.toFixed(1)} mm`,
+            observedAt: rainObs,
+          },
+          {
+            source: "cedd_landslide_incidents",
+            label: { tc: "土力工程處山泥傾瀉歷史紀錄", en: "CEDD Landslide Incidents" },
+            value: `${top.incidents_total} (${top.cell_id})`,
+            observedAt: ceddObs,
+          },
+        ],
+      });
+    }
+  }
+
   return cards;
 }

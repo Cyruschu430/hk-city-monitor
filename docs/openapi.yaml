@@ -1,0 +1,512 @@
+openapi: 3.1.0
+info:
+  title: HK City Monitor Worker API
+  version: 2.0.0
+  description: >
+    Zero-key, CORS-open read-only civic data API for HK City Monitor.
+    Serves consolidated HKSAR open-data snapshots (/pulse.json), deterministic
+    derived GeoJSON layers (/derived/*.geojson, always labelled Estimated with
+    verbatim input timestamps), 24-hour 15-minute replay history, a stateless
+    JSON-RPC 2.0 Model Context Protocol endpoint (POST /mcp), public LandsD 3D
+    Tiles config, and a whitelist-limited HTTPS CORS proxy.
+  license:
+    name: AGPL-3.0-only
+    url: https://www.gnu.org/licenses/agpl-3.0.html
+servers:
+  - url: https://hkcm-proxy.cyruschu.com
+    description: Production Cloudflare Worker
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Worker liveness and configuration summary
+      responses:
+        "200":
+          description: Worker is healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+  /pulse.json:
+    get:
+      operationId: getPulse
+      summary: Consolidated live HKSAR open-data snapshot (schema v2)
+      description: >
+        Edge-cached (60s) snapshot of core HKSAR open-data feeds plus derived
+        layers (road_events, flood_risk, slope_risk, microclimate). Every feed
+        preserves its publisher's verbatim observation timestamp.
+      responses:
+        "200":
+          description: Consolidated pulse snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PulseSnapshot"
+  /derived/road_events.geojson:
+    get:
+      operationId: getDerivedRoadEvents
+      summary: D3 deterministic road event chain (Estimated)
+      description: >
+        Links TD/HyD roadworks within 300 m of TD speed segments below their
+        7-day hourly median and attaches matching Special Traffic News items.
+        Returns zero features when no roadworks are published.
+      responses:
+        "200":
+          description: Estimated road event chain GeoJSON FeatureCollection
+          content:
+            application/geo+json:
+              schema:
+                $ref: "#/components/schemas/DerivedFeatureCollection"
+  /derived/flood_risk.geojson:
+    get:
+      operationId: getDerivedFloodRisk
+      summary: D1 deterministic flood risk at DSD blackspots and low-lying areas (Estimated)
+      description: >
+        Combines HKO +0..+2 h gridded rainfall nowcast (500 m buffer mean or
+        nearest cell) with 4 DSD flooding blackspots and 26 DSD coastal
+        low-lying / windy residential areas. Refreshed every 12 minutes.
+      responses:
+        "200":
+          description: Estimated flood risk GeoJSON FeatureCollection
+          content:
+            application/geo+json:
+              schema:
+                $ref: "#/components/schemas/DerivedFeatureCollection"
+  /derived/slope_risk.geojson:
+    get:
+      operationId: getDerivedSlopeRisk
+      summary: D2 deterministic rain-on-slope hint (Estimated)
+      description: >
+        500 m Hong Kong grid combining 10,854 CEDD historical landslide
+        incidents with HKO district rolling 24 h rainfall. Emits zero features
+        when there is no rain.
+      responses:
+        "200":
+          description: Estimated rain-on-slope GeoJSON FeatureCollection
+          content:
+            application/geo+json:
+              schema:
+                $ref: "#/components/schemas/DerivedFeatureCollection"
+  /derived/microclimate.geojson:
+    get:
+      operationId: getDerivedMicroclimate
+      summary: D6 deterministic microclimate hotspots IDW grid (Estimated)
+      description: >
+        Coarse IDW (p=2) temperature and Hong Kong Heat Index grid interpolated
+        from HKO 1-minute mean air temperature and 10-minute HKHI stations,
+        carrying exact station count and legend bands.
+      responses:
+        "200":
+          description: Estimated microclimate IDW GeoJSON FeatureCollection
+          content:
+            application/geo+json:
+              schema:
+                $ref: "#/components/schemas/DerivedFeatureCollection"
+  /history/index.json:
+    get:
+      operationId: getHistoryIndex
+      summary: List available 15-minute replay snapshots in the rolling 24h ring buffer
+      responses:
+        "200":
+          description: Sorted list of up to 96 R2 snapshot keys
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryIndex"
+        "503":
+          description: R2 PULSE_BUCKET is not bound on this Worker deployment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /history/{date}/{hhmm}.json:
+    get:
+      operationId: getHistorySnapshot
+      summary: Fetch one historical pulse.json snapshot from the 24h ring buffer
+      parameters:
+        - name: date
+          in: path
+          required: true
+          description: HKT calendar date (YYYY-MM-DD)
+          schema:
+            type: string
+            pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+        - name: hhmm
+          in: path
+          required: true
+          description: HKT 15-minute slot (HHmm, e.g. 2015)
+          schema:
+            type: string
+            pattern: "^\\d{4}$"
+      responses:
+        "200":
+          description: Immutable historical pulse snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PulseSnapshot"
+        "400":
+          description: Malformed history key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: History snapshot missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: R2 PULSE_BUCKET is not bound
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /mcp:
+    post:
+      operationId: postMcp
+      summary: Stateless JSON-RPC 2.0 Model Context Protocol endpoint
+      description: >
+        Supports initialize, tools/list, and tools/call for hkcm_city_pulse,
+        hkcm_border_wait, hkcm_ae_waiting, hkcm_weather_warnings,
+        hkcm_traffic_incidents, and hkcm_twin_link. Zero API key required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JsonRpcRequest"
+      responses:
+        "200":
+          description: JSON-RPC 2.0 result or error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JsonRpcResponse"
+        "405":
+          description: Method not allowed (POST required)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /config/3d:
+    get:
+      operationId: getConfig3d
+      summary: Public LandsD 3D Tiles endpoint URLs
+      description: >
+        Returns non-keyed WGS84 3D Tiles URLs (building, infrastructure,
+        tilemodel) configured via Worker environment variables. Refuses keyed
+        URLs with HTTP 503.
+      responses:
+        "200":
+          description: Configured public 3D Tiles endpoints
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Config3dResponse"
+        "503":
+          description: 3D tileset URLs missing or rejected as keyed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /proxy:
+    get:
+      operationId: proxyUpstream
+      summary: Whitelist-limited HTTPS GET CORS proxy
+      description: >
+        Proxies HTTPS GET requests only to hosts declared in sources.json
+        (default port 443, max 3 validated redirects, 16 MiB body cap).
+        Edge-cached 60s for data and 24h for tiles; per-IP miss rate limits
+        (60/min data, 120/min tiles).
+      parameters:
+        - name: url
+          in: query
+          required: true
+          description: URL-encoded https:// target whose host is in sources.json
+          schema:
+            type: string
+            format: uri
+      responses:
+        "200":
+          description: Proxied upstream payload with CORS headers and X-HKCM-Cache
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: Missing, invalid, non-HTTPS, or credentialed URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Target host not in sources.json registry or non-443 port
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: Upstream body exceeded 16 MiB limit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Per-IP rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: Upstream fetch failed or redirect left allowed domain
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "504":
+          description: Upstream request timed out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+components:
+  schemas:
+    BilingualLabel:
+      type: object
+      required:
+        - tc
+        - en
+      properties:
+        tc:
+          type: string
+        en:
+          type: string
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+    HealthResponse:
+      type: object
+      required:
+        - ok
+        - version
+        - whitelistHosts
+        - hasR2
+      properties:
+        ok:
+          type: boolean
+        version:
+          type: string
+        whitelistHosts:
+          type: integer
+        hasR2:
+          type: boolean
+    PulseFeed:
+      type: object
+      required:
+        - group
+        - publisher
+        - url
+        - observedAt
+        - format
+        - data
+      properties:
+        group:
+          type: string
+        publisher:
+          $ref: "#/components/schemas/BilingualLabel"
+        url:
+          type: string
+          format: uri
+        observedAt:
+          type:
+            - string
+            - "null"
+        format:
+          type: string
+          enum:
+            - json
+            - text
+        data:
+          description: Verbatim parsed JSON or text payload from the upstream publisher
+    PulseSnapshot:
+      type: object
+      required:
+        - v
+        - generatedAt
+        - okCount
+        - totalCount
+        - feeds
+        - errors
+        - derived
+        - attribution
+      properties:
+        v:
+          type: integer
+        generatedAt:
+          type: string
+          format: date-time
+        okCount:
+          type: integer
+        totalCount:
+          type: integer
+        feeds:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/PulseFeed"
+        errors:
+          type: object
+          additionalProperties:
+            type: string
+        derived:
+          type: object
+          properties:
+            road_events:
+              $ref: "#/components/schemas/DerivedFeatureCollection"
+            flood_risk:
+              $ref: "#/components/schemas/DerivedFeatureCollection"
+            slope_risk:
+              $ref: "#/components/schemas/DerivedFeatureCollection"
+            microclimate:
+              $ref: "#/components/schemas/DerivedFeatureCollection"
+        attribution:
+          type: string
+    DerivedInputStamp:
+      type: object
+      required:
+        - id
+        - observedAt
+      properties:
+        id:
+          type: string
+        observedAt:
+          type:
+            - string
+            - "null"
+    DerivedFeatureCollection:
+      type: object
+      required:
+        - type
+        - estimated
+        - label
+        - computed_at
+        - inputs
+        - features
+      properties:
+        type:
+          type: string
+          enum:
+            - FeatureCollection
+        estimated:
+          type: boolean
+        label:
+          $ref: "#/components/schemas/BilingualLabel"
+        status:
+          type: string
+        computed_at:
+          type: string
+          format: date-time
+        inputs:
+          type: array
+          items:
+            $ref: "#/components/schemas/DerivedInputStamp"
+        features:
+          type: array
+          items:
+            type: object
+    HistoryIndex:
+      type: object
+      required:
+        - v
+        - count
+        - keys
+      properties:
+        v:
+          type: integer
+        count:
+          type: integer
+        keys:
+          type: array
+          items:
+            type: string
+    Config3dResponse:
+      type: object
+      required:
+        - wgs84
+      properties:
+        wgs84:
+          type: object
+          required:
+            - building
+            - infrastructure
+            - tilemodel
+          properties:
+            building:
+              type: string
+              format: uri
+            infrastructure:
+              type: string
+              format: uri
+            tilemodel:
+              type: string
+              format: uri
+    JsonRpcRequest:
+      type: object
+      required:
+        - jsonrpc
+        - method
+      properties:
+        jsonrpc:
+          type: string
+          enum:
+            - "2.0"
+        id:
+          type:
+            - string
+            - integer
+            - "null"
+        method:
+          type: string
+          enum:
+            - initialize
+            - tools/list
+            - tools/call
+        params:
+          type: object
+    JsonRpcResponse:
+      type: object
+      required:
+        - jsonrpc
+      properties:
+        jsonrpc:
+          type: string
+          enum:
+            - "2.0"
+        id:
+          type:
+            - string
+            - integer
+            - "null"
+        result:
+          type: object
+        error:
+          type: object
+          properties:
+            code:
+              type: integer
+            message:
+              type: string

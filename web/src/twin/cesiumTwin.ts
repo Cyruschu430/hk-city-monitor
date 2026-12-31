@@ -597,6 +597,7 @@ export async function mountCesiumTwin(
   // Curved Hong Kong MTR railway corridors draped onto DTM terrain
   let mtrTrackPrimitive: Cesium.Primitive | null = null;
   let lastMtrTracksFc: GeoJSON.FeatureCollection | null = null;
+  let mtrOsmCreditAdded = false;
   const rebuildMtrTracks = () => {
     if (mtrTrackPrimitive) {
       viewer.scene.primitives.remove(mtrTrackPrimitive);
@@ -644,6 +645,15 @@ export async function mountCesiumTwin(
       asynchronous: true,
     });
     viewer.scene.primitives.add(mtrTrackPrimitive);
+    if (!mtrOsmCreditAdded && viewer.creditDisplay) {
+      viewer.creditDisplay.addStaticCredit(
+        new Cesium.Credit(
+          'MTR track geometry <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors (ODbL)</a>',
+          true,
+        ),
+      );
+      mtrOsmCreditAdded = true;
+    }
   };
   const setMtrTracks = (fc: GeoJSON.FeatureCollection | null) => {
     lastMtrTracksFc = fc;

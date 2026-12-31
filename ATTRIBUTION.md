@@ -10,15 +10,15 @@ file is a licence requirement, not a courtesy.
 
 ## Summary
 
-- Total sources: **214**
-- Licence confirmed: **188**
+- Total sources: **217**
+- Licence confirmed: **191**
 - Unverified (intentionally blank): **26**
 
 ## Licence register
 
 ### HKSAR Government open data (data.gov.hk terms) — attribution required
 
-165 source(s).
+167 source(s).
 
 | Source | Name | URL |
 |---|---|---|
@@ -30,6 +30,8 @@ file is a licence requirement, not a courtesy.
 | `bus_eta` | Bus ETA — All Hong Kong | [link](https://data.etabus.gov.hk/v1/transport/kmb/stop-eta) |
 | `bus_eta_citybus_nlb` | Citybus / NLB ETA | [link](https://rt.data.gov.hk/v1/transport/batch/stop-eta) |
 | `cc_complaints_stats` | Consumer Council Complaint Statistics | [link](https://data.gov.hk/tc-data/dataset/cc-complaints-complaints-statistics) |
+| `cedd_landslide_incidents` | CEDD Location of Landslide Incidents (CSDI) | [link](https://portal.csdi.gov.hk/server/rest/services/common/cedd_rcd_1640249280153_17521/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson) |
+| `cedd_man_made_slopes` | CEDD Registered Man-made Slopes (CSDI) | [link](https://portal.csdi.gov.hk/server/rest/services/common/cedd_rcd_1636517655915_91216/FeatureServer/0/query?where=1%3D1&returnCountOnly=true&f=json) |
 | `censtatd_2021_census` | 2021 Population Census (latest published) | [link](https://www.censtatd.gov.hk/tc/scode500.html) |
 | `censtatd_press_rss` | Census and Statistics Department Press Release RSS | [link](https://www.censtatd.gov.hk/data/tc/press_release/rss.xml) |
 | `censtatd_table_110_01003` | Census and Statistics Department Population Growth (table 110-01003, half-yearly) | [link](https://www.censtatd.gov.hk/tc/web_table.html?id=110-01003&full_series=1&download_excel=1) |
@@ -87,6 +89,7 @@ file is a licence requirement, not a courtesy.
 | `csdi_lcsd_sports_centres` | LCSD Sports Centres (CSDI) | [link](https://portal.csdi.gov.hk/server/rest/services/common/lcsd_rcd_1629267205215_31341/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson) |
 | `csdi_lcsd_tennis` | LCSD Tennis Courts (CSDI) | [link](https://portal.csdi.gov.hk/server/rest/services/common/lcsd_rcd_1629267205215_84141/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson) |
 | `csdi_portal_api` | CSDI Common Spatial Data Infrastructure API | [link](https://portal.csdi.gov.hk/csdi-webpage/file-api?dataset_id=lcsd_rcd_1634540558875_77434&format=geojson&layer_name=SP) |
+| `devb_ke_carparks` | DEVB Energizing Kowloon East Carpark Info | [link](https://sps-opendata.pilotsmartke.gov.hk/rest/getCarparkInfos) |
 | `drone_rfz` | Drone Restricted Flight Zones (CAD) | data/drone_restricted_zone.geojson |
 | `dsd_flooding_blackspots` | DSD Flooding Blackspots (CSDI) | [link](https://portal.csdi.gov.hk/server/rest/services/common/dsd_rcd_1728891975004_392/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson) |
 | `dsd_low_lying_areas` | DSD Coastal Low-lying & Windy Residential Areas (CSDI) | [link](https://portal.csdi.gov.hk/server/rest/services/common/dsd_rcd_1728893209259_45363/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson) |
@@ -154,7 +157,6 @@ file is a licence requirement, not a courtesy.
 | `mardep_typhoon_shelters` | Marine Department Typhoon Shelters (CSDI) | [link](https://portal.csdi.gov.hk/server/rest/services/common/mardep_rcd_1730971403590_9667/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson) |
 | `mardep_vessel_arrivals` | Marine Department Vessel Arrivals / Departures (20 min) | [link](https://www.mardep.gov.hk/e_files/en/opendata/RN0010.XML) |
 | `mtr_bus_eta` | MTR Feeder Bus — Next Bus | [link](https://rt.data.gov.hk/v1/transport/mtr/bus/getSchedule) |
-| `mtr_lines` | MTR lines (reference) | data/mtr_lines.json |
 | `mtr_next_train` | MTR Next Train | [link](https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php?line=ISL&sta=ADM) |
 | `mtr_trains` | MTR train positions (estimated) | [link](https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php?line=ISL&sta=ADM) |
 | `ogcio_carpark_vacancy` | Real-time Car Park Vacancy (one-stop consolidated version) | [link](https://api.data.gov.hk/v1/carpark-info-vacancy) |
@@ -291,6 +293,14 @@ file is a licence requirement, not a courtesy.
 | Source | Name | URL |
 |---|---|---|
 | `nasa_eonet` | NASA EONET Natural Events | [link](https://eonet.gsfc.nasa.gov/api/v3/events/geojson?bbox=113.7,22.0,114.5,22.7&status=open) |
+
+### OpenStreetMap contributors — ODbL 1.0 (https://www.openstreetmap.org/copyright)
+
+1 source(s).
+
+| Source | Name | URL |
+|---|---|---|
+| `mtr_lines` | MTR lines (© OpenStreetMap contributors, ODbL) | data/mtr_lines.json |
 
 ### USGS — public domain (US Government work)
 

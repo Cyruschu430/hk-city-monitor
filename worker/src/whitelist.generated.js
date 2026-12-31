@@ -36,6 +36,7 @@ export default [
   "services.arcgisonline.com",
   "services9.arcgis.com",
   "sls.hkpl.gov.hk",
+  "sps-opendata.pilotsmartke.gov.hk",
   "static.data.gov.hk",
   "td2132022opendata.td.gov.hk",
   "tdcctv.data.one.gov.hk",

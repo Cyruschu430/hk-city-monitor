@@ -23,7 +23,9 @@ Acceptance
 - Synthetic nowcast with 0 mm → every point `low`; with > threshold → `high`; test both.
 - UI shows "推算" badge and the input timestamps; no wording implying an official DSD forecast.
 
-## D2. Rain-on-slope / landslide hint
+## D2. Rain-on-slope / landslide hint — **implemented**
+
+Shipped: `scripts/build_slope_grid.py` (500 m grid of 10,854 CEDD landslide incidents), `web/src/lib/slopeRisk.ts` + `worker/src/slopeRisk.js`, `/derived/slope_risk.geojson`, layer `slope_risk` (off by default), panel `slope_risk_list`. Zero rain emits zero features.
 
 Inputs
 - CEDD Location of Landslide Incidents — CSDI `cedd_rcd_1640249280153_17521` (10,854 records; `FAILDATE`, `SCALE`, `LOCATION`) — NEW
@@ -60,20 +62,23 @@ Inputs: `hko_warnsum`, `hko_swt`, DSD coastal low-lying (D1), MD Typhoon Shelter
 Output: one "颱風" mode section that lists, by district: warnings, low-lying spots at risk, nearest
 shelter, ferry status, flight disruptions. All cards keep their own source timestamps.
 
-## D5. Parking & EV finder
+## D5. Parking & EV finder — **implemented**
+
+Shipped: `sources.json` entry `devb_ke_carparks`, `web/src/lib/parkingFinder.ts` + test, panel `parking_finder` in `traffic` and `civic` verticals. Unknown vacancy stays `null` / "未知" (never 0); each park keeps its own publisher timestamp.
 
 Inputs: `td_carpark_vacancy`, `ogcio_carpark_vacancy`, DEVB Kowloon East `https://sps-opendata.pilotsmartke.gov.hk/rest/getCarparkInfos` (LIVE, 25 carparks — NEW), `epd_ev_chargers` (static).
 Method: nearest-with-vacancy within N metres of the map centre; vacancy = live counts or `unknown`
 (never 0). Output ranked list with `distance_m`, `vacancy_known:true|false`, `source`.
 
-## D6. Microclimate hotspots
+## D6. Microclimate hotspots — **implemented**
 
-Inputs: HKO 1-minute temperature (~39 stations, `ck_hk_hko_rss_latest_one_minute_mean_air_temp`), HKO Heat Index (`hko_heat_index`), optionally EPD lamppost AQ (only if a collector can reach its host — currently unreachable from the probe vantage points).
+Shipped: `scripts/build_hko_stations.py`, `web/src/lib/microclimate.ts` + `worker/src/microclimate.js`, `/derived/microclimate.geojson`, layer `microclimate_hotspots` (off by default, with colour legend), panel `microclimate_hotspots` showing 推算 label and station count.
+
+Inputs: HKO 1-minute temperature (~39 stations, `hko_1min_temperature` / `ck_hk_hko_rss_latest_one_minute_mean_air_temp`), HKO Heat Index (`hko_heat_index`), optionally EPD lamppost AQ (only if a collector can reach its host — currently unreachable from the probe vantage points).
 Method: IDW interpolation onto a coarse grid, `estimated:true`, station count shown.
 
 ## Status
 
-- D1 shipped (PR #12), D3 shipped (PR #9), D4 shipped (PR #13).
-- D2, D5, D6 are candidates; each ships as its own PR through the registries.
-- Every new source must also be added to `sources.json` (licence, cadence, attribution) and `ATTRIBUTION.md` must be regenerated with `scripts/apply_licenses.py`.
+- D1 shipped (PR #12), D3 shipped (PR #9), D4 shipped (PR #13); D2, D5, D6 implemented in backlog batch 1.
+- Every new source must also be added to `sources.json` (licence, cadence, attribution) and `ATTRIBUTION.md` must be regenerated with `scripts/apply_licenses.py` and `scripts/build_attribution.py`.
 - After any change to `sources.json`, `data/panels.json` or `data/layers.json`, run `node scripts/build_landing.mjs` and commit the regenerated public pages so `scripts/check_doc_counts.py` stays green.

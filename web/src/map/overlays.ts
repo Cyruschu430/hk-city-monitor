@@ -1538,25 +1538,46 @@ async function polygonLayer(map: maplibregl.Map, def: LayerDefRaw, args: LayerAr
   const src = args.registry.byId.get(def.source);
   if (!src) throw new Error(`layer ${def.id}: source ${def.source} 唔存在`);
   const gen = args.gen ?? 0;
-  const res = await fetch(fetchUrl(src), { signal: AbortSignal.timeout(25_000) });
-  if (stale(args, gen)) throw new Error("obsolete layer request");
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = (await res.json()) as GeoJSON.FeatureCollection;
-  const n = data?.features?.length ?? 0;
-  if (n === 0) throw new Error("geojson 冇 feature");
+  const adapterKey = def.adapter ?? def.source;
+  const panel: PanelDefRaw = args.registry.panels.find((p) => p.source === def.source) ?? {
+    id: def.id,
+    source: def.source,
+    render: "list",
+    title: { tc: def.title?.tc ?? def.id, en: def.title?.en ?? def.id },
+    params: {},
+    cadence_note: { tc: "", en: "" },
+  };
+
+  let data: GeoJSON.FeatureCollection;
+  const adapterDriven = hasAdapter(adapterKey);
+  if (adapterDriven) {
+    const { geo } = await adaptPanel(panel, args.ctx, def.adapter);
+    if (stale(args, gen)) throw new Error("obsolete layer request");
+    if (!geo) throw new Error(`layer ${def.id}: adapter 冇提供 geo 資料`);
+    data = geo;
+  } else {
+    const res = await fetch(fetchUrl(src), { signal: AbortSignal.timeout(25_000) });
+    if (stale(args, gen)) throw new Error("obsolete layer request");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    data = (await res.json()) as GeoJSON.FeatureCollection;
+    const n = data?.features?.length ?? 0;
+    if (n === 0) throw new Error("geojson 冇 feature");
+  }
 
   const id = `${PREFIX}${def.id}`;
   if (stale(args, gen)) throw new Error("obsolete layer request");
   map.addSource(id, { type: "geojson", data });
   const defaultFill = def.popup === "shelter_popup" ? "#06b6d4" : "#ff5d6c";
   const defaultStroke = def.popup === "shelter_popup" ? "#22d3ee" : "#ffd166";
+  const fillOpacity =
+    def.popup === "slope_risk_popup" ? 0.36 : def.popup === "microclimate_popup" ? 0.32 : 0.18;
   map.addLayer({
     id: `${id}-fill`,
     type: "fill",
     source: id,
     paint: {
       "fill-color": ["coalesce", ["get", "fill"], defaultFill] as never,
-      "fill-opacity": 0.18,
+      "fill-opacity": fillOpacity,
     },
   });
   map.addLayer({
@@ -1565,14 +1586,155 @@ async function polygonLayer(map: maplibregl.Map, def: LayerDefRaw, args: LayerAr
     source: id,
     paint: {
       "line-color": ["coalesce", ["get", "stroke"], defaultStroke] as never,
-      "line-width": 1.4,
-      "line-opacity": 0.9,
+      "line-width": def.popup === "microclimate_popup" ? 0.6 : 1.4,
+      "line-opacity": def.popup === "microclimate_popup" ? 0.45 : 0.9,
     },
   });
   if (stale(args, gen)) throw new Error("obsolete layer request");
 
+  if (adapterDriven && def.refresh_ms && def.refresh_ms >= 30_000) {
+    const timer = window.setInterval(async () => {
+      if (!map.getSource(id)) {
+        window.clearInterval(timer);
+        forgetFrameTimer(id);
+        return;
+      }
+      try {
+        const { geo } = await adaptPanel(panel, args.ctx, def.adapter);
+        const s = map.getSource(id) as maplibregl.GeoJSONSource | undefined;
+        if (s && geo) s.setData(geo);
+      } catch {
+        /* keep previous derived frame on transient failure */
+      }
+    }, def.refresh_ms);
+    frameTimers.set(id, timer);
+  }
+
   const esc = (s: unknown) =>
     String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string);
+
+  if (def.popup === "slope_risk_popup") {
+    map.on("click", `${id}-fill`, (e) => {
+      const f = e.features?.[0];
+      if (!f) return;
+      const p = (f.properties ?? {}) as Record<string, unknown>;
+      const tc = lang() === "tc";
+      const level = String(p["level"] ?? "low");
+      const color = level === "high" ? "#ef4444" : level === "medium" ? "#f97316" : "#eab308";
+      const bg =
+        level === "high"
+          ? "rgba(239,68,68,.2)"
+          : level === "medium"
+            ? "rgba(249,115,22,.2)"
+            : "rgba(234,179,8,.2)";
+      const lvlLabel =
+        level === "high"
+          ? tc
+            ? "高"
+            : "HIGH"
+          : level === "medium"
+            ? tc
+              ? "中"
+              : "MEDIUM"
+            : tc
+              ? "低"
+              : "LOW";
+      const dist = tc ? String(p["district_tc"] || p["district_en"] || "") : String(p["district_en"] || p["district_tc"] || "");
+      const loc = String(p["sample_location"] || p["cell_id"] || "");
+      const inc = Number(p["incidents_total"] ?? 0);
+      const lastYear = p["last_year"] ? String(p["last_year"]) : "—";
+      const rain = Number(p["rain_24h_mm"] ?? 0);
+      const computedAt = String(p["computed_at"] ?? "");
+      let inputsList: { id?: string; observedAt?: string | null }[] = [];
+      const rawInputs = p["inputs"];
+      if (Array.isArray(rawInputs)) inputsList = rawInputs as { id?: string; observedAt?: string | null }[];
+      else if (typeof rawInputs === "string" && rawInputs.startsWith("[")) {
+        try {
+          const parsed = JSON.parse(rawInputs);
+          if (Array.isArray(parsed)) inputsList = parsed as { id?: string; observedAt?: string | null }[];
+        } catch {
+          /* ignore */
+        }
+      }
+      const inputsLine = inputsList
+        .map((i) => `${i.id ?? ""}${i.observedAt ? ` @ ${i.observedAt}` : ""}`)
+        .filter(Boolean)
+        .join(" · ");
+      new maplibregl.Popup({ closeButton: true, className: "cam-popup", maxWidth: "330px" })
+        .setLngLat(e.lngLat)
+        .setHTML(
+          `<div class="attr-popup">` +
+            `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">` +
+            `<span style="padding:1px 6px;border-radius:4px;background:${bg};border:1px solid ${color};color:${color};font-size:10px;font-weight:700">${tc ? "推算" : "ESTIMATED"} · ${esc(lvlLabel)}</span>` +
+            `<b>${esc(dist || loc)}</b></div>` +
+            `<div style="color:var(--night-dim);font-size:11px;margin-top:3px">${esc(loc)} (${esc(p["cell_id"])})</div>` +
+            `<div style="margin-top:6px;font-weight:600;color:${color}">${tc ? "歷史紀錄 + 今日雨量" : "Historical records + today's rainfall"}</div>` +
+            `<div style="font-size:11px;margin-top:4px">${tc ? "歷史山泥傾瀉紀錄" : "Historical landslide records"}: <b>${esc(inc)}</b> (${tc ? "最近年份" : "latest"}: ${esc(lastYear)})</div>` +
+            `<div style="font-size:11px;margin-top:2px">${tc ? "區內累積雨量" : "District rainfall"}: <b>${esc(rain.toFixed(1))} mm</b></div>` +
+            `<div style="color:var(--night-dim);font-size:10px;margin-top:6px">${tc ? "僅供參考，非土力工程處或天文台官方山泥傾瀉預報" : "Reference only — not an official CEDD or HKO landslide forecast"}</div>` +
+            (inputsLine ? `<div style="color:var(--night-dim);font-size:10px;margin-top:4px">${tc ? "輸入" : "Inputs"}: ${esc(inputsLine)}</div>` : "") +
+            (computedAt ? `<div style="color:var(--night-dim);font-size:10px;margin-top:2px">${tc ? "計算時間" : "Computed"}: ${esc(computedAt)}</div>` : "") +
+            `</div>`,
+        )
+        .addTo(map);
+    });
+    map.on("mouseenter", `${id}-fill`, () => (map.getCanvas().style.cursor = "pointer"));
+    map.on("mouseleave", `${id}-fill`, () => (map.getCanvas().style.cursor = ""));
+    return;
+  }
+
+  if (def.popup === "microclimate_popup") {
+    map.on("click", `${id}-fill`, (e) => {
+      const f = e.features?.[0];
+      if (!f) return;
+      const p = (f.properties ?? {}) as Record<string, unknown>;
+      const tc = lang() === "tc";
+      const fill = String(p["fill"] ?? "#f59e0b");
+      const tempC = Number(p["temp_c"]);
+      const heatIdx = p["heat_index"] !== null && p["heat_index"] !== undefined ? Number(p["heat_index"]) : null;
+      const stationCount = Number(p["station_count"] ?? 0);
+      const nearest = tc
+        ? String(p["nearest_station_tc"] || p["nearest_station_en"] || "")
+        : String(p["nearest_station_en"] || p["nearest_station_tc"] || "");
+      const nearestDist = Number(p["nearest_dist_m"] ?? 0);
+      const computedAt = String(p["computed_at"] ?? "");
+      let inputsList: { id?: string; observedAt?: string | null }[] = [];
+      const rawInputs = p["inputs"];
+      if (Array.isArray(rawInputs)) inputsList = rawInputs as { id?: string; observedAt?: string | null }[];
+      else if (typeof rawInputs === "string" && rawInputs.startsWith("[")) {
+        try {
+          const parsed = JSON.parse(rawInputs);
+          if (Array.isArray(parsed)) inputsList = parsed as { id?: string; observedAt?: string | null }[];
+        } catch {
+          /* ignore */
+        }
+      }
+      const inputsLine = inputsList
+        .map((i) => `${i.id ?? ""}${i.observedAt ? ` @ ${i.observedAt}` : ""}`)
+        .filter(Boolean)
+        .join(" · ");
+      new maplibregl.Popup({ closeButton: true, className: "cam-popup", maxWidth: "330px" })
+        .setLngLat(e.lngLat)
+        .setHTML(
+          `<div class="attr-popup">` +
+            `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">` +
+            `<span style="padding:1px 6px;border-radius:4px;background:rgba(249,115,22,.2);border:1px solid ${esc(fill)};color:${esc(fill)};font-size:10px;font-weight:700">${tc ? "推算 · IDW" : "ESTIMATED · IDW"}</span>` +
+            `<b>${Number.isFinite(tempC) ? `${esc(tempC.toFixed(1))}°C` : "—"}</b></div>` +
+            (heatIdx !== null && Number.isFinite(heatIdx)
+              ? `<div style="font-size:11px;margin-top:4px">${tc ? "香港暑熱指數（IDW）" : "HK Heat Index (IDW)"}: <b>${esc(heatIdx.toFixed(1))}</b></div>`
+              : "") +
+            `<div style="font-size:11px;margin-top:3px">${tc ? "採用氣象站數目" : "Stations used"}: <b>${esc(stationCount)}</b>${nearest ? ` · ${tc ? "最近站" : "Nearest"}: ${esc(nearest)} (${Math.round(nearestDist)} m)` : ""}</div>` +
+            `<div style="color:var(--night-dim);font-size:10px;margin-top:6px">${tc ? "反距離加權推算格網，非天文台官方格點預報" : "IDW interpolated grid — not an official HKO gridded forecast"}</div>` +
+            (inputsLine ? `<div style="color:var(--night-dim);font-size:10px;margin-top:4px">${tc ? "輸入" : "Inputs"}: ${esc(inputsLine)}</div>` : "") +
+            (computedAt ? `<div style="color:var(--night-dim);font-size:10px;margin-top:2px">${tc ? "計算時間" : "Computed"}: ${esc(computedAt)}</div>` : "") +
+            `</div>`,
+        )
+        .addTo(map);
+    });
+    map.on("mouseenter", `${id}-fill`, () => (map.getCanvas().style.cursor = "pointer"));
+    map.on("mouseleave", `${id}-fill`, () => (map.getCanvas().style.cursor = ""));
+    return;
+  }
 
   if (def.popup === "shelter_popup") {
     map.on("click", `${id}-fill`, (e) => {
@@ -1676,7 +1838,17 @@ async function lineLayer(map: maplibregl.Map, def: LayerDefRaw, args: LayerArgs)
 
   const id = `${PREFIX}${def.id}`;
   if (stale(args, gen)) throw new Error("obsolete layer request");
-  map.addSource(id, { type: "geojson", data });
+  const isOsm = /openstreetmap|odbl/i.test(`${src.license ?? ""} ${src.name_en ?? ""} ${def.id === "mtr_lines" ? "openstreetmap" : ""}`);
+  const attribution = isOsm
+    ? '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors (ODbL)</a>'
+    : src.license
+      ? src.license
+      : undefined;
+  map.addSource(id, {
+    type: "geojson",
+    data,
+    ...(attribution ? { attribution } : {}),
+  });
   map.addLayer({
     id: `${id}-line`,
     type: "line",
@@ -1693,6 +1865,38 @@ async function lineLayer(map: maplibregl.Map, def: LayerDefRaw, args: LayerArgs)
     },
   });
   if (def.popup === "trail_popup") trailPopup(map, `${id}-line`);
+  else if (def.popup === "mtr_line_popup") mtrLinePopup(map, `${id}-line`);
+}
+
+/** MTR line popup: bilingual line name + mandatory OpenStreetMap ODbL credit. */
+function mtrLinePopup(map: maplibregl.Map, layerId: string): void {
+  const esc = (s: unknown) =>
+    String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string);
+  map.on("click", layerId, (e) => {
+    const f = e.features?.[0];
+    if (!f) return;
+    const p = (f.properties ?? {}) as Record<string, unknown>;
+    const tc = lang() === "tc";
+    const name = tc
+      ? String(p["name_tc"] || p["name_en"] || p["line"] || "")
+      : String(p["name_en"] || p["name_tc"] || p["line"] || "");
+    const color = String(p["color"] ?? "#22d3ee");
+    new maplibregl.Popup({ closeButton: true, className: "cam-popup", maxWidth: "300px" })
+      .setLngLat(e.lngLat)
+      .setHTML(
+        `<div class="attr-popup">` +
+          `<div style="display:flex;align-items:center;gap:6px">` +
+          `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${esc(color)}"></span>` +
+          `<b>${esc(name)}</b></div>` +
+          `<div style="color:var(--night-dim);font-size:11px;margin-top:5px">` +
+          `${tc ? "路綫幾何來源：" : "Track geometry: "}` +
+          `<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors (ODbL 1.0)</a>` +
+          `</div></div>`,
+      )
+      .addTo(map);
+  });
+  map.on("mouseenter", layerId, () => (map.getCanvas().style.cursor = "pointer"));
+  map.on("mouseleave", layerId, () => (map.getCanvas().style.cursor = ""));
 }
 
 export async function applyVerticalLayers(map: maplibregl.Map, defs: LayerDefRaw[], args: LayerArgs): Promise<string[]> {

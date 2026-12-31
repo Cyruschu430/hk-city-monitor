@@ -20,6 +20,7 @@ import {
   updateHourlyBaseline,
 } from "./roadEvents.js";
 import { handleMcpRequest } from "./mcp.js";
+import { updateRollingRain24h } from "./slopeRisk.js";
 
 const ALLOWED_HOSTS = new Set(WHITELIST);
 
@@ -432,6 +433,26 @@ function handleConfig3d(env, requestUrl) {
 
 let cachedBaseline = { key: "", dateKey: "", data: null };
 let cachedFloodRisk = null;
+let cachedRollingRain24h = null;
+
+async function loadRollingRain24h(env) {
+  if (cachedRollingRain24h) return cachedRollingRain24h;
+  if (env && env.PULSE_BUCKET) {
+    try {
+      const obj = await env.PULSE_BUCKET.get("slope-rain-24h.json");
+      if (obj) {
+        const parsed = await obj.json();
+        if (parsed && typeof parsed === "object") {
+          cachedRollingRain24h = parsed;
+          return parsed;
+        }
+      }
+    } catch {
+      /* missing or unreadable — start fresh */
+    }
+  }
+  return null;
+}
 
 async function loadCachedFloodRisk(env) {
   if (cachedFloodRisk) return cachedFloodRisk;
@@ -563,14 +584,16 @@ async function readOrBuildPulse(env, ctx) {
     if (hit) return await hit.json();
   }
   const now = new Date();
-  const [base, previousFloodRisk] = await Promise.all([
+  const [base, previousFloodRisk, rollingRain24h] = await Promise.all([
     loadHourlyBaseline(env, now),
     loadCachedFloodRisk(env),
+    loadRollingRain24h(env),
   ]);
   const pulse = await buildPulse(fetch, 8000, {
     medians: base.medians,
     baselineMeta: base.meta,
     previousFloodRisk,
+    rollingRain24h,
     now,
   });
   if (pulse?.derived?.flood_risk) {
@@ -621,6 +644,53 @@ async function handleDerivedFloodRisk(env, ctx) {
     inputs: [],
     summary: { total: 0, high: 0, medium: 0, low: 0, max_rain_2h_mm: null },
     sites: [],
+    features: [],
+  };
+  return new Response(JSON.stringify(payload), {
+    status: 200,
+    headers: corsHeaders({
+      "Content-Type": "application/geo+json; charset=utf-8",
+      "Cache-Control": "public, max-age=120",
+    }),
+  });
+}
+
+async function handleDerivedSlopeRisk(env, ctx) {
+  const pulse = await readOrBuildPulse(env, ctx);
+  const payload = pulse?.derived?.slope_risk ?? {
+    type: "FeatureCollection",
+    estimated: true,
+    label: { tc: "推算", en: "Estimated" },
+    status: "no_rainfall",
+    computed_at: pulse?.generatedAt ?? new Date().toISOString(),
+    inputs: [],
+    summary: { total: 0, high: 0, medium: 0, low: 0, max_rain_24h_mm: null, rain_window_hours: 0 },
+    cells: [],
+    features: [],
+  };
+  return new Response(JSON.stringify(payload), {
+    status: 200,
+    headers: corsHeaders({
+      "Content-Type": "application/geo+json; charset=utf-8",
+      "Cache-Control": "public, max-age=120",
+    }),
+  });
+}
+
+async function handleDerivedMicroclimate(env, ctx) {
+  const pulse = await readOrBuildPulse(env, ctx);
+  const payload = pulse?.derived?.microclimate ?? {
+    type: "FeatureCollection",
+    estimated: true,
+    label: { tc: "推算", en: "Estimated" },
+    status: "no_stations",
+    computed_at: pulse?.generatedAt ?? new Date().toISOString(),
+    inputs: [],
+    station_count: 0,
+    heat_index_station_count: 0,
+    legend: [],
+    summary: { station_count: 0, heat_index_station_count: 0, cell_count: 0, min_temp_c: null, max_temp_c: null, mean_temp_c: null, max_heat_index: null, hottest_station: null, coolest_station: null },
+    stations: [],
     features: [],
   };
   return new Response(JSON.stringify(payload), {
@@ -689,31 +759,38 @@ export default {
         return handleDerivedRoadEvents(env, ctx);
       case "/derived/flood_risk.geojson":
         return handleDerivedFloodRisk(env, ctx);
+      case "/derived/slope_risk.geojson":
+        return handleDerivedSlopeRisk(env, ctx);
+      case "/derived/microclimate.geojson":
+        return handleDerivedMicroclimate(env, ctx);
       case "/config/3d":
         return handleConfig3d(env, request.url);
       case "/proxy":
         return handleProxy(request, ctx);
       default:
-        return jsonError(404, "not_found", "routes: /pulse.json, /derived/road_events.geojson, /derived/flood_risk.geojson, /history/index.json, /mcp, /proxy?url=…, /config/3d, /tiles3d/f1/*, /tiles3d/f2/*, /health");
+        return jsonError(404, "not_found", "routes: /pulse.json, /derived/road_events.geojson, /derived/flood_risk.geojson, /derived/slope_risk.geojson, /derived/microclimate.geojson, /history/index.json, /mcp, /proxy?url=…, /config/3d, /tiles3d/f1/*, /tiles3d/f2/*, /health");
     }
   },
 
   // 1-minute Cron Trigger: consolidates core HKSAR feeds into R2 `pulse.json`,
   // maintains the 7-day rolling hourly speed median per HKT hour (`speed-baseline/hour-HH.json`),
+  // maintains the 24-hour rolling district rainfall store (`slope-rain-24h.json`),
   // and writes a 15-minute ring-buffer snapshot for the 4D Time-Machine scrubber.
   async scheduled(controller, env, ctx) {
     if (!env || !env.PULSE_BUCKET) return;
     const job = (async () => {
       const when = new Date(controller?.scheduledTime || Date.now());
       const { dateKey } = hktDateParts(when);
-      const [base, previousFloodRisk] = await Promise.all([
+      const [base, previousFloodRisk, previousRollingRain] = await Promise.all([
         loadHourlyBaseline(env, when),
         loadCachedFloodRisk(env),
+        loadRollingRain24h(env),
       ]);
       const pulse = await buildPulse(fetch, 8000, {
         medians: base.medians,
         baselineMeta: base.meta,
         previousFloodRisk,
+        rollingRain24h: previousRollingRain,
         now: when,
       });
 
@@ -722,6 +799,14 @@ export default {
         cachedFloodRisk = nextFloodRisk;
         await env.PULSE_BUCKET.put("derived/flood_risk.geojson", JSON.stringify(nextFloodRisk), {
           httpMetadata: { contentType: "application/geo+json; charset=utf-8", cacheControl: "public, max-age=120" },
+        });
+      }
+
+      if (pulse.feeds?.hko_rhrread?.data && (when.getUTCMinutes() % 10 === 0 || !previousRollingRain)) {
+        const nextRolling = updateRollingRain24h(previousRollingRain, pulse.feeds.hko_rhrread.data, when);
+        cachedRollingRain24h = nextRolling;
+        await env.PULSE_BUCKET.put("slope-rain-24h.json", JSON.stringify(nextRolling), {
+          httpMetadata: { contentType: "application/json; charset=utf-8", cacheControl: "public, max-age=300" },
         });
       }
 

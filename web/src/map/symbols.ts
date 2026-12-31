@@ -80,6 +80,10 @@ export type GlyphId =
   | "flood-risk-low"
   | "flood-risk-medium"
   | "flood-risk-high"
+  // Derived rain-on-slope hint (D2: CEDD historical landslide grid x HKO rainfall).
+  | "slope-risk"
+  // Derived microclimate hotspots (D6: HKO 1-min temp + heat index IDW grid).
+  | "microclimate"
   // Rail toggles that are not map layers at all (deck.gl 3D, the raster basemap).
   | "blocks"
   | "aerial"
@@ -1092,6 +1096,10 @@ const GLYPHS: Record<GlyphId, GlyphSpec> = {
   "flood-risk-low": { draw: drawFloodRisk, disc: "#22c55e" },
   "flood-risk-medium": { draw: drawFloodRisk, disc: "#f59e0b" },
   "flood-risk-high": { draw: drawFloodRisk, disc: "#ef4444" },
+  // Derived rain-on-slope (D2): hillside triangle with raindrop on an amber warning disc.
+  "slope-risk": { draw: drawSlopeRisk, disc: "#d97706" },
+  // Derived microclimate hotspots (D6): thermometer on warm coral disc.
+  microclimate: { draw: drawMicroclimate, disc: "#f97316" },
   blocks: { draw: drawBlocks },
   aerial: { draw: drawAerial },
   // Journey-time indicators: a dark sign disc with a clock; the live minutes
@@ -1114,6 +1122,48 @@ const GLYPHS: Record<GlyphId, GlyphSpec> = {
   "meter-vacant": { draw: (ctx, size) => drawMeter(ctx, size, "#22c55e") },
   "meter-unknown": { draw: (ctx, size) => drawMeter(ctx, size, "#5b6472") },
 };
+
+/** Derived microclimate hotspots (D6): crisp thermometer silhouette. */
+function drawMicroclimate(ctx: CanvasRenderingContext2D, size: number): void {
+  const c = size / 2;
+  ctx.save();
+  ctx.translate(c, c);
+  ctx.strokeStyle = "#ffffff";
+  ctx.fillStyle = "#ffffff";
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(0, -8.5);
+  ctx.lineTo(0, 3.2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 5.2, 4.0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Derived rain-on-slope (D2): slope silhouette beneath a falling raindrop. */
+function drawSlopeRisk(ctx: CanvasRenderingContext2D, size: number): void {
+  const c = size / 2;
+  ctx.save();
+  ctx.translate(c, c);
+  ctx.fillStyle = "#ffffff";
+  // Raindrop upper-right
+  ctx.beginPath();
+  ctx.moveTo(4.2, -9.2);
+  ctx.bezierCurveTo(7.0, -5.6, 7.0, -3.4, 4.2, -3.4);
+  ctx.bezierCurveTo(1.4, -3.4, 1.4, -5.6, 4.2, -9.2);
+  ctx.closePath();
+  ctx.fill();
+  // Hillside slope triangle
+  ctx.beginPath();
+  ctx.moveTo(-8.8, 7.6);
+  ctx.lineTo(-2.6, -4.4);
+  ctx.lineTo(8.8, 7.6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
 
 /** Derived flood risk (D1): raindrop above twin flood waves inside a level-coloured disc. */
 function drawFloodRisk(ctx: CanvasRenderingContext2D, size: number): void {

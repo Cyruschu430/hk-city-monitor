@@ -126,6 +126,12 @@ const RAIL_LAYERS: { id: string; label: { tc: string; en: string }; on?: boolean
   // Derived flood risk (D1: HKO +0..+2h rainfall nowcast x DSD flooding blackspots & coastal low-lying areas).
   // Ships OFF by default per standing rule for all new layers; carries （推算）/ (estimated) label.
   { id: "flood_risk", label: { tc: "水浸風險（推算）", en: "Flood risk (estimated)" }, on: false },
+  // Derived rain-on-slope hint (D2: CEDD 500 m historical landslide grid x HKO district rainfall).
+  // Ships OFF by default per standing rule for all new layers; zero rain emits zero features.
+  { id: "slope_risk", label: { tc: "斜坡降雨提示（推算）", en: "Rain-on-slope hint (estimated)" }, on: false },
+  // Derived microclimate hotspots (D6: HKO 1-min temp + Heat Index IDW grid).
+  // Ships OFF by default per standing rule for all new layers; carries （推算）/ (estimated) label.
+  { id: "microclimate_hotspots", label: { tc: "微氣候熱點（推算）", en: "Microclimate hotspots (estimated)" }, on: false },
   // Official Marine Department designated typhoon shelters (hk-md-hydro-typhoon-shelters, CSDI).
   // Ships OFF by default per standing rule for all new layers.
   { id: "typhoon_shelters", label: { tc: "海事處避風塘", en: "Typhoon shelters (MD)" }, on: false },
@@ -465,7 +471,14 @@ async function boot(): Promise<void> {
     layerControl.syncRail(railOn());
   }
 
-  const ctx = { registry, raster: browserRasterizer };
+  const ctx = {
+    registry,
+    raster: browserRasterizer,
+    mapCenter: () => {
+      const c = map?.getCenter?.();
+      return c ? { lat: c.lat, lon: c.lng } : null;
+    },
+  };
   const triggerState: State = {};
   let currentMode = "overview";
   // TRUE from the first paint, per the 2026-10-01 decision: "我想user

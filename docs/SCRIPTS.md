@@ -22,6 +22,8 @@ change done; the **Probes** are diagnostics kept for the questions they still an
 | `sync-data.mjs` | Copies the repository's registries and data files into the build's public data directory. |
 | `verify-browser.mjs` | The full DOM acceptance pass over the served app: map, panels, ticker, palette, water pins. |
 | `verify-carpark.mjs` | Confirms the carpark panel renders real rows from its source. |
+| `../scripts/perf_budget.mjs` | Measures built `web/dist` bundle sizes (and headless boot time if a browser is available) against documented budgets; exits non-zero over budget. |
+| `../scripts/validate_openapi.mjs` | Validates `docs/openapi.yaml` (OpenAPI 3.1) and checks 100% route parity against `worker/src/index.js`. |
 
 ## Probes (diagnostics, run when needed)
 

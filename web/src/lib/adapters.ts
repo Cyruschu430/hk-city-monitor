@@ -35,11 +35,28 @@ import {
   type FloodSitesFile,
 } from "./floodRisk.ts";
 import {
+  buildSlopeRisk,
+  type SlopeGridFile,
+  type SlopeRiskCellItem,
+  type SlopeRiskCollection,
+} from "./slopeRisk.ts";
+import {
   buildTyphoonScenario,
   type HkiaDayPayload,
   type HkkfRouteStatus,
   type SwtItem,
 } from "./typhoonScenario.ts";
+import {
+  findNearestParking,
+  PARKING_DEFAULT_RADIUS_M,
+  type DevbKeCarparkRaw,
+  type OgcioVacancyEntryRaw,
+} from "./parkingFinder.ts";
+import {
+  buildMicroclimateHotspots,
+  type HkoStationsFile,
+  type MicroclimateCollection,
+} from "./microclimate.ts";
 
 let _busRoadSnapperPromise: Promise<RoadSnapper> | null = null;
 function loadBusRoadSnapper(): Promise<RoadSnapper> {
@@ -90,6 +107,7 @@ export interface Rasterizer {
 export interface AdapterCtx {
   registry: Registry;
   raster: Rasterizer;
+  mapCenter?: () => { lat: number; lon: number } | null;
 }
 
 function text(res: Response): Promise<string> {
@@ -760,6 +778,125 @@ const ADAPTERS: Record<string, Adapter> = {
     return {
       data: { kind: "list", items },
       geo: { type: "FeatureCollection", features: flood.features ?? [] },
+      observedAt,
+    };
+  },
+
+  async cedd_landslide_incidents(_src, _panel, ctx) {
+    const pulse = getCachedPulse();
+    let slope: SlopeRiskCollection | null = pulse?.derived?.slope_risk ?? null;
+
+    if (!slope && hasWorker()) {
+      try {
+        const res = await fetch(`${WORKER_BASE}/derived/slope_risk.geojson`, { signal: AbortSignal.timeout(8_000) });
+        if (res.ok) {
+          const parsed = (await res.json()) as SlopeRiskCollection;
+          if (parsed && parsed.type === "FeatureCollection") slope = parsed;
+        }
+      } catch {
+        /* fall through to deterministic client fallback */
+      }
+    }
+
+    if (!slope) {
+      let gridFile: SlopeGridFile | null = null;
+      try {
+        gridFile = (await (await fetchDataFile("data/cedd_slope_grid.json")).json()) as SlopeGridFile;
+      } catch {
+        gridFile = null;
+      }
+      let rhrread: Record<string, unknown> | null = (pulse?.feeds?.["hko_rhrread"]?.data as Record<string, unknown>) ?? null;
+      let rhrreadObs: string | null = pulse?.feeds?.["hko_rhrread"]?.observedAt ?? null;
+      if (!rhrread) {
+        const rhrSrc = ctx.registry.byId.get("hko_rhrread");
+        if (rhrSrc) {
+          try {
+            rhrread = (await json(await get(rhrSrc))) as Record<string, unknown>;
+            rhrreadObs = String(
+              (rhrread?.["rainfall"] as Record<string, unknown> | undefined)?.["endTime"] ??
+                rhrread?.["updateTime"] ??
+                "",
+            ) || null;
+          } catch {
+            rhrread = null;
+          }
+        }
+      }
+      slope = buildSlopeRisk({
+        grid: gridFile,
+        rhrread: rhrread as NonNullable<Parameters<typeof buildSlopeRisk>[0]>["rhrread"],
+        rhrreadObservedAt: rhrreadObs,
+        warnsum: (pulse?.feeds?.["hko_warnsum"]?.data as Record<string, unknown>) ?? null,
+        warnsumObservedAt: pulse?.feeds?.["hko_warnsum"]?.observedAt ?? null,
+        nowIso: new Date().toISOString(),
+      });
+    }
+
+    const tc = lang() === "tc";
+    const badge = tc ? "推算" : "Estimated";
+    const fmtStamp = (iso: string | null | undefined): string => {
+      if (!iso) return tc ? "無時間" : "n/a";
+      const d = new Date(iso);
+      if (!Number.isFinite(d.getTime())) return iso;
+      const hkt = new Date(d.getTime() + 8 * 3600_000);
+      const pad = (n: number) => String(n).padStart(2, "0");
+      return `${hkt.getUTCFullYear()}-${pad(hkt.getUTCMonth() + 1)}-${pad(hkt.getUTCDate())} ${pad(hkt.getUTCHours())}:${pad(hkt.getUTCMinutes())}`;
+    };
+
+    const rainInput = slope.inputs.find((i) => i.id === "hko_rhrread");
+    const ceddInput = slope.inputs.find((i) => i.id === "cedd_landslide_incidents");
+    const rainTs = fmtStamp(rainInput?.observedAt);
+    const ceddTs = fmtStamp(ceddInput?.observedAt);
+    const compTs = fmtStamp(slope.computed_at);
+
+    const cells: SlopeRiskCellItem[] = Array.isArray(slope.cells) ? slope.cells : [];
+    const items =
+      cells.length === 0
+        ? []
+        : [
+            {
+              title: tc
+                ? `[${badge}] 歷史紀錄 + 今日雨量 · 高 ${slope.summary.high} · 中 ${slope.summary.medium} · 低 ${slope.summary.low}（${slope.summary.total} 格，最高 ${(slope.summary.max_rain_24h_mm ?? 0).toFixed(1)} mm）`
+                : `[${badge}] Historical records + today's rain · High ${slope.summary.high} · Med ${slope.summary.medium} · Low ${slope.summary.low} (${slope.summary.total} cells, max ${(slope.summary.max_rain_24h_mm ?? 0).toFixed(1)} mm)`,
+              sub: tc
+                ? `輸入：HKO 雨量 ${rainTs} · CEDD ${ceddTs} · 計算 ${compTs}`
+                : `Inputs: HKO rain ${rainTs} · CEDD ${ceddTs} · Computed ${compTs}`,
+              time: rainTs,
+              ok: slope.summary.high === 0 && slope.summary.medium === 0,
+              icon: slope.summary.high > 0 ? "warn" : "rain",
+            },
+            ...cells.slice(0, 12).map((c) => {
+              const dist = tc ? c.district_tc || c.district_en : c.district_en || c.district_tc;
+              const lvl =
+                c.level === "high"
+                  ? tc
+                    ? "高"
+                    : "HIGH"
+                  : c.level === "medium"
+                    ? tc
+                      ? "中"
+                      : "MED"
+                    : tc
+                      ? "低"
+                      : "LOW";
+              const yr = c.last_year ? (tc ? `最近 ${c.last_year} 年` : `latest ${c.last_year}`) : "";
+              return {
+                title: `[${badge}] ${dist} · ${lvl}（${c.rain_24h_mm.toFixed(1)} mm · ${c.incidents_total} ${tc ? "宗紀錄" : "records"}）`,
+                sub: `${c.sample_location || c.cell_id}${yr ? ` · ${yr}` : ""}`,
+                time: rainTs,
+                ok: c.level === "low",
+                icon: c.level === "high" ? "warn" : "rain",
+              };
+            }),
+          ];
+
+    const tsRaw = rainInput?.observedAt ?? slope.computed_at;
+    const parsedTs = tsRaw ? new Date(tsRaw) : null;
+    const observedAt = parsedTs && Number.isFinite(parsedTs.getTime()) ? parsedTs : new Date(slope.computed_at);
+
+    return {
+      data: { kind: "list", items },
+      geo: { type: "FeatureCollection", features: slope.features ?? [] },
       observedAt,
     };
   },
@@ -2056,6 +2193,225 @@ const ADAPTERS: Record<string, Adapter> = {
 
   async td_snapshot(src) {
     return { data: { kind: "image_single", src: resolveUrl(src), alt: "交通快拍" }, observedAt: null };
+  },
+
+  async devb_ke_carparks(src, panel, ctx) {
+    // D5 Parking & EV Finder: merges TD carpark vacancy, OGCIO one-stop vacancy,
+    // DEVB Kowloon East carpark info, and EPD public EV chargers, ranked nearest-with-vacancy
+    // from the map centre. Unknown vacancy stays "未知"/"Unknown" (never 0) and every row
+    // preserves its publisher timestamp.
+    const tdVacSrc = ctx.registry.byId.get("td_carpark_vacancy");
+    const tdInfoSrc = ctx.registry.byId.get("td_carpark_info");
+    const ogcioSrc = ctx.registry.byId.get("ogcio_carpark_vacancy");
+    const evSrc = ctx.registry.byId.get("epd_ev_chargers");
+
+    const fetchOgcio = async (): Promise<{ results?: OgcioVacancyEntryRaw[] } | null> => {
+      if (!ogcioSrc) return null;
+      const u = `${ogcioSrc.url}?data=vacancy&lang=zh_TW`;
+      const res = await fetch(u, { signal: AbortSignal.timeout(15_000) });
+      if (!res.ok) return null;
+      return (await res.json()) as { results?: OgcioVacancyEntryRaw[] };
+    };
+
+    const [tdVacR, tdInfoR, ogcioR, devbR, evR] = await Promise.allSettled([
+      tdVacSrc ? get(tdVacSrc).then(json) : Promise.resolve(null),
+      tdInfoSrc ? get(tdInfoSrc).then(json) : Promise.resolve(null),
+      fetchOgcio(),
+      hasWorker() ? get(src).then(json) : Promise.resolve(null),
+      evSrc ? get(evSrc).then(json) : Promise.resolve(null),
+    ]);
+
+    const tdVacancyRaw = tdVacR.status === "fulfilled" ? tdVacR.value : null;
+    const tdInfoRaw = tdInfoR.status === "fulfilled" ? tdInfoR.value : null;
+    const ogcioVacancyRaw = ogcioR.status === "fulfilled" ? (ogcioR.value as { results?: OgcioVacancyEntryRaw[] } | null) : null;
+    const devbKeRaw = devbR.status === "fulfilled" ? (devbR.value as { results?: DevbKeCarparkRaw[] } | null) : null;
+    const evChargersGeo = evR.status === "fulfilled" ? (evR.value as GeoJSON.FeatureCollection | null) : null;
+
+    const radiusM = Number(panel.params?.["radius_m"] ?? PARKING_DEFAULT_RADIUS_M);
+    const maxRows = Number(panel.params?.["max_rows"] ?? 20);
+    const q = searchQuery(panel.id);
+    const center = ctx.mapCenter?.() ?? null;
+
+    const result = findNearestParking({
+      center,
+      radiusM,
+      maxResults: maxRows,
+      query: q,
+      tdVacancyRaw,
+      tdInfoRaw,
+      devbKeRaw,
+      ogcioVacancyRaw,
+      evChargersGeo,
+    });
+
+    const tc = lang() === "tc";
+    const fmtDist = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${m} m`);
+    const fmtTs = (ms: number | null) => {
+      if (ms === null || !Number.isFinite(ms)) return "—";
+      const h = new Date(ms + 8 * 3600_000);
+      const p = (n: number) => String(n).padStart(2, "0");
+      return `${p(h.getUTCMonth() + 1)}-${p(h.getUTCDate())} ${p(h.getUTCHours())}:${p(h.getUTCMinutes())}`;
+    };
+    const srcTag = (s: string) =>
+      s === "td_carpark_vacancy" ? "TD" : s === "ogcio_carpark_vacancy" ? "KE/OGCIO" : "DEVB-KE";
+
+    const rows = result.items.map((item) => {
+      const evSuffix =
+        item.ev_chargers_total > 0
+          ? ` ⚡${item.ev_chargers_total}${item.ev_chargers_fast > 0 ? (tc ? `(快${item.ev_chargers_fast})` : `(${item.ev_chargers_fast}Q)`) : ""}`
+          : item.vacancy_ev && item.vacancy_ev > 0
+            ? ` ⚡EV:${item.vacancy_ev}`
+            : "";
+      const nameCell = `${item.name}${evSuffix} [${srcTag(item.source)}]`;
+      const vacCell = tc ? item.vacancy_display.tc : item.vacancy_display.en;
+      return [nameCell, fmtDist(item.distance_m), vacCell, fmtTs(item.observedMs)];
+    });
+
+    const timestamps = result.items.map((i) => i.observedMs).filter((m): m is number => m !== null);
+    const observedAt = timestamps.length > 0 ? new Date(Math.max(...timestamps)) : null;
+
+    return {
+      data: {
+        kind: "table",
+        columns: tc ? ["停車場 / EV", "距離", "空位", "發佈時間"] : ["Carpark / EV", "Dist", "Vacancy", "Reported"],
+        rows,
+      },
+      observedAt,
+    };
+  },
+
+  async hko_1min_temperature(src, _panel, ctx) {
+    // D6 Microclimate Hotspots: IDW grid from HKO 1-minute mean air temperature (~39 stations)
+    // and HKO 10-minute Hong Kong Heat Index (~10 stations), falling back cleanly to live
+    // hko_rhrread station temperatures when running without a Worker proxy.
+    const pulse = getCachedPulse();
+    let mc: MicroclimateCollection | null = pulse?.derived?.microclimate ?? null;
+
+    if (!mc && hasWorker()) {
+      try {
+        const res = await fetch(`${WORKER_BASE}/derived/microclimate.geojson`, { signal: AbortSignal.timeout(8_000) });
+        if (res.ok) {
+          const parsed = (await res.json()) as MicroclimateCollection;
+          if (parsed && parsed.type === "FeatureCollection") mc = parsed;
+        }
+      } catch {
+        /* fall through to deterministic local build */
+      }
+    }
+
+    if (!mc) {
+      let stationsFile: HkoStationsFile | null = null;
+      try {
+        stationsFile = (await (await fetchDataFile("data/hko_stations.json")).json()) as HkoStationsFile;
+      } catch {
+        stationsFile = null;
+      }
+
+      let tempCsv = "";
+      let heatIndexCsv = "";
+      if (hasWorker()) {
+        const heatSrc = ctx.registry.byId.get("hko_heat_index");
+        const [tRes, hRes] = await Promise.allSettled([
+          get(src).then(text),
+          heatSrc ? get(heatSrc).then(text) : Promise.resolve(""),
+        ]);
+        if (tRes.status === "fulfilled") tempCsv = tRes.value;
+        if (hRes.status === "fulfilled") heatIndexCsv = hRes.value;
+      }
+
+      let rhrread: Record<string, unknown> | null = (pulse?.feeds?.["hko_rhrread"]?.data as Record<string, unknown>) ?? null;
+      let rhrreadObs: string | null = pulse?.feeds?.["hko_rhrread"]?.observedAt ?? null;
+      if (!tempCsv && !rhrread) {
+        const rhrSrc = ctx.registry.byId.get("hko_rhrread");
+        if (rhrSrc) {
+          try {
+            rhrread = (await json(await get(rhrSrc))) as Record<string, unknown>;
+            rhrreadObs = String(rhrread?.["updateTime"] ?? "") || null;
+          } catch {
+            rhrread = null;
+          }
+        }
+      }
+
+      mc = buildMicroclimateHotspots({
+        stations: stationsFile,
+        tempCsv,
+        heatIndexCsv,
+        rhrread: rhrread as NonNullable<Parameters<typeof buildMicroclimateHotspots>[0]>["rhrread"],
+        rhrreadObservedAt: rhrreadObs,
+        nowIso: new Date().toISOString(),
+      });
+    }
+
+    const tc = lang() === "tc";
+    const badge = tc ? "推算" : "Estimated";
+    const fmtStamp = (iso: string | null | undefined): string => {
+      if (!iso) return tc ? "無時間" : "n/a";
+      const d = new Date(iso);
+      if (!Number.isFinite(d.getTime())) return iso;
+      const hkt = new Date(d.getTime() + 8 * 3600_000);
+      const pad = (n: number) => String(n).padStart(2, "0");
+      return `${hkt.getUTCFullYear()}-${pad(hkt.getUTCMonth() + 1)}-${pad(hkt.getUTCDate())} ${pad(hkt.getUTCHours())}:${pad(hkt.getUTCMinutes())}`;
+    };
+
+    const tempInput = mc.inputs.find((i) => i.id === "hko_1min_temperature" || i.id === "hko_rhrread");
+    const heatInput = mc.inputs.find((i) => i.id === "hko_heat_index");
+    const tempTs = fmtStamp(tempInput?.observedAt);
+    const compTs = fmtStamp(mc.computed_at);
+
+    const legendStr = mc.legend.map((b) => (tc ? b.tc : b.en)).join(" · ");
+    const stations = Array.isArray(mc.stations) ? mc.stations : [];
+    const hottest = mc.summary.hottest_station;
+    const coolest = mc.summary.coolest_station;
+
+    const items =
+      mc.station_count === 0
+        ? []
+        : [
+            {
+              title: tc
+                ? `[${badge}] IDW 格網（${mc.station_count} 站 · ${mc.summary.cell_count} 格）· ${mc.summary.min_temp_c?.toFixed(1)}–${mc.summary.max_temp_c?.toFixed(1)}°C${mc.summary.max_heat_index !== null ? ` · 暑熱最高 ${mc.summary.max_heat_index.toFixed(1)}` : ""}`
+                : `[${badge}] IDW grid (${mc.station_count} stations · ${mc.summary.cell_count} cells) · ${mc.summary.min_temp_c?.toFixed(1)}–${mc.summary.max_temp_c?.toFixed(1)}°C${mc.summary.max_heat_index !== null ? ` · Max HKHI ${mc.summary.max_heat_index.toFixed(1)}` : ""}`,
+              sub: tc
+                ? `圖例：${legendStr} · 輸入：${tempInput?.id ?? "hko"} ${tempTs}${heatInput ? ` · HKHI ${fmtStamp(heatInput.observedAt)}` : ""} · 計算 ${compTs}`
+                : `Legend: ${legendStr} · Inputs: ${tempInput?.id ?? "hko"} ${tempTs}${heatInput ? ` · HKHI ${fmtStamp(heatInput.observedAt)}` : ""} · Computed ${compTs}`,
+              time: tempTs,
+              ok: (mc.summary.max_temp_c ?? 0) < 33,
+              icon: (mc.summary.max_temp_c ?? 0) >= 33 ? "warn" : "temp",
+            },
+            ...(hottest && coolest
+              ? [
+                  {
+                    title: tc
+                      ? `[${badge}] 最熱：${hottest.name_tc || hottest.name_en} ${hottest.temp_c.toFixed(1)}°C · 最涼：${coolest.name_tc || coolest.name_en} ${coolest.temp_c.toFixed(1)}°C`
+                      : `[${badge}] Warmest: ${hottest.name_en} ${hottest.temp_c.toFixed(1)}°C · Coolest: ${coolest.name_en} ${coolest.temp_c.toFixed(1)}°C`,
+                    sub: tc
+                      ? `全港 ${mc.station_count} 個實測氣象站均值 ${mc.summary.mean_temp_c?.toFixed(1) ?? "—"}°C`
+                      : `Mean across ${mc.station_count} observed stations: ${mc.summary.mean_temp_c?.toFixed(1) ?? "—"}°C`,
+                    time: tempTs,
+                    ok: hottest.temp_c < 33,
+                    icon: hottest.temp_c >= 33 ? "warn" : "temp",
+                  },
+                ]
+              : []),
+            ...stations.slice(0, 8).map((s) => ({
+              title: `${tc ? s.name_tc || s.name_en : s.name_en} · ${s.temp_c.toFixed(1)}°C`,
+              sub: tc ? `實測站（納入 ${mc!.station_count} 站 IDW 推算）` : `Observed station (input to ${mc!.station_count}-station IDW)`,
+              time: tempTs,
+              ok: s.temp_c < 33,
+              icon: s.temp_c >= 33 ? "warn" : "temp",
+            })),
+          ];
+
+    const tsRaw = tempInput?.observedAt ?? mc.computed_at;
+    const parsedTs = tsRaw ? new Date(tsRaw) : null;
+    const observedAt = parsedTs && Number.isFinite(parsedTs.getTime()) ? parsedTs : new Date(mc.computed_at);
+
+    return {
+      data: { kind: "list", items },
+      geo: { type: "FeatureCollection", features: mc.features ?? [] },
+      observedAt,
+    };
   },
 };
 

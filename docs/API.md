@@ -1,6 +1,8 @@
 # HK City Monitor 2.0 — Open Civic API & MCP Spec
 
-HK City Monitor 2.0 publishes a zero-key, CORS-open consolidated snapshot (**`pulse.json`**) and a stateless **Model Context Protocol (`/mcp`)** endpoint. Every reading preserves its publisher's own observation timestamp and canonical URL.
+HK City Monitor 2.0 publishes a zero-key, CORS-open consolidated snapshot (**`pulse.json`**), deterministic derived GeoJSON layers (`/derived/*.geojson`, always labelled **推算 / Estimated**), and a stateless **Model Context Protocol (`/mcp`)** endpoint. Every reading preserves its publisher's own observation timestamp and canonical URL.
+
+Machine-readable specification: **[`docs/openapi.yaml`](openapi.yaml)** (OpenAPI 3.1, validated against `worker/src/index.js` by `node scripts/validate_openapi.mjs`).
 
 Static CSDI catalogue layers are outside the scope of this API; the snapshot below covers the live feeds only.
 
@@ -10,7 +12,12 @@ Embed the map without the dashboard chrome with `/dashboard?embed=1` (header, ti
 
 | Endpoint | Description | Cache / Cost |
 | --- | --- | --- |
-| `GET /pulse.json` | Consolidated snapshot (`v: 2`) of 12 core HKSAR live feeds | R2 CDN edge-cached (60s) |
+| `GET /health` | Worker liveness, version, host allow-list size and R2 status | Uncached (`max-age=0`) |
+| `GET /pulse.json` | Consolidated snapshot (`v: 2`) of core HKSAR live feeds + derived layers | R2 CDN edge-cached (60s) |
+| `GET /derived/road_events.geojson` | D3 road event chain (Estimated — HyD roadworks × TD speed drops) | Edge-cached (60s) |
+| `GET /derived/flood_risk.geojson` | D1 flood risk at DSD blackspots & coastal low-lying areas (Estimated) | Edge-cached (120s) |
+| `GET /derived/slope_risk.geojson` | D2 rain-on-slope 500 m grid (Estimated — empty when dry) | Edge-cached (120s) |
+| `GET /derived/microclimate.geojson` | D6 microclimate hotspots IDW grid (Estimated — station count included) | Edge-cached (120s) |
 | `GET /history/index.json` | Available `-24h` 15-minute snapshot keys for 4D replay | R2 CDN |
 | `GET /history/YYYY-MM-DD/HHmm.json` | Historical snapshot from the rolling 24h ring buffer | R2 CDN (immutable) |
 | `POST /mcp` | Stateless JSON-RPC 2.0 MCP server (`initialize`, `tools/list`, `tools/call`) | Zero API key required |

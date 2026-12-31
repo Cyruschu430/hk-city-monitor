@@ -10,15 +10,15 @@ file is a licence requirement, not a courtesy.
 
 ## Summary
 
-- Total sources: **216**
-- Licence confirmed: **190**
+- Total sources: **217**
+- Licence confirmed: **191**
 - Unverified (intentionally blank): **26**
 
 ## Licence register
 
 ### HKSAR Government open data (data.gov.hk terms) — attribution required
 
-167 source(s).
+168 source(s).
 
 | Source | Name | URL |
 |---|---|---|
@@ -89,6 +89,7 @@ file is a licence requirement, not a courtesy.
 | `csdi_lcsd_sports_centres` | LCSD Sports Centres (CSDI) | [link](https://portal.csdi.gov.hk/server/rest/services/common/lcsd_rcd_1629267205215_31341/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson) |
 | `csdi_lcsd_tennis` | LCSD Tennis Courts (CSDI) | [link](https://portal.csdi.gov.hk/server/rest/services/common/lcsd_rcd_1629267205215_84141/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson) |
 | `csdi_portal_api` | CSDI Common Spatial Data Infrastructure API | [link](https://portal.csdi.gov.hk/csdi-webpage/file-api?dataset_id=lcsd_rcd_1634540558875_77434&format=geojson&layer_name=SP) |
+| `devb_ke_carparks` | DEVB Energizing Kowloon East Carpark Info | [link](https://sps-opendata.pilotsmartke.gov.hk/rest/getCarparkInfos) |
 | `drone_rfz` | Drone Restricted Flight Zones (CAD) | data/drone_restricted_zone.geojson |
 | `dsd_flooding_blackspots` | DSD Flooding Blackspots (CSDI) | [link](https://portal.csdi.gov.hk/server/rest/services/common/dsd_rcd_1728891975004_392/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson) |
 | `dsd_low_lying_areas` | DSD Coastal Low-lying & Windy Residential Areas (CSDI) | [link](https://portal.csdi.gov.hk/server/rest/services/common/dsd_rcd_1728893209259_45363/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson) |

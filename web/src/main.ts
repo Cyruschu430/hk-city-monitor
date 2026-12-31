@@ -468,7 +468,14 @@ async function boot(): Promise<void> {
     layerControl.syncRail(railOn());
   }
 
-  const ctx = { registry, raster: browserRasterizer };
+  const ctx = {
+    registry,
+    raster: browserRasterizer,
+    mapCenter: () => {
+      const c = map?.getCenter?.();
+      return c ? { lat: c.lat, lon: c.lng } : null;
+    },
+  };
   const triggerState: State = {};
   let currentMode = "overview";
   // TRUE from the first paint, per the 2026-10-01 decision: "我想user

@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
 <title>Data Source Catalogue · 公開數據來源目錄 — HK City Monitor</title>
-<meta name="description" content="Complete registry of 216 public data sources used by HK City Monitor, grouped by publisher with update cadence, licence, endpoint and live probe status." />
+<meta name="description" content="Complete registry of 217 public data sources used by HK City Monitor, grouped by publisher with update cadence, licence, endpoint and live probe status." />
 <link rel="canonical" href="https://hkcm.cyruschu.com/sources/" />
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
@@ -15,7 +15,7 @@
 <meta property="og:site_name" content="HK City Monitor" />
 <meta property="og:url" content="https://hkcm.cyruschu.com/sources/" />
 <meta property="og:title" content="Data Source Catalogue · 公開數據來源目錄 — HK City Monitor" />
-<meta property="og:description" content="Complete registry of 216 public data sources used by HK City Monitor, grouped by publisher with update cadence, licence, endpoint and live probe status." />
+<meta property="og:description" content="Complete registry of 217 public data sources used by HK City Monitor, grouped by publisher with update cadence, licence, endpoint and live probe status." />
 <meta property="og:image" content="https://hkcm.cyruschu.com/og-image.png" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
@@ -23,7 +23,7 @@
 <meta property="og:locale:alternate" content="zh_HK" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="Data Source Catalogue · 公開數據來源目錄 — HK City Monitor" />
-<meta name="twitter:description" content="Complete registry of 216 public data sources used by HK City Monitor, grouped by publisher with update cadence, licence, endpoint and live probe status." />
+<meta name="twitter:description" content="Complete registry of 217 public data sources used by HK City Monitor, grouped by publisher with update cadence, licence, endpoint and live probe status." />
 <meta name="twitter:image" content="https://hkcm.cyruschu.com/og-image.png" />
 <link rel="stylesheet" href="/landing.css" />
 </head>
@@ -49,9 +49,9 @@
     <p class="crumb"><a href="/"><span class="t-en">Home</span><span class="t-tc">首頁</span></a> / <span><span class="t-en">Sources</span><span class="t-tc">數據來源</span></span></p>
     <p class="eyebrow"><span class="t-en">Source Registry</span><span class="t-tc">數據來源登記冊</span></p>
     <h1><span class="t-en">Public Data Source Catalogue</span><span class="t-tc t-tc-block">公開數據來源目錄</span></h1>
-    <p class="lede"><span class="t-en">Generated directly from sources.json. Every one of the 216 data sources carries its publisher, update cadence, licence and endpoint URL.</span><span class="t-tc t-tc-block">由 sources.json 自動生成。全部 216 個公開資料源均列出發佈機構、更新頻率、授權條款及端點網址。</span></p>
+    <p class="lede"><span class="t-en">Generated directly from sources.json. Every one of the 217 data sources carries its publisher, update cadence, licence and endpoint URL.</span><span class="t-tc t-tc-block">由 sources.json 自動生成。全部 217 個公開資料源均列出發佈機構、更新頻率、授權條款及端點網址。</span></p>
     <div class="stats" role="list">
-      <div class="stat" role="listitem"><span class="n mono">216</span><span class="l">data sources</span><span class="l t-tc">公開資料源</span></div>
+      <div class="stat" role="listitem"><span class="n mono">217</span><span class="l">data sources</span><span class="l t-tc">公開資料源</span></div>
       <div class="stat" role="listitem"><span class="n mono">44</span><span class="l"><span class="t-en">publishers</span><span class="t-tc">發佈機構</span></span></div>
       <div class="stat" role="listitem"><span class="n mono">176</span><span class="l"><span class="t-en">probed ok</span><span class="t-tc">實測正常</span></span></div>
     </div>
@@ -63,7 +63,7 @@
       <input id="srcSearch" type="search" placeholder="Filter by id, name, licence or URL / 搜尋編號、名稱或網址…" aria-label="Filter sources" />
       <select id="pubFilter" aria-label="Filter by publisher">
         <option value="">All publishers / 全部發佈機構 (44)</option>
-        <option value="td">Transport Department / 運輸署 (39)</option>
+        <option value="td">Transport Department / 運輸署 (40)</option>
         <option value="hko">Hong Kong Observatory / 香港天文台 (37)</option>
         <option value="csdi">CSDI (HKSAR Spatial Data) / 空間數據共享平台（CSDI） (18)</option>
         <option value="epd">Environmental Protection Department / 環境保護署 (13)</option>
@@ -108,13 +108,13 @@
         <option value="wsd">Water Supplies Department / 水務署 (1)</option>
         <option value="wkcda">West Kowloon Cultural District Authority / 西九文化區管理局 (1)</option>
       </select>
-      <span class="filter-count"><span id="srcVisibleCount">216</span> / 216</span>
+      <span class="filter-count"><span id="srcVisibleCount">217</span> / 217</span>
     </div>
 
     <section class="pub-group" data-publisher="td">
       <div class="pub-head">
         <h2><span class="t-en">Transport Department</span><span class="t-tc">運輸署</span></h2>
-        <span class="pub-count">39</span>
+        <span class="pub-count">40</span>
       </div>
       <div class="table-wrap">
         <table class="src-table">
@@ -246,6 +246,15 @@
             <td>HKSAR Government open data (data.gov.hk terms) — attribution required</td>
             <td><code class="src-url">https://static.data.gov.hk/td/traffic-data-slp/info/traffic_speed_volume_occ_info-slp.csv</code></td>
             <td><span class="badge badge-ok">ok · HTTP 200</span></td>
+          </tr>
+          <tr id="devb_ke_carparks">
+            <td><a class="src-id" href="#devb_ke_carparks">devb_ke_carparks</a></td>
+            <td><strong><span class="t-en">DEVB Energizing Kowloon East Carpark Info</span><span class="t-tc">發展局 起動九龍東停車場資訊</span></strong></td>
+            <td><span class="t-en">Transport Department</span><span class="t-tc">運輸署</span></td>
+            <td class="mono">daily</td>
+            <td>HKSAR Government open data (data.gov.hk terms) — attribution required</td>
+            <td><code class="src-url">https://sps-opendata.pilotsmartke.gov.hk/rest/getCarparkInfos</code></td>
+            <td><span class="badge badge-dim">—</span></td>
           </tr>
           <tr id="gmb_eta">
             <td><a class="src-id" href="#gmb_eta">gmb_eta</a></td>

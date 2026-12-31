@@ -3778,6 +3778,23 @@
       "cors_note": "ACAO=*",
       "cost": "free",
       "license": "HKSAR Government open data (data.gov.hk terms) — attribution required"
+    },
+    {
+      "id": "devb_ke_carparks",
+      "group": "transport",
+      "name": "發展局 起動九龍東停車場資訊",
+      "name_en": "DEVB Energizing Kowloon East Carpark Info",
+      "type": "json",
+      "url": "https://sps-opendata.pilotsmartke.gov.hk/rest/getCarparkInfos",
+      "auth": "none",
+      "cadence": "daily",
+      "todo": false,
+      "notes": "24–25 Energizing Kowloon East smart car parks (Development Bureau / EKEO; fields _id, name, nature, type, openingHours, privateCar.space, coordinates). Joined with OGCIO/TD live vacancy and EPD EV chargers in the D5 parking_finder panel.",
+      "kind": "api",
+      "fetch": "proxy",
+      "cors_note": "No ACAO header — routed through Worker proxy",
+      "cost": "free",
+      "license": "HKSAR Government open data (data.gov.hk terms) — attribution required"
     }
   ]
 }

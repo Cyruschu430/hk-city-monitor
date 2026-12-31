@@ -59,7 +59,7 @@
   <div class="wrap">
     <section aria-labelledby="panels-heading">
       <p class="sec-label"><span class="t-en">Included Panels</span><span class="t-tc">包含面板</span></p>
-      <h2 id="panels-heading"><span class="t-en">Panels shown in Traffic Mode (13)</span><span class="t-tc">交通模式顯示的面板（共 13 項）</span></h2>
+      <h2 id="panels-heading"><span class="t-en">Panels shown in Traffic Mode (14)</span><span class="t-tc">交通模式顯示的面板（共 14 項）</span></h2>
       <ul class="item-list">
         <li>
           <span class="item-main"><span class="t-en">City brief</span><span class="t-tc">城市簡報</span></span>
@@ -80,6 +80,10 @@
         <li>
           <span class="item-main"><span class="t-en">MTR trains (estimated)</span><span class="t-tc">港鐵列車（推算位置）</span></span>
           <span class="item-meta"><span class="t-en">Real-time (30s)</span><span class="t-tc">實時（每 30 秒）</span> · <a href="/sources/#mtr_trains">mtr_trains</a></span>
+        </li>
+        <li>
+          <span class="item-main"><span class="t-en">Parking &amp; EV Finder</span><span class="t-tc">就近泊車及充電站搜尋</span></span>
+          <span class="item-meta"><span class="t-en">Per-park publisher timestamps · EV as-issued</span><span class="t-tc">各停車場獨立發佈時間 · 充電站不定期更新</span> · <a href="/sources/#devb_ke_carparks">devb_ke_carparks</a></span>
         </li>
         <li>
           <span class="item-main"><span class="t-en">Carpark Vacancy</span><span class="t-tc">停車場空位</span></span>
@@ -141,7 +145,7 @@
 
     <section aria-labelledby="sources-heading">
       <p class="sec-label"><span class="t-en">Data Sources</span><span class="t-tc">數據來源</span></p>
-      <h2 id="sources-heading"><span class="t-en">Data sources feeding Traffic Mode (16)</span><span class="t-tc">驅動交通模式的數據來源（共 16 項）</span></h2>
+      <h2 id="sources-heading"><span class="t-en">Data sources feeding Traffic Mode (17)</span><span class="t-tc">驅動交通模式的數據來源（共 17 項）</span></h2>
       <p><span class="t-en">Every reading in this mode traces back to one of the public sources below. Select any source id to inspect its full licence, cadence and endpoint in the source catalogue.</span><span class="t-tc t-tc-block">此模式內的每項讀數均可溯源至下列公開資料源。點擊任何資料源編號，即可於數據來源目錄查閱其授權條款、更新頻率及端點。</span></p>
       <ul class="item-list">
         <li>
@@ -150,6 +154,13 @@
             <div class="item-main"><span class="t-en">City brief (AI summary of open data)</span><span class="t-tc">城市簡報（AI 整理開放數據）</span></div>
           </div>
           <span class="item-meta"><span class="t-en">HK City Monitor (Scheduled Brief)</span><span class="t-tc">香港城市監察（定時簡報）</span> · 2x daily (08:00, 20:00 HKT) — .github/workflows/ai-brief.yml</span>
+        </li>
+        <li>
+          <div>
+            <a class="src-id" href="/sources/#devb_ke_carparks">devb_ke_carparks</a>
+            <div class="item-main"><span class="t-en">DEVB Energizing Kowloon East Carpark Info</span><span class="t-tc">發展局 起動九龍東停車場資訊</span></div>
+          </div>
+          <span class="item-meta"><span class="t-en">Transport Department</span><span class="t-tc">運輸署</span> · daily</span>
         </li>
         <li>
           <div>

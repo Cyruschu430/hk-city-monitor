@@ -46,6 +46,12 @@ import {
   type HkkfRouteStatus,
   type SwtItem,
 } from "./typhoonScenario.ts";
+import {
+  findNearestParking,
+  PARKING_DEFAULT_RADIUS_M,
+  type DevbKeCarparkRaw,
+  type OgcioVacancyEntryRaw,
+} from "./parkingFinder.ts";
 
 let _busRoadSnapperPromise: Promise<RoadSnapper> | null = null;
 function loadBusRoadSnapper(): Promise<RoadSnapper> {
@@ -96,6 +102,7 @@ export interface Rasterizer {
 export interface AdapterCtx {
   registry: Registry;
   raster: Rasterizer;
+  mapCenter?: () => { lat: number; lon: number } | null;
 }
 
 function text(res: Response): Promise<string> {
@@ -2181,6 +2188,91 @@ const ADAPTERS: Record<string, Adapter> = {
 
   async td_snapshot(src) {
     return { data: { kind: "image_single", src: resolveUrl(src), alt: "交通快拍" }, observedAt: null };
+  },
+
+  async devb_ke_carparks(src, panel, ctx) {
+    // D5 Parking & EV Finder: merges TD carpark vacancy, OGCIO one-stop vacancy,
+    // DEVB Kowloon East carpark info, and EPD public EV chargers, ranked nearest-with-vacancy
+    // from the map centre. Unknown vacancy stays "未知"/"Unknown" (never 0) and every row
+    // preserves its publisher timestamp.
+    const tdVacSrc = ctx.registry.byId.get("td_carpark_vacancy");
+    const tdInfoSrc = ctx.registry.byId.get("td_carpark_info");
+    const ogcioSrc = ctx.registry.byId.get("ogcio_carpark_vacancy");
+    const evSrc = ctx.registry.byId.get("epd_ev_chargers");
+
+    const fetchOgcio = async (): Promise<{ results?: OgcioVacancyEntryRaw[] } | null> => {
+      if (!ogcioSrc) return null;
+      const u = `${ogcioSrc.url}?data=vacancy&lang=zh_TW`;
+      const res = await fetch(u, { signal: AbortSignal.timeout(15_000) });
+      if (!res.ok) return null;
+      return (await res.json()) as { results?: OgcioVacancyEntryRaw[] };
+    };
+
+    const [tdVacR, tdInfoR, ogcioR, devbR, evR] = await Promise.allSettled([
+      tdVacSrc ? get(tdVacSrc).then(json) : Promise.resolve(null),
+      tdInfoSrc ? get(tdInfoSrc).then(json) : Promise.resolve(null),
+      fetchOgcio(),
+      hasWorker() ? get(src).then(json) : Promise.resolve(null),
+      evSrc ? get(evSrc).then(json) : Promise.resolve(null),
+    ]);
+
+    const tdVacancyRaw = tdVacR.status === "fulfilled" ? tdVacR.value : null;
+    const tdInfoRaw = tdInfoR.status === "fulfilled" ? tdInfoR.value : null;
+    const ogcioVacancyRaw = ogcioR.status === "fulfilled" ? (ogcioR.value as { results?: OgcioVacancyEntryRaw[] } | null) : null;
+    const devbKeRaw = devbR.status === "fulfilled" ? (devbR.value as { results?: DevbKeCarparkRaw[] } | null) : null;
+    const evChargersGeo = evR.status === "fulfilled" ? (evR.value as GeoJSON.FeatureCollection | null) : null;
+
+    const radiusM = Number(panel.params?.["radius_m"] ?? PARKING_DEFAULT_RADIUS_M);
+    const maxRows = Number(panel.params?.["max_rows"] ?? 20);
+    const q = searchQuery(panel.id);
+    const center = ctx.mapCenter?.() ?? null;
+
+    const result = findNearestParking({
+      center,
+      radiusM,
+      maxResults: maxRows,
+      query: q,
+      tdVacancyRaw,
+      tdInfoRaw,
+      devbKeRaw,
+      ogcioVacancyRaw,
+      evChargersGeo,
+    });
+
+    const tc = lang() === "tc";
+    const fmtDist = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${m} m`);
+    const fmtTs = (ms: number | null) => {
+      if (ms === null || !Number.isFinite(ms)) return "—";
+      const h = new Date(ms + 8 * 3600_000);
+      const p = (n: number) => String(n).padStart(2, "0");
+      return `${p(h.getUTCMonth() + 1)}-${p(h.getUTCDate())} ${p(h.getUTCHours())}:${p(h.getUTCMinutes())}`;
+    };
+    const srcTag = (s: string) =>
+      s === "td_carpark_vacancy" ? "TD" : s === "ogcio_carpark_vacancy" ? "KE/OGCIO" : "DEVB-KE";
+
+    const rows = result.items.map((item) => {
+      const evSuffix =
+        item.ev_chargers_total > 0
+          ? ` ⚡${item.ev_chargers_total}${item.ev_chargers_fast > 0 ? (tc ? `(快${item.ev_chargers_fast})` : `(${item.ev_chargers_fast}Q)`) : ""}`
+          : item.vacancy_ev && item.vacancy_ev > 0
+            ? ` ⚡EV:${item.vacancy_ev}`
+            : "";
+      const nameCell = `${item.name}${evSuffix} [${srcTag(item.source)}]`;
+      const vacCell = tc ? item.vacancy_display.tc : item.vacancy_display.en;
+      return [nameCell, fmtDist(item.distance_m), vacCell, fmtTs(item.observedMs)];
+    });
+
+    const timestamps = result.items.map((i) => i.observedMs).filter((m): m is number => m !== null);
+    const observedAt = timestamps.length > 0 ? new Date(Math.max(...timestamps)) : null;
+
+    return {
+      data: {
+        kind: "table",
+        columns: tc ? ["停車場 / EV", "距離", "空位", "發佈時間"] : ["Carpark / EV", "Dist", "Vacancy", "Reported"],
+        rows,
+      },
+      observedAt,
+    };
   },
 };
 

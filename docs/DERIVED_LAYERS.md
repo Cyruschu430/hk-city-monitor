@@ -62,7 +62,9 @@ Inputs: `hko_warnsum`, `hko_swt`, DSD coastal low-lying (D1), MD Typhoon Shelter
 Output: one "颱風" mode section that lists, by district: warnings, low-lying spots at risk, nearest
 shelter, ferry status, flight disruptions. All cards keep their own source timestamps.
 
-## D5. Parking & EV finder
+## D5. Parking & EV finder — **implemented**
+
+Shipped: `sources.json` entry `devb_ke_carparks`, `web/src/lib/parkingFinder.ts` + test, panel `parking_finder` in `traffic` and `civic` verticals. Unknown vacancy stays `null` / "未知" (never 0); each park keeps its own publisher timestamp.
 
 Inputs: `td_carpark_vacancy`, `ogcio_carpark_vacancy`, DEVB Kowloon East `https://sps-opendata.pilotsmartke.gov.hk/rest/getCarparkInfos` (LIVE, 25 carparks — NEW), `epd_ev_chargers` (static).
 Method: nearest-with-vacancy within N metres of the map centre; vacancy = live counts or `unknown`

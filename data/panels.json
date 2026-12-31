@@ -790,6 +790,32 @@
     "tc": "歷史紀錄 + 今日雨量（推算，僅供參考，非官方山泥傾瀉警告或預報）：以 500 米格網對照土力工程處 10,854 宗歷史山泥傾瀉紀錄與天文台各區雨量；無雨時不顯示任何格網。",
     "en": "Historical records + today's rainfall (estimated reference only, not an official landslide warning or forecast): pairs a 500 m grid of 10,854 CEDD historical landslide incidents with HKO district rainfall; zero rain emits no cells."
    }
+  },
+  {
+   "id": "parking_finder",
+   "source": "devb_ke_carparks",
+   "render": "table",
+   "title": {
+    "tc": "就近泊車及充電站搜尋",
+    "en": "Parking & EV Finder"
+   },
+   "params": {
+    "radius_m": 3000,
+    "max_rows": 20,
+    "search": {
+     "tc": "搜尋停車場或輸入 EV",
+     "en": "Search carpark or type EV"
+    }
+   },
+   "cadence_note": {
+    "tc": "各停車場獨立發佈時間 · 充電站不定期更新",
+    "en": "Per-park publisher timestamps · EV as-issued"
+   },
+   "disclaimer": {
+    "tc": "整合運輸署實時停車場空位、政府資訊科技總監辦公室一站式空位、發展局起動九龍東停車場資訊及環保署 988 個公眾充電站，按地圖中心距離及即時空位排序；空位資料缺漏一律顯示「未知」（絕非 0），每行保留原發佈機構時間戳。",
+    "en": "Combines TD real-time vacancy, OGCIO one-stop vacancy, DEVB Kowloon East carpark info, and 988 EPD public EV charger sites ranked by distance from map centre and live vacancy; unknown vacancy is shown as Unknown (never 0) and each row keeps its publisher timestamp."
+   },
+   "wide": true
   }
  ]
 }

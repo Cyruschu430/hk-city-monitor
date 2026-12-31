@@ -20,6 +20,25 @@ export interface SceneSolarLighting {
   dayFactor: number;
 }
 
+export interface SceneAtmosphereProfile {
+  /** Cesium scene.fog.density (kept restrained so foreground/midground F2 never washes out gray). */
+  fogDensity: number;
+  /** Cesium scene.fog.minimumBrightness (deep marine navy at night, soft horizon luminance by day). */
+  fogMinBrightness: number;
+  /** SkyAtmosphere adjustments matching subtropical Hong Kong daylight, golden hour, and night. */
+  skyHueShift: number;
+  skySaturationShift: number;
+  skyBrightnessShift: number;
+  /** Harmonized Esri terrain imagery controls so terrain & LandsD F2 brightness stay consistent. */
+  imageryBrightness: number;
+  imageryContrast: number;
+  imagerySaturation: number;
+  /** Distant-only (>3.8 km) Rayleigh aerial-perspective horizon tint for F2 depth separation. */
+  hazeColor: RgbTuple;
+  /** Distant aerial-perspective blend cap (0..0.24; zero effect on foreground/midground F2). */
+  hazeStrength: number;
+}
+
 export interface OceanPalette {
   /** Deep Victoria Harbour & South China Sea absorption colour. */
   deep: RgbTuple;
@@ -233,6 +252,63 @@ export function computeSceneSolarLighting(sunElevationDeg: number): SceneSolarLi
     nightLightIntensity,
     f2Tint,
     dayFactor,
+  };
+}
+
+/**
+ * Compute cohesive Hong Kong atmospheric depth, fog, sky tint, and terrain imagery balance
+ * from real solar elevation, live HKO visibility (km), and active rainfall intensity [0..1].
+ * Designed to give authentic subtropical HK depth separation without ever graying LandsD F2.
+ */
+export function computeSceneAtmosphere(
+  sunElevationDeg: number,
+  visibilityKm: number | null = null,
+  rainIntensity = 0,
+): SceneAtmosphereProfile {
+  const dayFactor = smoothstep(-8, 14, sunElevationDeg);
+  const goldenBand = smoothstep(-5, 4, sunElevationDeg) * (1 - smoothstep(6, 22, sunElevationDeg));
+  const rain = Math.max(0, Math.min(1, Number.isFinite(rainIntensity) ? rainIntensity : 0));
+
+  // Subtropical HK visibility moisture factor (clear >= 15km -> 0, hazy <= 4km -> 1)
+  const visKm = typeof visibilityKm === "number" && Number.isFinite(visibilityKm) ? visibilityKm : 15;
+  const visHaze = 1 - smoothstep(4, 16, visKm);
+  const humidity = Math.max(visHaze * 0.65, rain * 0.85);
+
+  // Restrained fog density: adds horizon depth while keeping F2 crisp & saturated
+  const baseFog = lerp(0.000042, 0.000054, dayFactor);
+  const fogDensity = baseFog + humidity * 0.000034;
+  const fogMinBrightness = lerp(0.015, 0.085, dayFactor) * (1 - rain * 0.25);
+
+  // SkyAtmosphere shifts: warm luminous golden hour, crisp HK blue day, clean deep night
+  const skyHueShift = lerp(0.0, -0.02, goldenBand);
+  const skySaturationShift = lerp(-0.04, 0.08, dayFactor) + goldenBand * 0.14 - rain * 0.10;
+  const skyBrightnessShift = lerp(-0.10, 0.02, dayFactor) + goldenBand * 0.05 - rain * 0.07;
+
+  // Harmonize Esri World Imagery with F2 photogrammetry across day/golden/night
+  const imageryBrightness = lerp(0.84, 1.03, dayFactor) - rain * 0.06;
+  const imageryContrast = lerp(1.10, 1.06, dayFactor) + goldenBand * 0.03;
+  const imagerySaturation = lerp(0.92, 1.07, dayFactor) + goldenBand * 0.05 - rain * 0.08;
+
+  // Distant-only (>3.8 km) aerial-perspective haze colour & restrained blend
+  const nightHaze: RgbTuple = { r: 0.055, g: 0.095, b: 0.175 };
+  const dayHaze: RgbTuple = { r: 0.56, g: 0.72, b: 0.86 };
+  const goldenHaze: RgbTuple = { r: 0.86, g: 0.60, b: 0.42 };
+  const rainyHaze: RgbTuple = { r: 0.40, g: 0.49, b: 0.58 };
+  const baseHaze = lerpRgb(lerpRgb(nightHaze, dayHaze, dayFactor), goldenHaze, goldenBand * 0.72);
+  const hazeColor = lerpRgb(baseHaze, lerpRgb(nightHaze, rainyHaze, dayFactor), rain * 0.60);
+  const hazeStrength = Math.min(0.24, lerp(0.11, 0.15, dayFactor) + humidity * 0.08);
+
+  return {
+    fogDensity,
+    fogMinBrightness,
+    skyHueShift,
+    skySaturationShift,
+    skyBrightnessShift,
+    imageryBrightness,
+    imageryContrast,
+    imagerySaturation,
+    hazeColor,
+    hazeStrength,
   };
 }
 

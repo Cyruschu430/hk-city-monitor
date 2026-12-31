@@ -27,7 +27,18 @@ import {
 import { encodeTwinUrl, readInitialTwinState } from "../core/twinStore.ts";
 import { VIEWPOINTS } from "../data/viewpoints.ts";
 import { targetPanelIdsForInsight } from "../lib/spatialBrain.ts";
-import { computeOceanPalette, computeSceneSolarLighting, computeSolarAngles } from "./hkSun.ts";
+import { computeOceanPalette, computeSceneAtmosphere, computeSceneSolarLighting, computeSolarAngles } from "./hkSun.ts";
+import { WaveEquationSim, WaterQualityGovernor } from "./hkWaterSim.ts";
+import {
+  DEFAULT_LANDMARK_SAFE_ZONE,
+  HK_LANDMARKS,
+  computeLandmarkVisibility,
+  formatLandmarkPickId,
+  getLandmarkById,
+  parseLandmarkPickId,
+  resolveLandmarkPose,
+  type LandmarkScreenCandidate,
+} from "./hkLandmarksData.ts";
 import {
   HK_3D_CAMERA_BOUNDS,
   HK_3D_MAX_FLY_RANGE_M,
@@ -207,5 +218,125 @@ const preRenderIdx = cesiumTwinSrc.indexOf("viewer.scene.preRender.addEventListe
 assert.ok(preRenderIdx > 0, "expected preRender listener in cesiumTwin.ts");
 const preRenderSlice = cesiumTwinSrc.slice(preRenderIdx, preRenderIdx + 2400);
 assert.ok(!preRenderSlice.includes("globe.getHeight("), "preRender must never call globe.getHeight()");
+
+// 12) 2D Wave-Equation PDE ripple solver & automatic <45 FPS fallback governor
+const simDry = new WaveEquationSim(32);
+const simRain = new WaveEquationSim(32);
+for (let i = 0; i < 40; i++) {
+  simDry.step(0.032, 1.0, 0);
+  simRain.step(0.032, 1.0, 0.85);
+}
+const dryEnergy = simDry.getEnergy();
+const rainEnergy = simRain.getEnergy();
+assert.ok(dryEnergy > 0.005 && dryEnergy < 1.0, `dry wave energy must be alive and bounded, got ${dryEnergy}`);
+assert.ok(rainEnergy > dryEnergy, `raindrop impulses should raise ripple energy (${rainEnergy} > ${dryEnergy})`);
+assert.equal(simDry.rgba.length, 32 * 32 * 4);
+
+const gov = new WaterQualityGovernor({
+  fallbackThresholdFps: 45,
+  recoverThresholdFps: 54,
+  warmupFrames: 10,
+  lowSustainedMs: 600,
+  recoverSustainedMs: 900,
+});
+let tMs = 0;
+// Steady 60 FPS -> stays in high quality
+for (let i = 0; i < 40; i++) {
+  tMs += 16.67;
+  assert.equal(gov.recordFrame(tMs), "high");
+}
+// Single GC hitch frame must NOT false-trigger fallback
+tMs += 90;
+assert.equal(gov.recordFrame(tMs), "high");
+// Sustained 36 FPS (~27.8 ms/frame) for > 600 ms -> automatically falls back to procedural
+for (let i = 0; i < 45; i++) {
+  tMs += 27.8;
+  gov.recordFrame(tMs);
+}
+assert.equal(gov.getMode(), "procedural", "sustained <45 FPS must trigger procedural water fallback");
+assert.ok(gov.getFpsEstimate() < 45);
+// Sustained 60 FPS recovery with hysteresis -> returns to high quality
+for (let i = 0; i < 90; i++) {
+  tMs += 16.2;
+  gov.recordFrame(tMs);
+}
+assert.equal(gov.getMode(), "high", "sustained >=54 FPS should recover high quality");
+gov.setOverride("procedural");
+assert.equal(gov.getMode(), "procedural");
+gov.setOverride("auto");
+
+// 13) 3D Glass Landmark billboards: real HK coordinates, viewpoint links, LOD & toolbar safe-zone declutter
+const requiredLandmarks = [
+  "harbour",
+  "peak",
+  "hkia",
+  "tunnels",
+  "kwai_tsing",
+  "border",
+  "icc",
+  "ifc",
+  "mplus",
+  "tsing_ma",
+];
+assert.ok(HK_LANDMARKS.length >= requiredLandmarks.length);
+for (const id of requiredLandmarks) {
+  const lm = getLandmarkById(id);
+  assert.ok(lm, `missing required HK landmark: ${id}`);
+  assert.ok(
+    lm.lat >= HK_CORE_BOUNDS.minLat && lm.lat <= HK_CORE_BOUNDS.maxLat,
+    `landmark ${id} lat out of HK core bounds`,
+  );
+  assert.ok(
+    lm.lon >= HK_CORE_BOUNDS.minLon && lm.lon <= HK_CORE_BOUNDS.maxLon,
+    `landmark ${id} lon out of HK core bounds`,
+  );
+  const pose = resolveLandmarkPose(lm);
+  const clamped = clampHkTargetPose(pose);
+  assert.equal(pose.lat, clamped.lat);
+  assert.equal(pose.lon, clamped.lon);
+}
+// Linked viewpoints must match VIEWPOINTS coordinates exactly
+const peakLm = getLandmarkById("peak")!;
+const peakVp = VIEWPOINTS.find((v) => v.id === "peak")!;
+assert.deepEqual(resolveLandmarkPose(peakLm), clampHkTargetPose(peakVp.pose));
+assert.equal(parseLandmarkPickId(formatLandmarkPickId("icc")), "icc");
+assert.equal(parseLandmarkPickId("train:TWL-1"), null);
+
+// Safe-zone + LOD + screen-space collision declutter
+const candidates: LandmarkScreenCandidate[] = [
+  // Blocked by top toolbar / 4D timeline safe zone (top < 92px)
+  { id: "harbour", tier: 1, priority: 1, maxDistM: 28_000, distM: 2200, screenX: 700, screenY: 80, widthPx: 70, heightPx: 35 },
+  // Visible primary landmark
+  { id: "peak", tier: 1, priority: 2, maxDistM: 28_000, distM: 2400, screenX: 500, screenY: 420, widthPx: 80, heightPx: 35 },
+  // Overlaps with "peak" -> must be decluttered out
+  { id: "ifc", tier: 2, priority: 8, maxDistM: 9_600, distM: 1900, screenX: 520, screenY: 425, widthPx: 64, heightPx: 35 },
+  // Separate Tier 2 landmark -> visible at mid altitude, hidden at far altitude (> 8,800 m)
+  { id: "icc", tier: 2, priority: 7, maxDistM: 9_600, distM: 2100, screenX: 900, screenY: 360, widthPx: 64, heightPx: 35 },
+  // Tier 3 landmark -> visible only close up (<= 2,600 m)
+  { id: "boc", tier: 3, priority: 12, maxDistM: 3_600, distM: 1600, screenX: 300, screenY: 500, widthPx: 84, heightPx: 35 },
+];
+const midVis = computeLandmarkVisibility(candidates, 1440, 900, 3200, DEFAULT_LANDMARK_SAFE_ZONE);
+assert.equal(midVis.has("harbour"), false, "landmark intruding into top toolbar/timeline must be hidden");
+assert.equal(midVis.has("peak"), true);
+assert.equal(midVis.has("ifc"), false, "overlapping lower-priority landmark must be decluttered");
+assert.equal(midVis.has("icc"), true);
+assert.equal(midVis.has("boc"), false, "tier 3 landmark must stay hidden above 2600m");
+
+const farVis = computeLandmarkVisibility(candidates, 1440, 900, 12_000, DEFAULT_LANDMARK_SAFE_ZONE);
+assert.equal(farVis.has("peak"), true, "tier 1 landmark stays visible in far overview");
+assert.equal(farVis.has("icc"), false, "tier 2 landmark must collapse in far overview");
+
+const closeVis = computeLandmarkVisibility(candidates, 1440, 900, 1400, DEFAULT_LANDMARK_SAFE_ZONE);
+assert.equal(closeVis.has("boc"), true, "tier 3 landmark appears at close zoom");
+
+// 14) Atmospheric depth & terrain/F2 coherence (never grays out foreground F2; dark marine night)
+const clearDayAtmo = computeSceneAtmosphere(45, 18, 0);
+const rainyDayAtmo = computeSceneAtmosphere(45, 5, 0.8);
+const clearNightAtmo = computeSceneAtmosphere(-35, 18, 0);
+assert.ok(clearDayAtmo.fogDensity <= 0.00006, "clear day fog must stay restrained so F2 stays crisp");
+assert.ok(rainyDayAtmo.fogDensity > clearDayAtmo.fogDensity, "rain/low visibility should raise atmospheric haze");
+assert.ok(rainyDayAtmo.hazeStrength <= 0.24, "distant haze blend must remain capped");
+assert.ok(clearNightAtmo.fogMinBrightness <= 0.03, "night fog must remain deep navy, not gray");
+assert.ok(clearNightAtmo.imageryBrightness < clearDayAtmo.imageryBrightness, "night terrain imagery should dim harmoniously");
 
 console.log("transitIcons.test.ts: ALL PASS");

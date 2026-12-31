@@ -64,10 +64,10 @@ const STOPS: PaletteStop[] = [
   // Deep night (sun well below horizon)
   {
     elDeg: -14,
-    deep: { r: 0.022, g: 0.050, b: 0.098 },
-    shallow: { r: 0.045, g: 0.105, b: 0.170 },
-    skyHorizon: { r: 0.10, g: 0.15, b: 0.26 },
-    skyZenith: { r: 0.035, g: 0.062, b: 0.125 },
+    deep: { r: 0.045, g: 0.085, b: 0.150 },
+    shallow: { r: 0.075, g: 0.150, b: 0.220 },
+    skyHorizon: { r: 0.17, g: 0.23, b: 0.36 },
+    skyZenith: { r: 0.065, g: 0.100, b: 0.170 },
     sunColor: { r: 0.62, g: 0.74, b: 0.92 },
     foamColor: { r: 0.22, g: 0.30, b: 0.40 },
     foamAmount: 0.20,
@@ -212,11 +212,11 @@ export function computeSceneSolarLighting(sunElevationDeg: number): SceneSolarLi
   const sunLightIntensity = lerp(0.0, lerp(1.85, 2.25, smoothstep(8, 35, sunElevationDeg)), sunAbove);
 
   // F1 PBR buildings: suppress Cesium's default daytime IBL at night so buildings don't glow white
-  const f1IblFactor = lerp(0.32, 1.0, dayFactor);
-  const nightLightIntensity = 0.42 * (1 - dayFactor);
+  const f1IblFactor = lerp(0.42, 1.0, dayFactor);
+  const nightLightIntensity = 0.6 * (1 - dayFactor);
 
   // F2 photogrammetry mesh (unlit aerial textures): neutral 1.0 at midday, golden at sunset, cool moonlit night
-  const nightTint: RgbTuple = { r: 0.58, g: 0.66, b: 0.86 };
+  const nightTint: RgbTuple = { r: 0.72, g: 0.80, b: 0.98 };
   const dayTint: RgbTuple = { r: 1.0, g: 1.0, b: 1.0 };
   const goldenTint: RgbTuple = { r: 1.08, g: 0.86, b: 0.66 };
   const baseF2 = lerpRgb(nightTint, dayTint, dayFactor);

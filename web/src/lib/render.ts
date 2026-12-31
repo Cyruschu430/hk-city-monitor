@@ -252,6 +252,8 @@ export interface RenderOpts {
       need: special_traffic_list rendered 1304px tall in a 910px column, i.e.
       one panel taller than the screen and 7 screens of total scroll. */
   maxRows?: number;
+  /** Opens the Panel Provenance Drawer when the reader clicks the footer source badge. */
+  onProvenance?: () => void;
 }
 
 const DEFAULT_EMPTY: L10n = { tc: "現時無相關資料", en: "Nothing to report right now" };
@@ -751,13 +753,26 @@ export function renderPanel(
 
   // Traceability footer — every panel, always: source name + link, cadence,
   // and the panel's own 更新時間. A panel whose source failed keeps the link.
+  const srcText = `${opts.sourceName ?? panel.source} · ${t(panel.cadence_note)}`;
+  const srcEl = opts.onProvenance
+    ? h(
+        "button",
+        {
+          type: "button",
+          class: opts.sourceUrl ? "src src-hold src-prov" : "src src-prov",
+          title: opts.sourceUrl ?? (lang() === "tc" ? "檢視數據來源溯源" : "Inspect source provenance"),
+          "aria-label": `${srcText} — ${lang() === "tc" ? "檢視數據來源溯源" : "Inspect source provenance"}`,
+          onclick: opts.onProvenance,
+        },
+        srcText,
+      )
+    : opts.sourceUrl
+      ? h("span", { class: "src src-hold", title: opts.sourceUrl }, srcText)
+      : h("span", { class: "src" }, srcText);
   const foot = h(
     "div",
     { class: "panel-foot" },
-    opts.sourceUrl
-      ? h("span", { class: "src src-hold", title: opts.sourceUrl },
-          `${opts.sourceName ?? panel.source} · ${t(panel.cadence_note)}`)
-      : h("span", { class: "src" }, `${opts.sourceName ?? panel.source} · ${t(panel.cadence_note)}`),
+    srcEl,
     h("time", {}, honesty.updatedAt ? stamp(honesty.updatedAt) : "—"),
   );
   root.append(foot);

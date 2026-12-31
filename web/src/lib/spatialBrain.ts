@@ -60,6 +60,24 @@ export interface BrainInsight {
   observedAt: string | null;
 }
 
+/** Ordered list of dashboard info panel IDs corresponding to a live incident/event kind. */
+export function targetPanelIdsForInsight(kind: BrainInsight["kind"]): string[] {
+  switch (kind) {
+    case "traffic":
+      return ["special_traffic_list", "road_events_list", "ai_cctv_speed_table", "journey_time_table"];
+    case "congestion":
+      return ["ai_cctv_speed_table", "road_events_list", "journey_time_table", "special_traffic_list"];
+    case "health":
+      return ["ae_waiting_grid"];
+    case "water":
+      return ["water_suspension_list"];
+    case "weather":
+      return ["warnings_list", "flood_risk_list", "typhoon_scenario", "hko_rhrread_grid", "hko_swt_list"];
+    case "border":
+      return ["tp_queue_grid", "sb_bwt_status"];
+  }
+}
+
 export interface BrainTelemetry {
   liveFeedIds: string[];
   roadSegments: number;

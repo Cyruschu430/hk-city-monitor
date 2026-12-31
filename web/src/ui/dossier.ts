@@ -194,6 +194,19 @@ export function createDossier(
           },
           tc ? "設為通勤走廊 (0.5km)" : "Set Commute (0.5km)",
         ),
+        h(
+          "a",
+          {
+            class: "v2-pill",
+            href: "https://3d.map.gov.hk/",
+            target: "_blank",
+            rel: "noopener noreferrer",
+            title: tc
+              ? "開啟地政總署 3D 地圖（360° 街景、3D 室內大廈／港鐵站、3D 行人路線搜尋）"
+              : "Open LandsD 3D Map (Streetscape 360, 3D Indoor Building/MTR, 3D Pedestrian Route)",
+          },
+          tc ? "360° 街景 / 室內 ↗" : "360° / Indoor ↗",
+        ),
       ),
     );
 

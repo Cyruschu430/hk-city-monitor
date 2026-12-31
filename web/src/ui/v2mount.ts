@@ -56,6 +56,7 @@ import {
 import { detectCorrelations } from "../lib/correlation.ts";
 import {
   analyzeCityBrainWithTelemetry,
+  targetPanelIdsForInsight,
   type BrainInsight,
   type BrainMtrRef,
   type BrainTelemetry,
@@ -68,6 +69,7 @@ import { createPipWall } from "./pipwall.ts";
 import { createDossier, type DossierHandle } from "./dossier.ts";
 import { createGevHud } from "./gevhud.ts";
 import { createCityBrainDrawer } from "./citybrain.ts";
+import { createWalkthrough } from "./walkthrough.ts";
 import type { Camera } from "../map/cameras.ts";
 import type { CesiumTwinHandle, Transit3dVehicle } from "../twin/cesiumTwin.ts";
 
@@ -79,6 +81,7 @@ export interface V2MountDeps {
   trafficCtrl: LiveTrafficController;
   onDossierOpen?: () => void;
   onOpenCamera(cam: Camera): void;
+  onFocusPanel?: (candidateIds: string[]) => string | null;
 }
 
 export interface V2Handle {
@@ -352,7 +355,6 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   };
 
   let latestPulse: PulseSnapshot | null = null;
-  let latestMicroclimate: { place: string; value: number }[] = [];
   let latestBrainInsights: BrainInsight[] = [];
   let latestBrainTelemetry: BrainTelemetry | null = null;
   let mtrStationRefs: BrainMtrRef[] = [];
@@ -444,12 +446,14 @@ export function mountV2(deps: V2MountDeps): V2Handle {
           "circle-stroke-width": 1.8,
         },
       });
-      map.on("mouseenter", `${brainSrc}-halo`, () => (map.getCanvas().style.cursor = "pointer"));
-      map.on("mouseleave", `${brainSrc}-halo`, () => (map.getCanvas().style.cursor = ""));
-      map.on("click", `${brainSrc}-halo`, (e) => {
-        const id = String(e.features?.[0]?.properties?.["id"] ?? "");
-        if (id) openCityBrainPanel(id);
-      });
+      for (const layerId of [`${brainSrc}-glow`, `${brainSrc}-halo`, `${brainSrc}-core`]) {
+        map.on("mouseenter", layerId, () => (map.getCanvas().style.cursor = "pointer"));
+        map.on("mouseleave", layerId, () => (map.getCanvas().style.cursor = ""));
+        map.on("click", layerId, (e) => {
+          const id = String(e.features?.[0]?.properties?.["id"] ?? "");
+          if (id) openCityBrainPanel(id);
+        });
+      }
     }
     return true;
   };
@@ -731,19 +735,40 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     ferries: estimateHarbourFerries().length,
   });
 
+  const focusInsightSpatial = (ins: BrainInsight) => {
+    activeBrainFocusId = ins.id;
+    deps.onDossierOpen?.();
+    dossier.close();
+    applyPose({ lat: ins.lat, lon: ins.lon, zoom: 14.5, pitch: 54, bearing: -14, altitudeM: 1650 });
+    paintRing({ lat: ins.lat, lon: ins.lon, radiusM: ins.radiusM, color: ins.severity === "critical" ? "#ff3b5c" : "#f59e0b" });
+    cesiumHandle?.setBrainInsights(latestBrainInsights, activeBrainFocusId);
+    if (ins.nearestCameras[0]) {
+      const cam = [...cameras.td, ...cameras.hko].find((c) => c.id === ins.nearestCameras[0]!.id);
+      if (cam) highlightCamera(cam);
+    }
+  };
+
+  const syncInsightPanel = (ins: BrainInsight | undefined): string | null => {
+    if (!ins) return null;
+    if (store.get().layout !== "split") {
+      store.patch({ layout: "split" });
+      syncBodyLayout();
+      syncKiosk("split");
+      history.replaceState(null, "", encodeTwinUrl(store.get()));
+    }
+    return deps.onFocusPanel?.(targetPanelIdsForInsight(ins.kind)) ?? null;
+  };
+
   const brainDrawer = createCityBrainDrawer({
     root: brainEl,
     onFocusInsight: (ins) => {
+      focusInsightSpatial(ins);
+      syncInsightPanel(ins);
+    },
+    onSyncPanel: (ins) => {
       activeBrainFocusId = ins.id;
-      deps.onDossierOpen?.();
-      dossier.close();
-      applyPose({ lat: ins.lat, lon: ins.lon, zoom: 14.5, pitch: 54, bearing: -14, altitudeM: 1650 });
-      paintRing({ lat: ins.lat, lon: ins.lon, radiusM: ins.radiusM, color: ins.severity === "critical" ? "#ff3b5c" : "#f59e0b" });
       cesiumHandle?.setBrainInsights(latestBrainInsights, activeBrainFocusId);
-      if (ins.nearestCameras[0]) {
-        const cam = [...cameras.td, ...cameras.hko].find((c) => c.id === ins.nearestCameras[0]!.id);
-        if (cam) highlightCamera(cam);
-      }
+      syncInsightPanel(ins);
     },
     onInspectCamera: (ref) => {
       const cam = [...cameras.td, ...cameras.hko].find((c) => c.id === ref.id);
@@ -766,6 +791,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
 
   // Always show City Brain in the side panel column (never as a floating layer on top of the 3D map).
   // If currently in full-screen cinema/kiosk layout where panelCol is hidden, switch to split layout.
+  // When opened from a clicked incident point, sync-highlight & scroll to the matching specific info panel.
   const openCityBrainPanel = (focusId?: string) => {
     dossier.close();
     if (store.get().layout !== "split") {
@@ -776,6 +802,17 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     }
     brainDrawer.open(focusId);
     presets?.sync();
+    if (focusId) {
+      const ins = latestBrainInsights.find((x) => x.id === focusId);
+      if (ins) {
+        activeBrainFocusId = ins.id;
+        paintRing({ lat: ins.lat, lon: ins.lon, radiusM: ins.radiusM, color: ins.severity === "critical" ? "#ff3b5c" : "#f59e0b" });
+        cesiumHandle?.setBrainInsights(latestBrainInsights, activeBrainFocusId);
+        const synced = syncInsightPanel(ins);
+        if (!synced) brainEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        return;
+      }
+    }
     brainEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
 
@@ -826,11 +863,6 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     cesiumHandle?.setAtmosphere(atmo);
     const spdXml = typeof snap.feeds["td_detector_avg_speed"]?.data === "string" ? (snap.feeds["td_detector_avg_speed"]!.data as string) : null;
     if (spdXml) void deps.trafficCtrl.applySpeedXml(spdXml);
-    const rhr = snap.feeds["hko_rhrread"]?.data as { temperature?: { data?: { place?: string; value?: number }[] } } | undefined;
-    latestMicroclimate = (rhr?.temperature?.data ?? [])
-      .filter((t): t is { place: string; value: number } => Boolean(t.place) && Number.isFinite(Number(t.value)))
-      .map((t) => ({ place: t.place, value: Number(t.value) }));
-    cesiumHandle?.setMicroclimateTemps(latestMicroclimate);
     renderCorrelations(snap);
     recomputeCityBrain();
     presets?.sync();
@@ -929,10 +961,10 @@ export function mountV2(deps: V2MountDeps): V2Handle {
         (asset) => void engageAssetLock(asset, "orbit"),
         (insightId) => openCityBrainPanel(insightId),
         (cam) => deps.onOpenCamera(cam),
+        () => presets?.sync(),
       );
       cesiumHandle.setAtmosphere(store.get().atmosphere);
       cesiumHandle.setClockOffsetMinutes(store.get().time.offsetMin);
-      cesiumHandle.setMicroclimateTemps(latestMicroclimate);
       cesiumHandle.setBrainInsights(latestBrainInsights, activeBrainFocusId);
       cesiumHandle.setWeatherClouds(weatherCloudsCtrl.getState());
       cesiumHandle.setLivingAtlas(livingAtlasCtrl.getSnapshot(), livingAtlasCtrl.isVisible());
@@ -987,9 +1019,14 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       return cesiumHandle;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      showNotice(`3D 實景模式啟動失敗：${msg}`);
+      showNotice(
+        lang() === "tc"
+          ? `3D 實景模式無法載入（已自動切換回 2.5D 地圖）：${msg}`
+          : `3D Twin failed to load (reverted to 2.5D map): ${msg}`,
+      );
       store.patch({ engine: "maplibre" });
       cesiumWrap.hidden = true;
+      history.replaceState(null, "", encodeTwinUrl(store.get()));
       return null;
     } finally {
       cesiumLoading = false;
@@ -1096,6 +1133,24 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     );
   };
 
+  const walkthrough = createWalkthrough({
+    onAction: (actionId) => {
+      if (actionId === "try3d") {
+        store.patch({ engine: "cesium" });
+        void syncEngine("cesium").then(() => history.replaceState(null, "", encodeTwinUrl(store.get())));
+      } else if (actionId === "tryBrain") {
+        openCityBrainPanel();
+      } else if (actionId === "tryNearMe") {
+        onNearMe();
+      } else if (actionId === "tryClouds") {
+        void weatherCloudsCtrl.setVisible(!weatherCloudsCtrl.isVisible());
+      } else if (actionId === "tryHud") {
+        gevHud.setVisible(!gevHud.isVisible());
+        presets?.sync();
+      }
+    },
+  });
+
   presets = createPresetsBar({
     root: presetsEl,
     store,
@@ -1121,10 +1176,12 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     },
     onMesh: (mode) => {
       store.patch({ meshMode: mode });
+      void cesiumHandle?.setMeshMode(mode).then(() => presets?.sync());
       presets?.sync();
-      void cesiumHandle?.setMeshMode(mode);
       history.replaceState(null, "", encodeTwinUrl(store.get()));
     },
+    getActiveLodTier: () => cesiumHandle?.getActiveLodTier() ?? "f1",
+    onOpenGuide: () => walkthrough.open(0),
     onToggleHud: () => gevHud.setVisible(!gevHud.isVisible()),
     isHudOn: () => gevHud.isVisible(),
     onToggleBrain: () => toggleCityBrainPanel(),
@@ -1209,12 +1266,16 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     },
   });
 
-  // Keyboard shortcuts: `[` / `]` cycle Tri-Layout, `3` toggles Cesium 3D Twin, `H` HUD, `B` City Brain, `O` 3D Orbit
+  // Keyboard shortcuts: `[` / `]` cycle Tri-Layout, `3` toggles Cesium 3D Twin, `H` HUD, `B` City Brain, `O` 3D Orbit, `?` Walkthrough
   const LAYOUT_ORDER: LayoutMode[] = ["split", "cinema", "kiosk"];
   document.addEventListener("keydown", (e) => {
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === "[" || e.key === "]") {
+    if (e.key === "?") {
+      e.preventDefault();
+      if (walkthrough.isOpen()) walkthrough.close();
+      else walkthrough.open(0);
+    } else if (e.key === "[" || e.key === "]") {
       const idx = LAYOUT_ORDER.indexOf(store.get().layout);
       const next = LAYOUT_ORDER[(idx + (e.key === "]" ? 1 : -1) + LAYOUT_ORDER.length) % LAYOUT_ORDER.length]!;
       store.patch({ layout: next });
@@ -1336,6 +1397,9 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     flyTo,
     openDossier: (name: string, lat: number, lon: number) => dossier.open({ name, lat, lon }),
     openBrain: () => openCityBrainPanel(),
+    focusIncident: (id: string) => openCityBrainPanel(id),
+    openGuide: (slide = 0) => walkthrough.open(slide),
+    isHudOn: () => gevHud.isVisible(),
     refreshBrain: () => refreshLiveCityBrain(false),
     brainInsights: () => latestBrainInsights,
     brainTelemetry: () => latestBrainTelemetry,

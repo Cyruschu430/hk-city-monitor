@@ -14,6 +14,8 @@ export interface SceneSolarLighting {
   sunLightIntensity: number;
   /** Image-Based Lighting scale for LandsD F1 PBR buildings (prevents glowing white buildings at night). */
   f1IblFactor: number;
+  /** Soft top-down skylight/moonlight floor so the night city stays readable without breaking real solar lighting. */
+  nightLightIntensity: number;
   /** Atmospheric colour multiplier for unlit LandsD F2 photogrammetry mesh (1,1,1 at midday; warm golden hour; cool moonlit night). */
   f2Tint: RgbTuple;
   /** Smooth daylight factor (0 = full night, 1 = full sun). */
@@ -62,10 +64,10 @@ const STOPS: PaletteStop[] = [
   // Deep night (sun well below horizon)
   {
     elDeg: -14,
-    deep: { r: 0.012, g: 0.032, b: 0.068 },
-    shallow: { r: 0.024, g: 0.068, b: 0.115 },
-    skyHorizon: { r: 0.055, g: 0.095, b: 0.175 },
-    skyZenith: { r: 0.018, g: 0.035, b: 0.075 },
+    deep: { r: 0.022, g: 0.050, b: 0.098 },
+    shallow: { r: 0.045, g: 0.105, b: 0.170 },
+    skyHorizon: { r: 0.10, g: 0.15, b: 0.26 },
+    skyZenith: { r: 0.035, g: 0.062, b: 0.125 },
     sunColor: { r: 0.62, g: 0.74, b: 0.92 },
     foamColor: { r: 0.22, g: 0.30, b: 0.40 },
     foamAmount: 0.20,
@@ -210,10 +212,11 @@ export function computeSceneSolarLighting(sunElevationDeg: number): SceneSolarLi
   const sunLightIntensity = lerp(0.0, lerp(1.85, 2.25, smoothstep(8, 35, sunElevationDeg)), sunAbove);
 
   // F1 PBR buildings: suppress Cesium's default daytime IBL at night so buildings don't glow white
-  const f1IblFactor = lerp(0.16, 1.0, dayFactor);
+  const f1IblFactor = lerp(0.32, 1.0, dayFactor);
+  const nightLightIntensity = 0.42 * (1 - dayFactor);
 
   // F2 photogrammetry mesh (unlit aerial textures): neutral 1.0 at midday, golden at sunset, cool moonlit night
-  const nightTint: RgbTuple = { r: 0.30, g: 0.37, b: 0.52 };
+  const nightTint: RgbTuple = { r: 0.58, g: 0.66, b: 0.86 };
   const dayTint: RgbTuple = { r: 1.0, g: 1.0, b: 1.0 };
   const goldenTint: RgbTuple = { r: 1.08, g: 0.86, b: 0.66 };
   const baseF2 = lerpRgb(nightTint, dayTint, dayFactor);
@@ -223,6 +226,7 @@ export function computeSceneSolarLighting(sunElevationDeg: number): SceneSolarLi
     sunLightColor,
     sunLightIntensity,
     f1IblFactor,
+    nightLightIntensity,
     f2Tint,
     dayFactor,
   };

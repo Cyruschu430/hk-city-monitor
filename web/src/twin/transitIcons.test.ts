@@ -104,7 +104,9 @@ assert.ok(dayScene.sunLightIntensity > 2.0 && dayScene.f1IblFactor > 0.95);
 assert.ok(goldenScene.sunLightColor.r > goldenScene.sunLightColor.b, "golden hour sunlight must be warm");
 assert.ok(goldenScene.f2Tint.r > goldenScene.f2Tint.b, "golden hour F2 tint must be warm");
 assert.equal(nightScene.sunLightIntensity, 0, "sunlight must turn off below horizon");
-assert.ok(nightScene.f1IblFactor < 0.25, "F1 IBL must dim at night");
+assert.ok(nightScene.f1IblFactor < 0.35, "F1 IBL must dim at night");
+assert.ok(nightScene.nightLightIntensity > 0.2, "night skylight floor must keep the night city readable");
+assert.equal(dayScene.nightLightIntensity, 0, "skylight floor must be off in daylight");
 assert.ok(nightScene.f2Tint.b > nightScene.f2Tint.r, "night F2 tint must be cool moonlit blue");
 
 console.log("transitIcons.test.ts: ALL PASS");

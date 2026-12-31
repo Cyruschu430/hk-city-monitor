@@ -152,6 +152,17 @@ export async function mountCesiumTwin(
     color: Cesium.Color.WHITE,
     intensity: 2.1,
   });
+  // After sunset the real sun is below the horizon, which leaves the whole globe black.
+  // A dim top-down skyglow/moonlight keeps the night city readable while the sun still
+  // drives the lit daytime scene exactly.
+  const nightLight = new Cesium.DirectionalLight({
+    direction: Cesium.Cartesian3.normalize(
+      new Cesium.Cartesian3(-1.0, 0.35, -1.6),
+      new Cesium.Cartesian3(),
+    ),
+    color: Cesium.Color.fromCssColorString("#9fb8e8"),
+    intensity: 0,
+  });
   viewer.scene.light = sunLight;
 
   viewer.scene.globe.enableLighting = true;
@@ -220,6 +231,10 @@ export async function mountCesiumTwin(
     sunLight.color.green = lighting.sunLightColor.g;
     sunLight.color.blue = lighting.sunLightColor.b;
     sunLight.intensity = lighting.sunLightIntensity;
+
+    // Sun below the horizon -> keep real darkness but light the scene with a soft skylight floor
+    nightLight.intensity = lighting.nightLightIntensity;
+    viewer.scene.light = lighting.sunLightIntensity > 0.02 ? sunLight : nightLight;
 
     const ibl = lighting.f1IblFactor;
     if (buildingTileset?.imageBasedLighting) {
@@ -303,7 +318,7 @@ export async function mountCesiumTwin(
         material.roughness = mix(0.60 - floorBand * 0.24, 0.84, roofMask);
 
         float winGlow = floorBand * (0.20 + 0.80 * h) * facadeMask;
-        vec3 warmCity = vec3(0.98, 0.76, 0.44) * (winGlow * 0.26) + vec3(0.025, 0.04, 0.075);
+        vec3 warmCity = vec3(0.98, 0.76, 0.44) * (winGlow * 0.55) + vec3(0.025, 0.04, 0.075);
         material.emissive = warmCity * nightFactor;
       }
     `,

@@ -18,6 +18,7 @@ import { renderPanel, type PanelData, type PanelDef, type WallImage } from "../l
 import { sourceLabel, type PanelDefRaw, type Registry } from "../lib/sources.ts";
 import type { Camera } from "../map/cameras.ts";
 import { pickWallCameras, wallImages } from "../map/cameras.ts";
+import { openProvenanceDrawer } from "./provenance.ts";
 
 /** Panels the engine is FED, never fetches. The set is empty since the
  *  analysis_brief panel (and the whole Tier 0-4 engine) was withdrawn (requested:
@@ -66,6 +67,8 @@ export interface PanelEngine {
   setPanelHidden(id: string, hidden: boolean): void;
   hiddenIds(): string[];
   currentIds(): string[];
+  /** Reveal, wake if deferred, highlight, and scroll to the first matching panel ID. */
+  focusPanel(candidateIds: string[]): string | null;
   refreshAll(): void;
   /** Live health tally over the panels currently MOUNTED. Feeds the coverage
       line in the status bar — the number has to come from what actually
@@ -269,12 +272,16 @@ export function createPanelEngine(deps: PanelEngineDeps): PanelEngine {
     }
   }
 
+  let syncedPanelId: string | null = null;
+  let syncedClearTimer: number | null = null;
+
   function mount(id: string, node: HTMLElement): void {
     // A panel that mounts after a tab was picked must honour the filter, or a
     // slow source would pop into the wrong tab when its fetch lands.
     const pending = entries.get(id);
     if (pending && !passes(pending)) node.hidden = true;
     if (userHidden.has(id)) node.hidden = true;
+    if (id === syncedPanelId) node.classList.add("is-synced-panel");
     const head = node.querySelector(".panel-head");
     if (head && !head.querySelector(".p-hide")) head.append(hideButton(id));
     makeDraggable(node, head, id);
@@ -322,6 +329,13 @@ export function createPanelEngine(deps: PanelEngineDeps): PanelEngine {
         // Row cap comes from panels.json `params.max` — config, not a
         // hardcoded opinion about which lists are too long.
         maxRows: typeof entry.panel.params?.["max"] === "number" ? (entry.panel.params["max"] as number) : undefined,
+        onProvenance: () =>
+          openProvenanceDrawer({
+            panel: entry.panel,
+            source: src,
+            honesty: entry.honesty,
+            onRetry: () => void refresh(id),
+          }),
       }),
     );
     // Re-observed after EVERY paint, because mount() REPLACES the node: an
@@ -515,6 +529,43 @@ export function createPanelEngine(deps: PanelEngineDeps): PanelEngine {
       }
     },
     currentIds: () => [...order],
+    focusPanel(candidateIds) {
+      const targetId = candidateIds.find((id) => entries.has(id)) ?? null;
+      if (!targetId) return null;
+      const entry = entries.get(targetId)!;
+      if (userHidden.has(targetId)) {
+        api.setPanelHidden(targetId, false);
+      }
+      if (!passes(entry)) {
+        api.setGroupFilter(null);
+      }
+      syncedPanelId = targetId;
+      for (const node of root.querySelectorAll<HTMLElement>(".panel.is-synced-panel")) {
+        node.classList.remove("is-synced-panel");
+      }
+      if (syncedClearTimer !== null) window.clearTimeout(syncedClearTimer);
+      syncedClearTimer = window.setTimeout(() => {
+        syncedPanelId = null;
+        for (const node of root.querySelectorAll<HTMLElement>(".panel.is-synced-panel")) {
+          node.classList.remove("is-synced-panel");
+        }
+      }, 9000);
+      if (entry.deferred) {
+        entry.deferred = false;
+        syncDeferredTag();
+        void refresh(targetId).then(() => {
+          const e = entries.get(targetId);
+          if (e) schedule(e);
+        });
+      }
+      const el = root.querySelector<HTMLElement>(`[data-panel="${targetId}"]`);
+      if (el) {
+        el.hidden = false;
+        el.classList.add("is-synced-panel");
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      return targetId;
+    },
     refreshAll() {
       // Deliberately does NOT wake a deferred panel. refreshAll is the "settle
       // everything" call (mode switch, back online): a panel the reader has never

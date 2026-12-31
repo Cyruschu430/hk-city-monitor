@@ -262,42 +262,22 @@ export async function addHkWater(viewer: Cesium.Viewer): Promise<HkWaterHandle |
       /* shoreline glow is decorative */
     }
 
-    let lastMode: MeshMode = "tilemodel";
-    const setMode = (mode: MeshMode) => {
-      lastMode = mode;
-      if (mode === "tilemodel") {
-        // Clear, natural photorealistic daytime Victoria Harbour & HK coastal waters
-        material.uniforms.uDeep = new Cesium.Color(0.05, 0.22, 0.36, 1.0);
-        material.uniforms.uShallow = new Cesium.Color(0.11, 0.42, 0.52, 1.0);
-        material.uniforms.uSky = new Cesium.Color(0.46, 0.68, 0.88, 1.0);
-        material.uniforms.uSunColor = new Cesium.Color(1.0, 0.98, 0.92, 1.0);
-        material.uniforms.uFoamAmount = 0.42;
-        material.uniforms.uAlpha = 0.54;
-        shoreDs.show = false;
-      } else if (mode === "tactical") {
-        material.uniforms.uDeep = new Cesium.Color(0.006, 0.028, 0.024, 1.0);
-        material.uniforms.uShallow = new Cesium.Color(0.018, 0.095, 0.075, 1.0);
-        material.uniforms.uSky = new Cesium.Color(0.025, 0.09, 0.075, 1.0);
-        material.uniforms.uSunColor = new Cesium.Color(0.45, 1.0, 0.78, 1.0);
-        material.uniforms.uFoamAmount = 0.45;
-        material.uniforms.uAlpha = 0.88;
-        shoreDs.show = true;
-      } else {
-        material.uniforms.uDeep = new Cesium.Color(0.01, 0.032, 0.062, 1.0);
-        material.uniforms.uShallow = new Cesium.Color(0.038, 0.135, 0.195, 1.0);
-        material.uniforms.uSky = new Cesium.Color(0.045, 0.08, 0.125, 1.0);
-        material.uniforms.uSunColor = new Cesium.Color(0.7, 0.88, 1.0, 1.0);
-        material.uniforms.uFoamAmount = 0.52;
-        material.uniforms.uAlpha = 0.9;
-        shoreDs.show = true;
-      }
+    const setMode = (_mode: MeshMode) => {
+      // Clear, natural photorealistic daytime Victoria Harbour & HK coastal waters
+      material.uniforms.uDeep = new Cesium.Color(0.05, 0.22, 0.36, 1.0);
+      material.uniforms.uShallow = new Cesium.Color(0.11, 0.42, 0.52, 1.0);
+      material.uniforms.uSky = new Cesium.Color(0.46, 0.68, 0.88, 1.0);
+      material.uniforms.uSunColor = new Cesium.Color(1.0, 0.98, 0.92, 1.0);
+      material.uniforms.uFoamAmount = 0.42;
+      material.uniforms.uAlpha = 0.54;
+      shoreDs.show = false;
     };
 
     return {
       setMode,
       setVisible(show: boolean) {
         primitive.show = show;
-        shoreDs.show = show && lastMode !== "tilemodel";
+        shoreDs.show = false;
       },
       dispose() {
         stopPreRender();

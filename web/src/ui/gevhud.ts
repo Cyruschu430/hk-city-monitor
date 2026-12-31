@@ -54,7 +54,7 @@ const ASSET_ICON: Record<AssetKind, string> = {
 };
 
 export function createGevHud(deps: GevHudDeps): GevHudHandle {
-  let visible = true;
+  let visible = false;
   let pose: CameraPose = { lat: 22.2905, lon: 114.1675, zoom: 13.45, pitch: 52, bearing: -18, altitudeM: 2200 };
   let vitals: GevVitals = { aircraft: 0, ferries: 0, trains: 0, buses: 0, roadSegments: 0, roadSlow: 0, cameras: 1047 };
   let locked: TrackedAsset | null = null;

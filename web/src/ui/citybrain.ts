@@ -11,6 +11,7 @@ export interface CityBrainDeps {
   root: HTMLElement;
   onFocusInsight(insight: BrainInsight): void;
   onInspectCamera(cam: BrainCameraRef): void;
+  onSyncPanel?(insight: BrainInsight): void;
   onRefresh?(): void;
   onClose(): void;
 }
@@ -153,7 +154,7 @@ export function createCityBrainDrawer(deps: CityBrainDeps): CityBrainHandle {
         const obsLabel = ins.observedAt ? fmtHktClock(ins.observedAt) : "";
         const card = h(
           "article",
-          { class: `cb-card sev-${ins.severity}${isSel ? " is-sel" : ""}` },
+          { class: `cb-card sev-${ins.severity}${isSel ? " is-sel" : ""}`, "data-insight-id": ins.id },
           h(
             "div",
             { class: "cb-card-top" },
@@ -189,6 +190,23 @@ export function createCityBrainDrawer(deps: CityBrainDeps): CityBrainHandle {
               },
               tc ? "定位分析 (1.2km)" : "Fly & Inspect",
             ),
+            ...(deps.onSyncPanel
+              ? [
+                  h(
+                    "button",
+                    {
+                      class: "v2-pill",
+                      type: "button",
+                      onclick: () => {
+                        activeId = ins.id;
+                        deps.onSyncPanel?.(ins);
+                        render();
+                      },
+                    },
+                    tc ? "對應面板" : "Info Panel",
+                  ),
+                ]
+              : []),
             ...(ins.nearestCameras[0]
               ? [
                   h(
@@ -210,6 +228,11 @@ export function createCityBrainDrawer(deps: CityBrainDeps): CityBrainHandle {
 
     if (liveStrip) root.append(head, liveStrip, list);
     else root.append(head, list);
+
+    if (activeId) {
+      const selEl = list.querySelector<HTMLElement>(".cb-card.is-sel");
+      selEl?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
   };
 
   const close = () => {

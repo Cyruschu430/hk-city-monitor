@@ -400,7 +400,12 @@ async function handleProxy(request, ctx) {
 // handleProxy never reaches a client.
 const KEYED_URL_RE = /[?&](?:key|api[_-]?key|apikey|token|access[_-]?token|signature|sig)=/i;
 
-function handleConfig3d(env) {
+const LANDSD_3D_PREFIXES = {
+  f1: "https://data.map.gov.hk/api/3d-data/individual_nontextured/WGS84/Bldg_Infr/",
+  f2: "https://data.map.gov.hk/api/3d-data/meshmodel/WGS84/",
+};
+
+function handleConfig3d(env, requestUrl) {
   const wgs84 = {
     building: env.TILES3D_BUILDING_URL,
     infrastructure: env.TILES3D_INFRASTRUCTURE_URL,
@@ -414,6 +419,13 @@ function handleConfig3d(env) {
     console.error(`/config/3d refused: keyed URL(s) in ${keyed.map(([k]) => k).join(", ")}`);
     return jsonError(503, "config_keyed",
       "a TILES3D_* URL carries a credential; serve it through /proxy instead");
+  }
+  // When a self-hoster sets `wrangler secret put LANDSD_3D_API_KEY`, expose keyless Worker
+  // proxy URLs for LandsD F1 (non-textured) and F2 (textured mesh) so the secret never leaks.
+  if (env.LANDSD_3D_API_KEY && requestUrl) {
+    const origin = new URL(requestUrl).origin;
+    wgs84.f1 = `${origin}/tiles3d/f1/tileset.json`;
+    wgs84.f2 = `${origin}/tiles3d/f2/tileset.json`;
   }
   return json({ wgs84 }, DATA_CACHE_SECONDS);
 }
@@ -459,6 +471,78 @@ async function loadHourlyBaseline(env, when = new Date()) {
     }
   }
   return { key, raw: null, ...computeHourlyMedians({ hourHkt: hour }) };
+}
+
+/** Resolve and validate a /tiles3d/(f1|f2)/<relPath> request strictly inside LANDSD_3D_PREFIXES.
+ *  Prevents scheme/host override (e.g. /tiles3d/f1/https://evil.test), path traversal,
+ *  and encoded dot-segments so LANDSD_3D_API_KEY can never be forwarded off-origin. */
+export function resolveTiles3dTarget(pathname) {
+  const m = /^\/tiles3d\/(f1|f2)\/(.+)$/.exec(pathname);
+  if (!m) return null;
+  const [, tier, rawRel] = m;
+  let decoded;
+  try {
+    decoded = decodeURIComponent(rawRel);
+  } catch {
+    return null;
+  }
+  if (
+    !decoded ||
+    decoded.startsWith("/") ||
+    decoded.includes("\\") ||
+    decoded.includes("..") ||
+    decoded.includes(":") ||
+    decoded.includes("?") ||
+    decoded.includes("#")
+  ) {
+    return null;
+  }
+  const prefix = new URL(LANDSD_3D_PREFIXES[tier]);
+  let target;
+  try {
+    target = new URL(rawRel, prefix);
+  } catch {
+    return null;
+  }
+  if (target.origin !== prefix.origin || !target.pathname.startsWith(prefix.pathname)) {
+    return null;
+  }
+  if (target.search || target.hash) return null;
+  return { tier, relPath: target.pathname.slice(prefix.pathname.length), target };
+}
+
+async function handleTiles3d(pathname, env, ctx) {
+  if (!env || !env.LANDSD_3D_API_KEY) {
+    return jsonError(503, "landsd_key_unconfigured", "LANDSD_3D_API_KEY secret is not configured");
+  }
+  const resolved = resolveTiles3dTarget(pathname);
+  if (!resolved) {
+    return jsonError(400, "bad_tiles3d_path", "expected /tiles3d/f1/<path> or /tiles3d/f2/<path>");
+  }
+  const { tier, relPath, target } = resolved;
+  target.searchParams.set("key", env.LANDSD_3D_API_KEY);
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  const cacheKey = new Request(`https://hkcm-tiles3d.invalid/${tier}/${relPath}`, { method: "GET" });
+  if (cache) {
+    const hit = await cache.match(cacheKey);
+    if (hit) return hit;
+  }
+  const upstream = await fetch(target.toString(), {
+    headers: { "User-Agent": "HK-City-Monitor/2.0 (AGPL-3.0)" },
+    redirect: "manual",
+  });
+  if (upstream.status >= 300 && upstream.status < 400) {
+    return jsonError(502, "upstream_redirect_blocked", "3D tile upstream attempted a redirect");
+  }
+  const headers = new Headers(corsHeaders());
+  const ct = upstream.headers.get("Content-Type");
+  if (ct) headers.set("Content-Type", ct);
+  headers.set("Cache-Control", upstream.status === 200 ? `public, max-age=${TILE_CACHE_SECONDS}` : "no-store");
+  const res = new Response(upstream.body, { status: upstream.status, headers });
+  if (upstream.status === 200 && cache && ctx && ctx.waitUntil) {
+    ctx.waitUntil(cache.put(cacheKey, res.clone()).catch(() => {}));
+  }
+  return res;
 }
 
 async function readOrBuildPulse(env, ctx) {
@@ -592,6 +676,9 @@ export default {
     if (url.pathname.startsWith("/history/")) {
       return handleHistory(url.pathname, env);
     }
+    if (url.pathname.startsWith("/tiles3d/")) {
+      return handleTiles3d(url.pathname, env, ctx);
+    }
 
     switch (url.pathname) {
       case "/health":
@@ -603,11 +690,11 @@ export default {
       case "/derived/flood_risk.geojson":
         return handleDerivedFloodRisk(env, ctx);
       case "/config/3d":
-        return handleConfig3d(env);
+        return handleConfig3d(env, request.url);
       case "/proxy":
         return handleProxy(request, ctx);
       default:
-        return jsonError(404, "not_found", "routes: /pulse.json, /derived/road_events.geojson, /derived/flood_risk.geojson, /history/index.json, /mcp, /proxy?url=…, /config/3d, /health");
+        return jsonError(404, "not_found", "routes: /pulse.json, /derived/road_events.geojson, /derived/flood_risk.geojson, /history/index.json, /mcp, /proxy?url=…, /config/3d, /tiles3d/f1/*, /tiles3d/f2/*, /health");
     }
   },
 

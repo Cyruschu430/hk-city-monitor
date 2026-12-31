@@ -41,15 +41,15 @@ export const WALKTHROUGH_SLIDES: WalkthroughSlide[] = [
   {
     id: "twin3d",
     kicker: { tc: "02 / 08 · 3D 實景與雙層變焦", en: "02 / 08 · 3D TWIN & F1/F2 LOD" },
-    title: { tc: "高清實景山海 · F1 高透視與 F2 近距精細", en: "Photorealistic Mountains & Sea · Auto F1 / F2 Zoom LOD" },
+    title: { tc: "高清實景山海 · Open3D HK 雙層變焦與實時天光", en: "Photorealistic Terrain & Sea · Open3D HK F1 / F2 LOD" },
     summary: {
-      tc: "預設採用高清實景衛星底圖與地形，山脈與維港海面清晰立體。遠景自動使用 F1 高透明玻璃建築快速渲染（帶賽博質感），拉近至 900 米內自動切換 F2 精細 3D 環境。",
-      en: "Photorealistic satellite imagery & terrain keep Hong Kong's peaks and Victoria Harbour crystal clear. Overview renders fast high-transparency F1 glass buildings; zooming closer (<900 m) switches automatically to F2 close-zoom detail.",
+      tc: "3D 實景採用 Esri 地形與衛星底圖、地政總署 Open3D HK F1／F2 3D 圖磚、實時天文日照與動態海水反射。遠景載入 F1 建築模型，拉近至 900 米內自動切換 F2 實景紋理模型。",
+      en: "The 3D view combines Esri terrain & imagery, LandsD Open3D HK F1/F2 3D tiles, real astronomical solar lighting, and dynamic ocean reflections. Overview loads F1 buildings; zooming closer (<900 m) switches automatically to the F2 textured mesh.",
     },
     bullets: [
-      { tc: "點擊工具列「3D 實景」或按快捷鍵 3 進入 CesiumJS 3D 數碼分身", en: "Click '3D Twin' or press shortcut 3 to enter the CesiumJS 3D Digital Twin" },
-      { tc: "點擊「自動 · F1/F2」藥丸可按需鎖定 F1 高透視 或 F2 近距精細", en: "Click the 'Auto · F1/F2' pill anytime to lock F1 Holo Glass or F2 Close Detail" },
-      { tc: "點擊「維港 / 中環 / 機場 / 青馬」等視角按鈕一秒飛往經典地標", en: "One-click viewpoint pills fly smoothly to Victoria Harbour, Central, HKIA, Tsing Ma, and APAC Globe" },
+      { tc: "點擊工具列「3D 實景」或按快捷鍵 3 進入 CesiumJS 3D 底座", en: "Click '3D Twin' or press shortcut 3 to enter the CesiumJS 3D base view" },
+      { tc: "點擊「自動 · F1/F2」藥丸可按需鎖定 F1 遠景建築 或 F2 實景模型", en: "Click the 'Auto · F1/F2' pill anytime to lock F1 Overview or F2 Textured Mesh" },
+      { tc: "點擊「維港天際 / 太平山巔 / 機場三跑 / 昂船洲橋」等視角按鈕一秒飛往經典地標", en: "One-click viewpoint pills fly smoothly to Victoria Harbour, The Peak, HKIA, and Kwai Tsing" },
     ],
     icon: "🌐",
     accent: "#38bdf8",
@@ -58,15 +58,14 @@ export const WALKTHROUGH_SLIDES: WalkthroughSlide[] = [
   {
     id: "transit",
     kicker: { tc: "03 / 08 · 立體交通追蹤", en: "03 / 08 · LIVE TRANSIT & FLEETS" },
-    title: { tc: "拓高 2D 巴士／港鐵監察牌 · 寫實 3D 航機與渡輪", en: "Elevated 2D Bus/MTR Monitor Pins · Photorealistic Air & Ferry" },
+    title: { tc: "2.5D 立體實時交通圖層", en: "Live 2.5D Multi-Modal Transit & Traffic" },
     summary: {
-      tc: "九巴、城巴與港鐵列車以高辨識度 2D 路線監察牌配合垂直引線拓高顯示（如同 3D 鏡頭），絕不被大廈遮擋；高空航機與維港天星小輪則採用高精度 PBR 3D 寫實模型。",
-      en: "KMB/CTB buses and MTR trains render as crisp 2D live-tracking badges elevated on vertical stems (just like 3D cameras) so they never clip into buildings, while aircraft and Star Ferries use photorealistic PBR 3D models.",
+      tc: "在 2.5D 地圖可一鍵疊加實時路網車速、港鐵列車、九巴／城巴、維港天星小輪及 ADS-B 航機，所有推算位置均明確標示來源與狀態。",
+      en: "Overlay live road speeds, MTR trains, KMB/CTB buses, Victoria Harbour ferries, and ADS-B aircraft on the 2.5D map with transparent source provenance.",
     },
     bullets: [
-      { tc: "2D 監察牌以路線及營辦商專屬色（九巴紅、城巴藍、港鐵各線色）即時標示班次", en: "2D badges display operator livery & line colours (KMB red, CTB blue, official MTR line colours)" },
-      { tc: "點擊任何航機、渡輪、港鐵或巴士即可鎖定並啟動 3D 環繞／尾隨／俯瞰跟拍鏡頭", en: "Click any aircraft, ferry, train, or bus to lock on with Orbit, Tail Chase, or Top-Down camera" },
-      { tc: "開關「光軌」可檢視全港 4,512 條實時車速驅動的動態車流光軌", en: "Toggle 'Flow' to display live speed-driven 3D traffic light trails across 4,512 road segments" },
+      { tc: "左下「圖層」面板可自由開關車速路網、港鐵、巴士、航機與渡輪圖層", en: "Toggle road speed, MTR, bus, aircraft, and ferry overlays from the bottom-left Layers control" },
+      { tc: "點擊地圖上任何實時鏡頭即可檢視現場快拍並釘選至 PiP 畫面牆", en: "Click any live camera marker to inspect its feed and pin it to the PiP wall" },
     ],
     icon: "🚌",
     accent: "#f59e0b",
@@ -114,9 +113,8 @@ export const WALKTHROUGH_SLIDES: WalkthroughSlide[] = [
       en: "Project live TD/HKO CCTV billboards into 3D space, and overlay NASA Himawari-9 IR typhoon clouds, RainViewer live radar, and Esri Living Atlas global earthquakes, cyclones & wildfires.",
     },
     bullets: [
-      { tc: "在 3D 模式開啟「3D 鏡頭」可自動避讓重疊並點擊預覽實時路況影像", en: "Enable '3D Cams' in 3D Twin for screen-space decluttered clickable CCTV billboards" },
-      { tc: "按「雲圖/雷達」(快捷鍵 C) 檢視南海颱風雲系與實時雨帶", en: "Toggle 'Clouds/Radar' (key C) for South China Sea satellite IR clouds & live rain radar" },
-      { tc: "按「全球態勢」(快捷鍵 G) 配合「亞太球體」視角總覽西太平洋地震與氣旋", en: "Toggle 'Global Live' (key G) with APAC Globe viewpoint for regional quakes & cyclones" },
+      { tc: "按「雲圖/雷達」(快捷鍵 C) 在 2.5D 地圖檢視南海颱風雲系與實時雨帶", en: "Toggle 'Clouds/Radar' (key C) on the 2.5D map for South China Sea satellite IR clouds & live rain radar" },
+      { tc: "按「全球態勢」(快捷鍵 G) 總覽西太平洋地震與氣旋", en: "Toggle 'Global Live' (key G) for regional quakes & cyclones" },
     ],
     icon: "🛰️",
     accent: "#a855f7",
@@ -127,11 +125,11 @@ export const WALKTHROUGH_SLIDES: WalkthroughSlide[] = [
     kicker: { tc: "07 / 08 · 時光機與版面工具", en: "07 / 08 · TIME-MACHINE & LAYOUT" },
     title: { tc: "24 小時時光回放 · ⌘K 快速搜尋 · 分享截圖", en: "24h Time-Machine · ⌘K Search · Tri-Layout & Export" },
     summary: {
-      tc: "拖動底部時間軸可回顧過去 24 小時數據快照或預覽未來 +2 小時日照與渡輪推算；按 ⌘K 搜尋任何香港地址、鏡頭或面板；一鍵匯出 16:9 或 9:16 附時間戳分享圖。",
-      en: "Scrub the bottom timeline from -24h snapshots to +2h nowcast, press ⌘K to jump to any HK address, camera or panel, and export watermarked 16:9 or 9:16 PNG cards.",
+      tc: "拖動底部時間軸可回顧過去 24 小時數據快照或預覽未來 +2 小時日照與渡輪推算；按 ⌘K 搜尋任何香港地址、鏡頭或面板；一鍵匯出 9:16 附時間戳直度分享圖。",
+      en: "Scrub the bottom timeline from -24h snapshots to +2h nowcast, press ⌘K to jump to any HK address, camera or panel, and export watermarked 9:16 vertical PNG cards.",
     },
     bullets: [
-      { tc: "三種版面自由切換：分割 (地圖+面板)、沉浸 (全螢幕地圖)、輪播 (自動巡航地標)", en: "Three workspace modes: Split (map + panels), Cinema (full map), and Kiosk (auto-tour)" },
+      { tc: "兩種版面自由切換：分割 (地圖+面板)、沉浸 (全螢幕地圖)", en: "Two workspace modes: Split (map + panels) and Cinema (full map)" },
       { tc: "遙測 HUD 預設關閉以免遮擋左下「圖層」面板，需要時可按 HUD 或快捷鍵 H 開啟", en: "Telemetry HUD starts OFF to keep the bottom-left Layers panel clear; toggle anytime via HUD or key H" },
       { tc: "右側面板標題可拖曳排序、按 × 隱藏並隨時一鍵還原", en: "Drag panel headers to reorder, hide panels with ×, and restore them with one click" },
     ],
@@ -148,7 +146,7 @@ export const WALKTHROUGH_SLIDES: WalkthroughSlide[] = [
       en: "Master these single-key shortcuts for rapid control-room navigation across views, overlays, and briefings.",
     },
     bullets: [
-      { tc: "3：切換 2.5D / 3D 實景　｜　O：3D 自動環繞運鏡　｜　[ / ]：切換分割／沉浸／輪播", en: "3: Toggle 2.5D / 3D Twin  |  O: 3D Auto-Orbit  |  [ / ]: Cycle Split / Cinema / Kiosk" },
+      { tc: "3：切換 2.5D / 3D 實景　｜　O：3D 自動環繞運鏡　｜　[ / ]：切換分割／沉浸", en: "3: Toggle 2.5D / 3D Twin  |  O: 3D Auto-Orbit  |  [ / ]: Toggle Split / Cinema" },
       { tc: "B：開關城市智腦　｜　H：開關遙測 HUD　｜　C：雲圖／雷達　｜　G：全球態勢", en: "B: City Brain  |  H: Telemetry HUD  |  C: Clouds/Radar  |  G: Global Live Feeds" },
       { tc: "⌘K / Ctrl+K：全港地址・鏡頭・面板搜尋　｜　?：重開此導覽簡報　｜　Esc：關閉視窗", en: "⌘K / Ctrl+K: Global Search  |  ?: Reopen this Walkthrough  |  Esc: Close modal" },
     ],

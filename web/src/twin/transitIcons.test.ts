@@ -9,7 +9,9 @@ import {
   parseMtrLineCode,
 } from "./transitIcons.ts";
 import { encodeTwinUrl, readInitialTwinState, resolve3dLodTier } from "../core/twinStore.ts";
+import { VIEWPOINTS } from "../data/viewpoints.ts";
 import { targetPanelIdsForInsight } from "../lib/spatialBrain.ts";
+import { computeOceanPalette, computeSceneSolarLighting, computeSolarAngles } from "./hkSun.ts";
 
 // 1) Bus operator livery & title parsing (KMB / CTB / LWB)
 assert.equal(busOperatorStyle("KMB").bg, "#dc2626");
@@ -68,5 +70,41 @@ assert.ok(targetPanelIdsForInsight("weather").includes("warnings_list"));
 assert.ok(targetPanelIdsForInsight("weather").includes("flood_risk_list"));
 assert.ok(targetPanelIdsForInsight("weather").includes("typhoon_scenario"));
 assert.ok(targetPanelIdsForInsight("border").includes("tp_queue_grid"));
+
+// 6) Removed UI items must not reappear in core data / URL state
+assert.ok(
+  !VIEWPOINTS.some((vp) => vp.id === "apac_globe"),
+  "APAC Globe viewpoint must be removed from VIEWPOINTS",
+);
+const legacyKiosk = readInitialTwinState("?layout=kiosk");
+assert.equal(legacyKiosk.layout, "split", "legacy ?layout=kiosk must safely fall back to split");
+
+// 7) Real astronomical solar angles & ocean palette for Hong Kong (day, sunset, night)
+const hkNoonUtc = new Date("2026-06-21T04:30:00Z"); // 12:30 HKT summer solstice
+const hkMidnightUtc = new Date("2026-06-21T16:30:00Z"); // 00:30 HKT
+const noonAngles = computeSolarAngles(hkNoonUtc);
+const nightAngles = computeSolarAngles(hkMidnightUtc);
+assert.ok(noonAngles.elevationDeg > 75, `expected high HK midday sun, got ${noonAngles.elevationDeg}`);
+assert.ok(nightAngles.elevationDeg < -35, `expected deep night sun below horizon, got ${nightAngles.elevationDeg}`);
+
+const dayWater = computeOceanPalette(noonAngles.elevationDeg);
+const goldenWater = computeOceanPalette(3);
+const nightWater = computeOceanPalette(nightAngles.elevationDeg, 25);
+assert.equal(dayWater.useMoonSpecular, false);
+assert.ok(dayWater.dayFactor > 0.95);
+assert.ok(goldenWater.skyHorizon.r > goldenWater.skyHorizon.b, "golden hour horizon must be warm");
+assert.equal(nightWater.useMoonSpecular, true);
+assert.ok(nightWater.dayFactor < 0.05);
+assert.ok(nightWater.deep.b < dayWater.deep.b, "night water must be darker than midday water");
+
+const dayScene = computeSceneSolarLighting(noonAngles.elevationDeg);
+const goldenScene = computeSceneSolarLighting(4);
+const nightScene = computeSceneSolarLighting(nightAngles.elevationDeg);
+assert.ok(dayScene.sunLightIntensity > 2.0 && dayScene.f1IblFactor > 0.95);
+assert.ok(goldenScene.sunLightColor.r > goldenScene.sunLightColor.b, "golden hour sunlight must be warm");
+assert.ok(goldenScene.f2Tint.r > goldenScene.f2Tint.b, "golden hour F2 tint must be warm");
+assert.equal(nightScene.sunLightIntensity, 0, "sunlight must turn off below horizon");
+assert.ok(nightScene.f1IblFactor < 0.25, "F1 IBL must dim at night");
+assert.ok(nightScene.f2Tint.b > nightScene.f2Tint.r, "night F2 tint must be cool moonlit blue");
 
 console.log("transitIcons.test.ts: ALL PASS");

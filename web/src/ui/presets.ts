@@ -1,9 +1,9 @@
-// presets.ts — Iconic 3D viewpoint pills, Tri-Layout switcher, Mesh switcher,
-// live road-speed pill, Near Me GPS button & 16:9 / 9:16 Viral Share Card exporter.
+// presets.ts — Iconic 3D viewpoint pills, Split/Cinema switcher, F1/F2 Mesh switcher,
+// Near Me GPS button & 9:16 Vertical Share Card exporter.
 import { clear, h } from "../lib/dom.ts";
 import { lang, onLangChange } from "../lib/i18n.ts";
 import { VIEWPOINTS, type Viewpoint } from "../data/viewpoints.ts";
-import { encodeTwinUrl, type LayoutMode, type MeshMode, type TwinStore } from "../core/twinStore.ts";
+import type { LayoutMode, MeshMode, TwinStore } from "../core/twinStore.ts";
 
 export interface PresetsBarDeps {
   root: HTMLElement;
@@ -19,51 +19,38 @@ export interface PresetsBarDeps {
   onToggleBrain(): void;
   getBrainCount(): number;
   isBrainOpen(): boolean;
-  onToggle3dCams(): void;
-  is3dCamsOn(): boolean;
   onToggleOrbit(): void;
   isOrbitOn(): boolean;
   onToggleClouds(): void;
   isCloudsOn(): boolean;
   onToggleGlobal(): void;
   isGlobalOn(): boolean;
-  onToggleFlow(): void;
-  isFlowOn(): boolean;
   onNearMe(): void;
   getCanvas(): HTMLCanvasElement | null;
 }
 
-/** Export a watermarked PNG snapshot (16:9 landscape or 9:16 vertical for Threads/Reels/Stories). */
-function exportSnapshotPng(canvas: HTMLCanvasElement | null, label: string, portrait = false): boolean {
+/** Export a watermarked 9:16 vertical PNG snapshot (Threads / Reels / Stories). */
+function exportPortraitSnapshotPng(canvas: HTMLCanvasElement | null, label: string): boolean {
   if (!canvas) return false;
   try {
     const srcW = Math.max(1, canvas.width);
     const srcH = Math.max(1, canvas.height);
     const out = document.createElement("canvas");
-    if (portrait) {
-      out.width = 1080;
-      out.height = 1920;
-    } else {
-      out.width = srcW;
-      out.height = srcH;
-    }
+    out.width = 1080;
+    out.height = 1920;
     const ctx = out.getContext("2d");
     if (!ctx) return false;
 
     ctx.fillStyle = "#05070d";
     ctx.fillRect(0, 0, out.width, out.height);
 
-    if (portrait) {
-      // Center-crop canvas into a crisp 9:16 frame
-      const scale = Math.max(out.width / srcW, out.height / srcH);
-      const dw = srcW * scale;
-      const dh = srcH * scale;
-      ctx.drawImage(canvas, (out.width - dw) / 2, (out.height - dh) / 2, dw, dh);
-    } else {
-      ctx.drawImage(canvas, 0, 0);
-    }
+    // Center-crop canvas into a crisp 9:16 frame
+    const scale = Math.max(out.width / srcW, out.height / srcH);
+    const dw = srcW * scale;
+    const dh = srcH * scale;
+    ctx.drawImage(canvas, (out.width - dw) / 2, (out.height - dh) / 2, dw, dh);
 
-    const barH = Math.max(54, Math.round(out.height * (portrait ? 0.08 : 0.06)));
+    const barH = Math.max(54, Math.round(out.height * 0.08));
     ctx.fillStyle = "rgba(5, 7, 13, 0.86)";
     ctx.fillRect(0, out.height - barH, out.width, barH);
     ctx.fillStyle = "#e9f2ff";
@@ -75,7 +62,7 @@ function exportSnapshotPng(canvas: HTMLCanvasElement | null, label: string, port
     ctx.fillText(`HKT ${ts} · HKSAR Open Data / LandsD / Esri (AGPL-3.0)`, 20, out.height - Math.round(barH * 0.18));
 
     const a = document.createElement("a");
-    a.download = `hk-city-monitor-${portrait ? "9x16" : "16x9"}-${Date.now()}.png`;
+    a.download = `hk-city-monitor-9x16-${Date.now()}.png`;
     a.href = out.toDataURL("image/png");
     a.click();
     return true;
@@ -89,18 +76,19 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
   const render = () => {
     const st = store.get();
     const tc = lang() === "tc";
+    const is3d = st.engine === "cesium";
     clear(root);
 
     const engineBtn = h(
       "button",
       {
-        class: `v2-pill v2-pill-accent${st.engine === "cesium" ? " is-on" : ""}`,
+        class: `v2-pill v2-pill-accent${is3d ? " is-on" : ""}`,
         type: "button",
-        "aria-pressed": String(st.engine === "cesium"),
-        title: tc ? "切換 2.5D 建築底圖 ／ CesiumJS 3D 數碼分身（快捷鍵 3）" : "Switch 2.5D / CesiumJS 3D Digital Twin (Shortcut: 3)",
-        onclick: () => deps.onToggleEngine(st.engine === "cesium" ? "maplibre" : "cesium"),
+        "aria-pressed": String(is3d),
+        title: tc ? "切換 2.5D 建築底圖 ／ CesiumJS 3D 實景底座（快捷鍵 3）" : "Switch 2.5D / CesiumJS 3D Open3D HK Base (Shortcut: 3)",
+        onclick: () => deps.onToggleEngine(is3d ? "maplibre" : "cesium"),
       },
-      st.engine === "cesium" ? (tc ? "3D 實景 · 開" : "3D Twin ON") : tc ? "3D 實景" : "3D Twin",
+      is3d ? (tc ? "3D 實景 · 開" : "3D Twin ON") : tc ? "3D 實景" : "3D Twin",
     );
 
     const LOD_CYCLE: MeshMode[] = ["auto", "f1", "f2"];
@@ -109,119 +97,88 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
       st.meshMode === "auto"
         ? activeTier === "f2"
           ? tc
-            ? "自動 · F2 精細"
-            : "Auto · F2 Detail"
+            ? "自動 · F2 實景"
+            : "Auto · F2 Mesh"
           : tc
-            ? "自動 · F1 透視"
-            : "Auto · F1 Glass"
+            ? "自動 · F1 建築"
+            : "Auto · F1 Overview"
         : st.meshMode === "f1"
           ? tc
-            ? "F1 高透視"
-            : "F1 Holo Glass"
+            ? "F1 遠景建築"
+            : "F1 Overview"
           : tc
-            ? "F2 近距精細"
-            : "F2 Close Detail";
+            ? "F2 實景模型"
+            : "F2 Textured Mesh";
     const nextLod = LOD_CYCLE[(LOD_CYCLE.indexOf(st.meshMode) + 1) % LOD_CYCLE.length]!;
-    const meshBtn =
-      st.engine === "cesium"
-        ? h(
-            "button",
-            {
-              class: `v2-pill${activeTier === "f1" ? " is-hud-on" : " is-on"}`,
-              type: "button",
-              title: tc
-                ? "遠景以 F1 高透明玻璃加速渲染；拉近（<900m）自動切換 F2 精細 3D 環境。點擊可手動切換：自動 → F1 高透視 → F2 近距精細"
-                : "Overview uses fast high-transparency F1 glass; close zoom (<900m) switches to F2 detail. Click to cycle: Auto → F1 → F2",
-              onclick: () => deps.onMesh(nextLod),
+    const meshBtn = is3d
+      ? h(
+          "button",
+          {
+            class: `v2-pill${activeTier === "f1" ? " is-hud-on" : " is-on"}`,
+            type: "button",
+            title: tc
+              ? "遠景載入地政總署 F1 建築模型；拉近（<900m）自動切換 F2 實景紋理模型。點擊可切換：自動 → F1 → F2"
+              : "Overview uses LandsD F1 massing; close zoom (<900m) switches to F2 textured mesh. Click to cycle: Auto → F1 → F2",
+            onclick: () => deps.onMesh(nextLod),
+          },
+          lodLabel,
+        )
+      : null;
+
+    const orbitBtn = is3d
+      ? h(
+          "button",
+          {
+            class: `v2-pill${deps.isOrbitOn() ? " is-hud-on" : ""}`,
+            type: "button",
+            title: tc ? "自動 3D 環繞運鏡（快捷鍵 O）" : "Cinematic 3D auto-orbit (Shortcut: O)",
+            onclick: () => {
+              deps.onToggleOrbit();
+              render();
             },
-            lodLabel,
-          )
-        : null;
+          },
+          tc ? "環繞" : "Orbit",
+        )
+      : null;
 
-    const cam3dBtn =
-      st.engine === "cesium"
-        ? h(
-            "button",
-            {
-              class: `v2-pill${deps.is3dCamsOn() ? " is-hud-on" : ""}`,
-              type: "button",
-              title: tc ? "在 3D 實景投射附近運輸署實時鏡頭畫面" : "Project live 3D CCTV billboards in view",
-              onclick: () => {
-                deps.onToggle3dCams();
-                render();
-              },
+    // 2.5D-only live stream overlays (hidden while in Open3D HK base-only 3D mode)
+    const cloudsBtn = !is3d
+      ? h(
+          "button",
+          {
+            class: `v2-pill${deps.isCloudsOn() ? " is-hud-on" : ""}`,
+            type: "button",
+            "aria-pressed": String(deps.isCloudsOn()),
+            title: tc
+              ? "疊加 NASA Himawari-9 紅外線颱風雲圖 + RainViewer 實時降雨雷達（快捷鍵 C）"
+              : "Overlay NASA Himawari-9 IR Typhoon Clouds + RainViewer Live Radar (Shortcut: C)",
+            onclick: () => {
+              deps.onToggleClouds();
+              render();
             },
-            tc ? "3D 鏡頭" : "3D Cams",
-          )
-        : null;
+          },
+          tc ? "雲圖/雷達" : "Clouds/Radar",
+        )
+      : null;
 
-    const orbitBtn =
-      st.engine === "cesium"
-        ? h(
-            "button",
-            {
-              class: `v2-pill${deps.isOrbitOn() ? " is-hud-on" : ""}`,
-              type: "button",
-              title: tc ? "自動 3D 環繞運鏡（快捷鍵 O）" : "Cinematic 3D auto-orbit (Shortcut: O)",
-              onclick: () => {
-                deps.onToggleOrbit();
-                render();
-              },
+    const globalBtn = !is3d
+      ? h(
+          "button",
+          {
+            class: `v2-pill v2-pill-global${deps.isGlobalOn() ? " is-on" : ""}`,
+            type: "button",
+            "aria-pressed": String(deps.isGlobalOn()),
+            title: tc
+              ? "疊加 Esri ArcGIS Living Atlas 全球實時情報（颱風／USGS 地震／NASA VIIRS 山火熱點／NOAA 航空氣象站，快捷鍵 G）"
+              : "Overlay Esri ArcGIS Living Atlas Global Live Feeds (Cyclones, USGS Quakes, VIIRS Fires, NOAA METAR — Shortcut: G)",
+            onclick: () => {
+              deps.onToggleGlobal();
+              render();
             },
-            tc ? "環繞" : "Orbit",
-          )
-        : null;
-
-    const flowBtn =
-      st.engine === "cesium"
-        ? h(
-            "button",
-            {
-              class: `v2-pill${deps.isFlowOn() ? " is-hud-on" : ""}`,
-              type: "button",
-              title: tc ? "開關 3D 實時路網長曝光車流光軌" : "Toggle 3D live speed-driven traffic light trails",
-              onclick: () => {
-                deps.onToggleFlow();
-                render();
-              },
-            },
-            tc ? "光軌" : "Flow",
-          )
-        : null;
-
-    const cloudsBtn = h(
-      "button",
-      {
-        class: `v2-pill${deps.isCloudsOn() ? " is-hud-on" : ""}`,
-        type: "button",
-        "aria-pressed": String(deps.isCloudsOn()),
-        title: tc
-          ? "疊加 NASA Himawari-9 紅外線颱風雲圖 + RainViewer 實時降雨雷達（快捷鍵 C）"
-          : "Overlay NASA Himawari-9 IR Typhoon Clouds + RainViewer Live Radar (Shortcut: C)",
-        onclick: () => {
-          deps.onToggleClouds();
-          render();
-        },
-      },
-      tc ? "雲圖/雷達" : "Clouds/Radar",
-    );
-
-    const globalBtn = h(
-      "button",
-      {
-        class: `v2-pill v2-pill-global${deps.isGlobalOn() ? " is-on" : ""}`,
-        type: "button",
-        "aria-pressed": String(deps.isGlobalOn()),
-        title: tc
-          ? "疊加 Esri ArcGIS Living Atlas 全球實時情報（颱風／USGS 地震／NASA VIIRS 山火熱點／NOAA 航空氣象站，快捷鍵 G）"
-          : "Overlay Esri ArcGIS Living Atlas Global Live Feeds (Cyclones, USGS Quakes, VIIRS Fires, NOAA METAR — Shortcut: G)",
-        onclick: () => {
-          deps.onToggleGlobal();
-          render();
-        },
-      },
-      tc ? "全球態勢" : "Global Live",
-    );
+          },
+          tc ? "全球態勢" : "Global Live",
+        )
+      : null;
 
     const brainCnt = deps.getBrainCount();
     const brainBtn = h(
@@ -260,7 +217,6 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
         [
           ["split", tc ? "分割" : "Split"],
           ["cinema", tc ? "沉浸" : "Cinema"],
-          ["kiosk", tc ? "輪播" : "Kiosk"],
         ] as [LayoutMode, string][]
       ).map(([mode, text]) =>
         h(
@@ -287,19 +243,6 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
       tc ? "附近 500m" : "Near 500m",
     );
 
-    const speedChip = st.atmosphere.roadSpeed
-      ? h(
-          "span",
-          {
-            class: "v2-pill v2-speed-chip",
-            title: tc
-              ? `運輸署實時路網車速（${st.atmosphere.roadSpeed.validSegments} 路段）：${st.atmosphere.roadSpeed.slow} 緩慢 / ${st.atmosphere.roadSpeed.busy} 繁忙 / ${st.atmosphere.roadSpeed.smooth} 暢順`
-              : `TD road speed (${st.atmosphere.roadSpeed.validSegments} segments): ${st.atmosphere.roadSpeed.slow} slow / ${st.atmosphere.roadSpeed.busy} busy / ${st.atmosphere.roadSpeed.smooth} smooth`,
-          },
-          `${st.atmosphere.roadSpeed.avgKmh} km/h`,
-        )
-      : null;
-
     const vps = h(
       "div",
       { class: "v2-vp-list" },
@@ -312,26 +255,6 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
       ),
     );
 
-    const share16 = h(
-      "button",
-      {
-        class: "v2-pill",
-        type: "button",
-        title: tc ? "複製連結並匯出 16:9 截圖" : "Copy deep-link URL & export 16:9 PNG",
-        onclick: async () => {
-          try {
-            await navigator.clipboard.writeText(encodeTwinUrl(store.get()));
-          } catch {
-            /* optional */
-          }
-          const ok = exportSnapshotPng(deps.getCanvas(), tc ? "香港城市數碼分身" : "Hong Kong Digital Twin", false);
-          share16.textContent = ok ? (tc ? "已匯出 16:9" : "Saved 16:9") : tc ? "已複製連結" : "Copied";
-          window.setTimeout(() => (share16.textContent = tc ? "分享" : "Share"), 2000);
-        },
-      },
-      tc ? "分享" : "Share",
-    );
-
     const share916 = h(
       "button",
       {
@@ -339,7 +262,7 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
         type: "button",
         title: tc ? "匯出 9:16 直度分享圖（Threads / Reels）" : "Export 9:16 vertical PNG (Threads / Reels)",
         onclick: () => {
-          const ok = exportSnapshotPng(deps.getCanvas(), tc ? "香港城市數碼分身" : "Hong Kong Digital Twin", true);
+          const ok = exportPortraitSnapshotPng(deps.getCanvas(), tc ? "香港城市數碼分身" : "Hong Kong Digital Twin");
           share916.textContent = ok ? "✓ 9:16" : "9:16";
           window.setTimeout(() => (share916.textContent = "9:16"), 1800);
         },
@@ -360,12 +283,10 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
 
     root.append(engineBtn);
     if (meshBtn) root.append(meshBtn);
-    if (flowBtn) root.append(flowBtn);
-    if (cam3dBtn) root.append(cam3dBtn);
     if (orbitBtn) root.append(orbitBtn);
-    root.append(cloudsBtn, globalBtn, layoutWrap, brainBtn, hudBtn, nearBtn, guideBtn);
-    if (speedChip) root.append(speedChip);
-    root.append(vps, share16, share916);
+    if (cloudsBtn) root.append(cloudsBtn);
+    if (globalBtn) root.append(globalBtn);
+    root.append(layoutWrap, brainBtn, hudBtn, nearBtn, guideBtn, vps, share916);
   };
 
   render();

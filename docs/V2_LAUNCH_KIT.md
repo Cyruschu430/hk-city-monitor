@@ -16,7 +16,7 @@
 ## Keyboard Shortcuts
 - `⌘K` / `Ctrl-K` — Universal search (modes, panels, cameras, LandsD addresses)
 - `3` — Toggle MapLibre 2.5D ↔ CesiumJS Photorealistic 3D Twin
-- `[` / `]` — Cycle workspace layouts (`Split` ↔ `Cinema` ↔ `Kiosk Auto-Tour`)
+- `[` / `]` — Toggle workspace layouts (`Split` ↔ `Cinema`)
 - `Right-click` anywhere on map — Open **500m Neighbourhood Dossier**
 - `Esc` — Close drawer / dossier / palette
 

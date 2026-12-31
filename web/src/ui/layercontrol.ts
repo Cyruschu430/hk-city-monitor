@@ -69,6 +69,7 @@ const GLYPH_BY_ID: Record<string, GlyphId> = {
   traffic_roads: "traffic-road",
   road_events: "roadworks",
   flood_risk: "flood-risk",
+  slope_risk: "slope-risk",
   cameras_td: "cam-td",
   cameras_hko: "cam-hko",
   // layers.json ids

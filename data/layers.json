@@ -543,6 +543,27 @@
     "scope": "hk"
    },
    "_comment": "14 official Marine Department designated typhoon shelters (hk-md-hydro-typhoon-shelters, CSDI mardep_rcd_1730971403590_9667). Official polygon boundaries, static reference layer. Ships OFF by default per standing rule for all new layers."
+  },
+  {
+   "id": "slope_risk",
+   "source": "cedd_landslide_incidents",
+   "render": "list",
+   "geom": "polygon",
+   "title": {
+    "tc": "斜坡降雨提示（推算）",
+    "en": "Rain-on-slope hint (estimated)"
+   },
+   "popup": "slope_risk_popup",
+   "refresh_ms": 600000,
+   "filters": {
+    "scope": "hk"
+   },
+   "legend": [
+    { "tc": "高 ≥100 mm（或 ≥70 mm 且 ≥5 宗）", "en": "High ≥100 mm (or ≥70 mm & ≥5)", "color": "#ef4444" },
+    { "tc": "中 ≥30 mm（或 ≥15 mm 且 ≥5 宗）", "en": "Med ≥30 mm (or ≥15 mm & ≥5)", "color": "#f97316" },
+    { "tc": "低 >0–<30 mm", "en": "Low >0–<30 mm", "color": "#eab308" }
+   ],
+   "_comment": "Deterministic derived layer (D2). 500 m Hong Kong grid combining 10,854 CEDD historical landslide incidents (CSDI cedd_rcd_1640249280153_17521) with HKO district rolling 24 h rainfall. Wording: 歷史紀錄 + 今日雨量, never predicting a collapse. Zero rain emits zero features. Labelled 推算 / Estimated; ships OFF by default."
   }
  ]
 }

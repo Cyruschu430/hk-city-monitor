@@ -79,6 +79,7 @@ const EMPTY_TEXT: Record<string, { tc: string; en: string }> = {
   td_specialtrafficnews: { tc: "現時無特別交通消息", en: "No special traffic news" },
   td_roadworks: { tc: "現時無道路工程引致之車速下降事件（推算）", en: "No roadworks-linked speed drops detected (estimated)" },
   dsd_flooding_blackspots: { tc: "現時無天文台降雨臨近預報或水浸風險推算資料", en: "No HKO rainfall nowcast or derived flood-risk data available" },
+  cedd_landslide_incidents: { tc: "歷史紀錄 + 今日雨量（推算）：現時各區無錄得降雨，無需顯示斜坡格網", en: "Historical records + today's rainfall (estimated): no rainfall recorded — zero active slope cells" },
   mardep_typhoon_shelters: { tc: "現時無颱風情景資料", en: "No typhoon scenario data available" },
   hko_tc_track: { tc: "現時無熱帶氣旋", en: "No active tropical cyclone" },
   hkia_flights: { tc: "現時無航班資料", en: "No flight data" },

@@ -770,6 +770,26 @@
     "en": "Assembly-only panel (no new derived computation): groups HKO warnings and Special Weather Tips, 26 DSD coastal low-lying/windy areas (retaining the Estimated label when D1 output is shown), 14 Marine Department typhoon shelters, ferry ETAs, HKIA flights, and HA A&E waits; every card preserves its publisher timestamp and shows honest empty states when feeds are quiet or unavailable."
    },
    "wide": true
+  },
+  {
+   "id": "slope_risk_list",
+   "source": "cedd_landslide_incidents",
+   "render": "list",
+   "title": {
+    "tc": "斜坡降雨提示（推算）",
+    "en": "Rain-on-Slope Hint (Estimated)"
+   },
+   "params": {
+    "max": 10
+   },
+   "cadence_note": {
+    "tc": "推算 · 每 10 分鐘",
+    "en": "Estimated · every 10 min"
+   },
+   "disclaimer": {
+    "tc": "歷史紀錄 + 今日雨量（推算，僅供參考，非官方山泥傾瀉警告或預報）：以 500 米格網對照土力工程處 10,854 宗歷史山泥傾瀉紀錄與天文台各區雨量；無雨時不顯示任何格網。",
+    "en": "Historical records + today's rainfall (estimated reference only, not an official landslide warning or forecast): pairs a 500 m grid of 10,854 CEDD historical landslide incidents with HKO district rainfall; zero rain emits no cells."
+   }
   }
  ]
 }

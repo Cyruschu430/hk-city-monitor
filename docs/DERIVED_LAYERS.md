@@ -23,7 +23,9 @@ Acceptance
 - Synthetic nowcast with 0 mm → every point `low`; with > threshold → `high`; test both.
 - UI shows "推算" badge and the input timestamps; no wording implying an official DSD forecast.
 
-## D2. Rain-on-slope / landslide hint
+## D2. Rain-on-slope / landslide hint — **implemented**
+
+Shipped: `scripts/build_slope_grid.py` (500 m grid of 10,854 CEDD landslide incidents), `web/src/lib/slopeRisk.ts` + `worker/src/slopeRisk.js`, `/derived/slope_risk.geojson`, layer `slope_risk` (off by default), panel `slope_risk_list`. Zero rain emits zero features.
 
 Inputs
 - CEDD Location of Landslide Incidents — CSDI `cedd_rcd_1640249280153_17521` (10,854 records; `FAILDATE`, `SCALE`, `LOCATION`) — NEW

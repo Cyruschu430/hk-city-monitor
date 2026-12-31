@@ -10,15 +10,15 @@ file is a licence requirement, not a courtesy.
 
 ## Summary
 
-- Total sources: **214**
-- Licence confirmed: **188**
+- Total sources: **216**
+- Licence confirmed: **190**
 - Unverified (intentionally blank): **26**
 
 ## Licence register
 
 ### HKSAR Government open data (data.gov.hk terms) — attribution required
 
-165 source(s).
+167 source(s).
 
 | Source | Name | URL |
 |---|---|---|
@@ -30,6 +30,8 @@ file is a licence requirement, not a courtesy.
 | `bus_eta` | Bus ETA — All Hong Kong | [link](https://data.etabus.gov.hk/v1/transport/kmb/stop-eta) |
 | `bus_eta_citybus_nlb` | Citybus / NLB ETA | [link](https://rt.data.gov.hk/v1/transport/batch/stop-eta) |
 | `cc_complaints_stats` | Consumer Council Complaint Statistics | [link](https://data.gov.hk/tc-data/dataset/cc-complaints-complaints-statistics) |
+| `cedd_landslide_incidents` | CEDD Location of Landslide Incidents (CSDI) | [link](https://portal.csdi.gov.hk/server/rest/services/common/cedd_rcd_1640249280153_17521/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson) |
+| `cedd_man_made_slopes` | CEDD Registered Man-made Slopes (CSDI) | [link](https://portal.csdi.gov.hk/server/rest/services/common/cedd_rcd_1636517655915_91216/FeatureServer/0/query?where=1%3D1&returnCountOnly=true&f=json) |
 | `censtatd_2021_census` | 2021 Population Census (latest published) | [link](https://www.censtatd.gov.hk/tc/scode500.html) |
 | `censtatd_press_rss` | Census and Statistics Department Press Release RSS | [link](https://www.censtatd.gov.hk/data/tc/press_release/rss.xml) |
 | `censtatd_table_110_01003` | Census and Statistics Department Population Growth (table 110-01003, half-yearly) | [link](https://www.censtatd.gov.hk/tc/web_table.html?id=110-01003&full_series=1&download_excel=1) |

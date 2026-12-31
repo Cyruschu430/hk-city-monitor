@@ -3744,6 +3744,40 @@
       "cors_note": "ACAO=https://hk-city-monitor.pages.dev",
       "cost": "free",
       "license": "HKSAR Government open data (data.gov.hk terms) — attribution required"
+    },
+    {
+      "id": "cedd_landslide_incidents",
+      "group": "weather",
+      "name": "土力工程處 山泥傾瀉事件位置（CSDI）",
+      "name_en": "CEDD Location of Landslide Incidents (CSDI)",
+      "type": "json",
+      "url": "https://portal.csdi.gov.hk/server/rest/services/common/cedd_rcd_1640249280153_17521/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson",
+      "auth": "none",
+      "cadence": "snapshot",
+      "todo": false,
+      "notes": "10,854 historical landslide incident records from the Civil Engineering and Development Department (CSDI cedd_rcd_1640249280153_17521; fields FAILDATE, SCALE, LOCATION, FEATTYPE). Binned into a 500 m grid by scripts/build_slope_grid.py and paired with HKO rainfall in the D2 rain-on-slope derived layer.",
+      "kind": "api",
+      "fetch": "browser",
+      "cors_note": "ACAO=*",
+      "cost": "free",
+      "license": "HKSAR Government open data (data.gov.hk terms) — attribution required"
+    },
+    {
+      "id": "cedd_man_made_slopes",
+      "group": "weather",
+      "name": "土力工程處 已登記人造斜坡（CSDI）",
+      "name_en": "CEDD Registered Man-made Slopes (CSDI)",
+      "type": "json",
+      "url": "https://portal.csdi.gov.hk/server/rest/services/common/cedd_rcd_1636517655915_91216/FeatureServer/0/query?where=1%3D1&returnCountOnly=true&f=json",
+      "auth": "none",
+      "cadence": "monthly",
+      "todo": false,
+      "notes": "Registered Man-made Slopes in the Catalogue of Slopes (data.gov.hk hk-cedd-csu-cedd-man-made-slopes; CSDI cedd_rcd_1636517655915_91216; 61,538 features). Optional slope catalogue reference for the D2 rain-on-slope derived layer.",
+      "kind": "api",
+      "fetch": "browser",
+      "cors_note": "ACAO=*",
+      "cost": "free",
+      "license": "HKSAR Government open data (data.gov.hk terms) — attribution required"
     }
   ]
 }

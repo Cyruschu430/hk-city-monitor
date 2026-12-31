@@ -13,6 +13,7 @@
 
 import ROAD_SEGMENTS from "./roadSegments.generated.js";
 import FLOOD_SITES from "./floodSites.generated.js";
+import SLOPE_GRID from "./slopeGrid.generated.js";
 import {
   buildRoadEvents,
   extractRoadworksObservedAt,
@@ -24,6 +25,7 @@ import {
   buildFloodRisk,
   shouldRecomputeFloodRisk,
 } from "./floodRisk.js";
+import { buildSlopeRisk } from "./slopeRisk.js";
 
 export const PULSE_SCHEMA_VERSION = 2;
 
@@ -218,6 +220,16 @@ export async function buildPulse(fetchImpl = fetch, timeoutMs = 8000, options = 
       })
     : options.previousFloodRisk;
 
+  const slopeRisk = buildSlopeRisk({
+    grid: options.slopeGrid ?? SLOPE_GRID,
+    rhrread: feeds.hko_rhrread?.data ?? null,
+    rhrreadObservedAt: feeds.hko_rhrread?.observedAt ?? null,
+    rollingRain24h: options.rollingRain24h ?? null,
+    warnsum: feeds.hko_warnsum?.data ?? null,
+    warnsumObservedAt: feeds.hko_warnsum?.observedAt ?? null,
+    nowIso: generatedAt,
+  });
+
   return {
     v: PULSE_SCHEMA_VERSION,
     generatedAt,
@@ -228,9 +240,10 @@ export async function buildPulse(fetchImpl = fetch, timeoutMs = 8000, options = 
     derived: {
       road_events: roadEvents,
       flood_risk: floodRisk,
+      slope_risk: slopeRisk,
     },
     attribution:
-      "Hong Kong public open data (HKO, DSD, TD, HyD, HA, ImmD, EPD) · Not affiliated with the HKSAR Government.",
+      "Hong Kong public open data (HKO, DSD, CEDD, TD, HyD, HA, ImmD, EPD) · Not affiliated with the HKSAR Government.",
   };
 }
 

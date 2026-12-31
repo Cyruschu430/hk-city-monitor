@@ -18,8 +18,8 @@ property of your own deployment, this is stated explicitly.
 | Cloudflare Pages | To publish | Free plan, unlimited requests | Cloudflare |
 | Live collectors | Optional | Free | Any host with outbound network |
 
-The source registry declares 214 sources; the Worker proxies those that cannot be read directly by
-a browser, with an allow-list of 64 hosts.
+The source registry declares 216 sources; the Worker proxies those that cannot be read directly by
+a browser, with an allow-list of 67 hosts.
 
 ## 1. Minimal setup (no accounts, no Worker)
 

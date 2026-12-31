@@ -35,6 +35,12 @@ import {
   type FloodSitesFile,
 } from "./floodRisk.ts";
 import {
+  buildSlopeRisk,
+  type SlopeGridFile,
+  type SlopeRiskCellItem,
+  type SlopeRiskCollection,
+} from "./slopeRisk.ts";
+import {
   buildTyphoonScenario,
   type HkiaDayPayload,
   type HkkfRouteStatus,
@@ -760,6 +766,125 @@ const ADAPTERS: Record<string, Adapter> = {
     return {
       data: { kind: "list", items },
       geo: { type: "FeatureCollection", features: flood.features ?? [] },
+      observedAt,
+    };
+  },
+
+  async cedd_landslide_incidents(_src, _panel, ctx) {
+    const pulse = getCachedPulse();
+    let slope: SlopeRiskCollection | null = pulse?.derived?.slope_risk ?? null;
+
+    if (!slope && hasWorker()) {
+      try {
+        const res = await fetch(`${WORKER_BASE}/derived/slope_risk.geojson`, { signal: AbortSignal.timeout(8_000) });
+        if (res.ok) {
+          const parsed = (await res.json()) as SlopeRiskCollection;
+          if (parsed && parsed.type === "FeatureCollection") slope = parsed;
+        }
+      } catch {
+        /* fall through to deterministic client fallback */
+      }
+    }
+
+    if (!slope) {
+      let gridFile: SlopeGridFile | null = null;
+      try {
+        gridFile = (await (await fetchDataFile("data/cedd_slope_grid.json")).json()) as SlopeGridFile;
+      } catch {
+        gridFile = null;
+      }
+      let rhrread: Record<string, unknown> | null = (pulse?.feeds?.["hko_rhrread"]?.data as Record<string, unknown>) ?? null;
+      let rhrreadObs: string | null = pulse?.feeds?.["hko_rhrread"]?.observedAt ?? null;
+      if (!rhrread) {
+        const rhrSrc = ctx.registry.byId.get("hko_rhrread");
+        if (rhrSrc) {
+          try {
+            rhrread = (await json(await get(rhrSrc))) as Record<string, unknown>;
+            rhrreadObs = String(
+              (rhrread?.["rainfall"] as Record<string, unknown> | undefined)?.["endTime"] ??
+                rhrread?.["updateTime"] ??
+                "",
+            ) || null;
+          } catch {
+            rhrread = null;
+          }
+        }
+      }
+      slope = buildSlopeRisk({
+        grid: gridFile,
+        rhrread: rhrread as NonNullable<Parameters<typeof buildSlopeRisk>[0]>["rhrread"],
+        rhrreadObservedAt: rhrreadObs,
+        warnsum: (pulse?.feeds?.["hko_warnsum"]?.data as Record<string, unknown>) ?? null,
+        warnsumObservedAt: pulse?.feeds?.["hko_warnsum"]?.observedAt ?? null,
+        nowIso: new Date().toISOString(),
+      });
+    }
+
+    const tc = lang() === "tc";
+    const badge = tc ? "推算" : "Estimated";
+    const fmtStamp = (iso: string | null | undefined): string => {
+      if (!iso) return tc ? "無時間" : "n/a";
+      const d = new Date(iso);
+      if (!Number.isFinite(d.getTime())) return iso;
+      const hkt = new Date(d.getTime() + 8 * 3600_000);
+      const pad = (n: number) => String(n).padStart(2, "0");
+      return `${hkt.getUTCFullYear()}-${pad(hkt.getUTCMonth() + 1)}-${pad(hkt.getUTCDate())} ${pad(hkt.getUTCHours())}:${pad(hkt.getUTCMinutes())}`;
+    };
+
+    const rainInput = slope.inputs.find((i) => i.id === "hko_rhrread");
+    const ceddInput = slope.inputs.find((i) => i.id === "cedd_landslide_incidents");
+    const rainTs = fmtStamp(rainInput?.observedAt);
+    const ceddTs = fmtStamp(ceddInput?.observedAt);
+    const compTs = fmtStamp(slope.computed_at);
+
+    const cells: SlopeRiskCellItem[] = Array.isArray(slope.cells) ? slope.cells : [];
+    const items =
+      cells.length === 0
+        ? []
+        : [
+            {
+              title: tc
+                ? `[${badge}] 歷史紀錄 + 今日雨量 · 高 ${slope.summary.high} · 中 ${slope.summary.medium} · 低 ${slope.summary.low}（${slope.summary.total} 格，最高 ${(slope.summary.max_rain_24h_mm ?? 0).toFixed(1)} mm）`
+                : `[${badge}] Historical records + today's rain · High ${slope.summary.high} · Med ${slope.summary.medium} · Low ${slope.summary.low} (${slope.summary.total} cells, max ${(slope.summary.max_rain_24h_mm ?? 0).toFixed(1)} mm)`,
+              sub: tc
+                ? `輸入：HKO 雨量 ${rainTs} · CEDD ${ceddTs} · 計算 ${compTs}`
+                : `Inputs: HKO rain ${rainTs} · CEDD ${ceddTs} · Computed ${compTs}`,
+              time: rainTs,
+              ok: slope.summary.high === 0 && slope.summary.medium === 0,
+              icon: slope.summary.high > 0 ? "warn" : "rain",
+            },
+            ...cells.slice(0, 12).map((c) => {
+              const dist = tc ? c.district_tc || c.district_en : c.district_en || c.district_tc;
+              const lvl =
+                c.level === "high"
+                  ? tc
+                    ? "高"
+                    : "HIGH"
+                  : c.level === "medium"
+                    ? tc
+                      ? "中"
+                      : "MED"
+                    : tc
+                      ? "低"
+                      : "LOW";
+              const yr = c.last_year ? (tc ? `最近 ${c.last_year} 年` : `latest ${c.last_year}`) : "";
+              return {
+                title: `[${badge}] ${dist} · ${lvl}（${c.rain_24h_mm.toFixed(1)} mm · ${c.incidents_total} ${tc ? "宗紀錄" : "records"}）`,
+                sub: `${c.sample_location || c.cell_id}${yr ? ` · ${yr}` : ""}`,
+                time: rainTs,
+                ok: c.level === "low",
+                icon: c.level === "high" ? "warn" : "rain",
+              };
+            }),
+          ];
+
+    const tsRaw = rainInput?.observedAt ?? slope.computed_at;
+    const parsedTs = tsRaw ? new Date(tsRaw) : null;
+    const observedAt = parsedTs && Number.isFinite(parsedTs.getTime()) ? parsedTs : new Date(slope.computed_at);
+
+    return {
+      data: { kind: "list", items },
+      geo: { type: "FeatureCollection", features: slope.features ?? [] },
       observedAt,
     };
   },

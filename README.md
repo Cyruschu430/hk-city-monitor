@@ -28,7 +28,7 @@ A public landing site (`/`) introduces the project in English and Traditional Ch
 
 ### Ten scenario modes, each answering one question
 
-The same map and the same 214 sources, rearranged around one concrete question at a time — so the dashboard answers something instead of showing everything:
+The same map and the same 216 sources, rearranged around one concrete question at a time — so the dashboard answers something instead of showing everything:
 
 | Mode | The question it answers |
 | --- | --- |
@@ -50,6 +50,7 @@ Modes are data, not code: `data/verticals.json` decides which modes exist, and w
 Some useful questions are not answered by any single feed. A small set of **derived layers** combines feeds that are already public and says so on the face of every value:
 
 - **Flood risk (estimated)** — HKO's 0–2 h gridded rainfall nowcast combined with the Drainage Services Department's flooding blackspots and coastal low-lying areas; thresholds are printed next to the number.
+- **Rain-on-slope hint (estimated)** — 500 m Hong Kong grid combining CEDD historical landslide incidents with HKO district rainfall ("歷史紀錄 + 今日雨量", never predicting a collapse; zero rain emits no cells).
 - **Road event chain (estimated)** — TD roadworks matched against measured speed drops on the same road segments.
 - **Typhoon scenario** — an assembly panel that groups warnings, the low-lying list, Marine Department typhoon shelters, ferry ETAs, flights and A&E waits under each publisher's own timestamp.
 
@@ -102,7 +103,7 @@ The project is built around a single principle: **OSINT depends on breadth, open
 
 ## Features
 
-Data is organised into **panels** (individual readouts) that appear in context-specific **verticals** (pre-arranged views for a scenario, such as typhoon mode). The current build ships 45 panels.
+Data is organised into **panels** (individual readouts) that appear in context-specific **verticals** (pre-arranged views for a scenario, such as typhoon mode). The current build ships 46 panels.
 
 **Live imagery**
 - Transport Department traffic snapshots (1,013 cameras, ~2-minute cadence)

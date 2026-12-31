@@ -27,7 +27,16 @@ import { addHkWater, type HkWaterHandle } from "./hkWater.ts";
 import type { WaterQualityOverride } from "./hkWaterSim.ts";
 import { addHkLandmarks, type HkLandmarksHandle } from "./hkLandmarks.ts";
 import { createHkTerrainProvider, WORLD_TERRAIN_URL } from "./hkTerrain.ts";
-import { computeSceneAtmosphere, computeSceneSolarLighting, computeSolarAngles } from "./hkSun.ts";
+import { sharedDtmCache } from "./dtmGrid.ts";
+import {
+  BloomFpsGovernor,
+  computeSceneAtmosphere,
+  computeSceneSolarLighting,
+  computeSolarAngles,
+  type BloomOverride,
+} from "./hkSun.ts";
+import { createHkNightLights } from "./hkNightLights.ts";
+import { createTrafficFlow3d } from "./trafficFlow3d.ts";
 import { createHkRainEffect, type HkRainState } from "./hkRain.ts";
 import {
   HK_3D_CAMERA_BOUNDS,
@@ -217,12 +226,31 @@ export async function mountCesiumTwin(
   const glRenderer = dbgExt && glCtx ? String(glCtx.getParameter(dbgExt.UNMASKED_RENDERER_WEBGL) ?? "") : "";
   const isSoftwareGl = /swiftshader|llvmpipe|softpipe|mesa offscreen|microsoft basic render/i.test(glRenderer);
 
-  // Photorealistic astronomical sun, moon, sky atmosphere & real globe lighting
+  // Photorealistic astronomical sun, moon, sky atmosphere, vertical terrain relief & built-in bloom
+  const VERTICAL_EXAGGERATION = 1.35;
+  const VERTICAL_EXAGGERATION_RELATIVE_HEIGHT_M = 4.0;
+  viewer.scene.verticalExaggeration = VERTICAL_EXAGGERATION;
+  viewer.scene.verticalExaggerationRelativeHeight = VERTICAL_EXAGGERATION_RELATIVE_HEIGHT_M;
+
   viewer.scene.highDynamicRange = false;
   viewer.scene.postProcessStages.fxaa.enabled = !isSoftwareGl;
-  viewer.scene.postProcessStages.bloom.enabled = false;
+  const bloomStage = viewer.scene.postProcessStages.bloom;
+  bloomStage.enabled = false;
+  bloomStage.uniforms.glowOnly = false;
+  bloomStage.uniforms.contrast = 142.0;
+  bloomStage.uniforms.brightness = -0.44;
+  bloomStage.uniforms.delta = 1.0;
+  bloomStage.uniforms.sigma = 2.7;
+  bloomStage.uniforms.stepSize = 1.5;
+  const bloomGovernor = new BloomFpsGovernor({
+    minFps: 45,
+    warmupMs: 5000,
+    windowMs: 1000,
+    requiredSlowWindows: 3,
+  });
+
   viewer.scene.fog.enabled = true;
-  viewer.scene.fog.density = 0.000054;
+  viewer.scene.fog.density = 0.000056;
   viewer.scene.fog.minimumBrightness = 0.08;
   viewer.scene.fog.screenSpaceErrorFactor = 2.0;
 
@@ -264,6 +292,8 @@ export async function mountCesiumTwin(
   viewer.scene.globe.lightingFadeOutDistance = 1.0;
   viewer.scene.globe.lightingFadeInDistance = 2.0;
   viewer.scene.globe.atmosphereLightIntensity = 14.0;
+  viewer.scene.globe.lambertDiffuseMultiplier = 1.28;
+  viewer.scene.globe.vertexShadowDarkness = 0.28;
   viewer.scene.globe.depthTestAgainstTerrain = true;
   viewer.scene.globe.preloadAncestors = false;
   viewer.scene.globe.maximumScreenSpaceError = 2.0;
@@ -294,7 +324,14 @@ export async function mountCesiumTwin(
       groundHeightCache.set(key, safeH);
       return safeH;
     }
-    return 0;
+    const dtmHit = sharedDtmCache.sampleExaggeratedM(
+      lon,
+      lat,
+      VERTICAL_EXAGGERATION,
+      VERTICAL_EXAGGERATION_RELATIVE_HEIGHT_M,
+      0,
+    );
+    return dtmHit.level >= 0 ? Math.max(0, dtmHit.elevationM) : 0;
   };
 
   let clockOffsetMin = 0;
@@ -307,10 +344,21 @@ export async function mountCesiumTwin(
 
   // Two pre-built LandsD F2 CustomShaders:
   //   1) Opaque pass (normal browsing, opacity = 1.0) — subtle hemisphere/sun relief, street-canyon
-  //      contact AO, crisp architectural micro-contrast, and distant-only (>3.8 km) HK aerial perspective.
+  //      contact AO, crisp architectural micro-contrast, procedural night window lights (strictly 0
+  //      during daytime), golden-hour aerial scattering, and distant-only (>3.6 km) HK aerial perspective.
   //   2) Translucent pass (MTR tracking X-ray, opacity = 0.2 -> 80% transparent) so trains pop cleanly.
-  const hkEllipsoidRadiusM = Cesium.Cartesian3.magnitude(
-    Cesium.Cartesian3.fromDegrees(114.1675, 22.2905, 0),
+  const hkOriginWC = Cesium.Cartesian3.fromDegrees(114.1675, 22.2905, 0);
+  const hkEllipsoidRadiusM = Cesium.Cartesian3.magnitude(hkOriginWC);
+  const hkEnuMatrix = Cesium.Transforms.eastNorthUpToFixedFrame(hkOriginWC);
+  const hkEastWC = Cesium.Matrix4.getColumn(hkEnuMatrix, 0, new Cesium.Cartesian4());
+  const hkNorthWC = Cesium.Matrix4.getColumn(hkEnuMatrix, 1, new Cesium.Cartesian4());
+  const hkUpWC = Cesium.Matrix4.getColumn(hkEnuMatrix, 2, new Cesium.Cartesian4());
+  const hkEastVec = new Cesium.Cartesian3(hkEastWC.x, hkEastWC.y, hkEastWC.z);
+  const hkNorthVec = new Cesium.Cartesian3(hkNorthWC.x, hkNorthWC.y, hkNorthWC.z);
+  const hkUpVec = new Cesium.Cartesian3(hkUpWC.x, hkUpWC.y, hkUpWC.z);
+  const hkExagParams = new Cesium.Cartesian2(
+    VERTICAL_EXAGGERATION,
+    VERTICAL_EXAGGERATION_RELATIVE_HEIGHT_M,
   );
   const f2TintVec = new Cesium.Cartesian3(1.0, 1.0, 1.0);
   const f2SunDirEC = new Cesium.Cartesian3(0.3, 0.5, 0.8);
@@ -338,18 +386,58 @@ export async function mountCesiumTwin(
       },
       u_hazeStrength: {
         type: Cesium.UniformType.FLOAT,
-        value: 0.14,
+        value: 0.15,
       },
       u_dayFactor: {
         type: Cesium.UniformType.FLOAT,
         value: 1.0,
       },
+      u_nightLights: {
+        type: Cesium.UniformType.FLOAT,
+        value: 0.0,
+      },
+      u_sunScatter: {
+        type: Cesium.UniformType.FLOAT,
+        value: 0.0,
+      },
       u_hkRadius: {
         type: Cesium.UniformType.FLOAT,
         value: hkEllipsoidRadiusM,
       },
+      u_hkOriginWC: {
+        type: Cesium.UniformType.VEC3,
+        value: hkOriginWC,
+      },
+      u_hkEastWC: {
+        type: Cesium.UniformType.VEC3,
+        value: hkEastVec,
+      },
+      u_hkNorthWC: {
+        type: Cesium.UniformType.VEC3,
+        value: hkNorthVec,
+      },
+      u_hkUpWC: {
+        type: Cesium.UniformType.VEC3,
+        value: hkUpVec,
+      },
+      u_exagParams: {
+        type: Cesium.UniformType.VEC2,
+        value: hkExagParams,
+      },
     },
     fragmentShaderText: `
+      float hkHash21(vec2 p) {
+        vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+        p3 += dot(p3, p3.yzx + 33.33);
+        return fract((p3.x + p3.y) * p3.z);
+      }
+
+      float hkHash31(vec3 p3) {
+        p3 = fract(p3 * 0.1031);
+        p3 += dot(p3, p3.zyx + 31.32);
+        return fract((p3.x + p3.y) * p3.z);
+      }
+
       void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
         vec3 posEC = fsInput.attributes.positionEC;
         vec3 posWC = fsInput.attributes.positionWC;
@@ -361,33 +449,97 @@ export async function mountCesiumTwin(
 
         vec3 upEC = normalize(czm_viewRotation * normalize(posWC));
         float upDot = clamp(dot(nEC, upEC), -1.0, 1.0);
-        float sunDot = clamp(dot(nEC, normalize(u_sunDirEC)), 0.0, 1.0);
+        vec3 sunDir = normalize(u_sunDirEC);
+        float sunDot = clamp(dot(nEC, sunDir), 0.0, 1.0);
 
-        // Subtle hemisphere sky/ground bounce + gentle solar facade relief (never darkens F2)
+        // Subtle hemisphere sky/ground bounce + gentle solar facade relief (never darkens daytime F2)
         float hemi = mix(0.92, 1.04, upDot * 0.5 + 0.5);
         float sunRelief = mix(0.95, 1.07, sunDot);
         float lightMod = hemi * mix(1.0, sunRelief, u_dayFactor);
 
+        // Local Hong Kong metric ENU coordinates & true (un-exaggerated) altitude in metres
+        vec3 relWC = posWC - u_hkOriginWC;
+        float eastM = dot(relWC, u_hkEastWC);
+        float northM = dot(relWC, u_hkNorthWC);
+        float upM = dot(relWC, u_hkUpWC) + (eastM * eastM + northM * northM) * 7.84e-8;
+        float rawAltM = max(0.0, (upM - u_exagParams.y) / max(1.0, u_exagParams.x) + u_exagParams.y);
+
         // Grounded street-canyon & overhang contact AO (keeps skyscrapers anchored along harbour)
-        float altM = max(0.0, length(posWC) - u_hkRadius);
         float verticalWall = 1.0 - abs(upDot);
-        float baseAo = mix(1.0 - 0.10 * verticalWall, 1.0, smoothstep(2.0, 28.0, altM));
+        float baseAo = mix(1.0 - 0.10 * verticalWall, 1.0, smoothstep(2.0, 28.0, rawAltM));
         float overhangAo = mix(0.89, 1.0, smoothstep(-0.35, 0.05, upDot));
         float contactAo = baseAo * overhangAo;
 
-        vec3 col = material.diffuse * u_tint * lightMod * contactAo;
+        vec3 baseDiffuse = material.diffuse;
+        vec3 col = baseDiffuse * u_tint * lightMod * contactAo;
 
-        // Crisp architectural micro-contrast in daylight; preserve bright facade accents at night
+        // Crisp architectural micro-contrast in daylight (identical to baseline daytime quality)
         vec3 crisp = col * col * (3.0 - 2.0 * col);
         col = mix(col, crisp, 0.09 * u_dayFactor);
-        float lum = dot(material.diffuse, vec3(0.299, 0.587, 0.114));
-        float nightAccent = smoothstep(0.58, 0.92, lum) * (1.0 - u_dayFactor);
-        col += vec3(0.14, 0.11, 0.07) * nightAccent;
 
-        // Distant-only (>3.8 km) subtropical HK aerial perspective (zero gray washout on F2 skyline)
         float distM = length(posEC);
-        float farHaze = smoothstep(3800.0, 22000.0, distM) * u_hazeStrength;
-        material.diffuse = clamp(mix(col, u_hazeColor, farHaze), 0.0, 1.0);
+
+        // Procedural night building window lights (strictly 0 when sun >= 0 deg; zero extra textures)
+        if (u_nightLights > 0.001) {
+          float wallMask = smoothstep(0.40, 0.82, verticalWall);
+          float heightMask = smoothstep(12.0, 26.0, rawAltM) * (1.0 - smoothstep(460.0, 520.0, rawAltM));
+          // Exclude green hillside foliage (relative green ratio works even on dark shadowed trees)
+          float maxRB = max(baseDiffuse.r, baseDiffuse.b);
+          float greenRatio = baseDiffuse.g / max(0.05, maxRB);
+          float darkFoliage = 1.0 - smoothstep(0.14, 0.24, dot(baseDiffuse, vec3(0.299, 0.587, 0.114)));
+          float urbanMask = (1.0 - smoothstep(1.03, 1.13, greenRatio)) * (1.0 - darkFoliage * smoothstep(0.98, 1.06, greenRatio));
+
+          vec3 nWC = normalize(czm_inverseViewRotation * nEC);
+          float horizM = abs(dot(nWC, u_hkEastWC)) > abs(dot(nWC, u_hkNorthWC)) ? northM : eastM;
+          float depthBin = floor((eastM * 0.7 - northM * 0.7) / 14.0);
+
+          float bayCoord = horizM / 2.85;
+          float floorCoord = rawAltM / 3.45;
+          vec2 cellId = vec2(floor(bayCoord), floor(floorCoord));
+          vec2 cellUv = fract(vec2(bayCoord, floorCoord));
+
+          // Crisp horizontal window pane with smooth distance attenuation (zero far moire)
+          float paneX = smoothstep(0.14, 0.24, cellUv.x) * (1.0 - smoothstep(0.76, 0.86, cellUv.x));
+          float paneY = smoothstep(0.24, 0.36, cellUv.y) * (1.0 - smoothstep(0.68, 0.80, cellUv.y));
+          float sharpPane = paneX * paneY;
+          float farSoft = mix(sharpPane, 0.42, smoothstep(2400.0, 7500.0, distM));
+
+          // Sparse occupancy: tower block variation + occasional office floor bands + per-window seed
+          float blockAct = hkHash21(floor(vec2(eastM, northM) / 28.0));
+          float floorBand = hkHash21(vec2(floor((eastM + northM) / 24.0), cellId.y));
+          float winSeed = hkHash31(vec3(cellId, depthBin));
+          float towerBoost = smoothstep(55.0, 190.0, rawAltM) * 0.10;
+          float litProb = winSeed * 0.68 + floorBand * 0.22 + blockAct * 0.10 + towerBoost;
+          float lit = smoothstep(0.74, 0.86, litProb);
+
+          // Warm HK tungsten / amber / warm-white office colour variation
+          float tone = hkHash31(vec3(cellId + 19.3, depthBin * 1.7));
+          vec3 warmAmber = vec3(1.00, 0.66, 0.26);
+          vec3 warmGold = vec3(1.00, 0.82, 0.46);
+          vec3 softOffice = vec3(0.98, 0.91, 0.76);
+          vec3 coolOffice = vec3(0.74, 0.88, 1.00);
+          vec3 winCol = mix(warmAmber, warmGold, smoothstep(0.0, 0.48, tone));
+          winCol = mix(winCol, softOffice, smoothstep(0.48, 0.84, tone));
+          winCol = mix(winCol, coolOffice, smoothstep(0.86, 0.98, tone) * smoothstep(40.0, 120.0, rawAltM));
+
+          float distFade = 1.0 - smoothstep(7500.0, 18500.0, distM);
+          float winStrength = lit * farSoft * wallMask * heightMask * urbanMask * distFade * u_nightLights;
+          col += winCol * winStrength * 1.05;
+
+          // Subtle architectural skyline rim & bright signage accent without overexposing dark rooftops
+          float lum = dot(baseDiffuse, vec3(0.299, 0.587, 0.114));
+          float nightAccent = smoothstep(0.66, 0.95, lum) * wallMask * urbanMask * u_nightLights;
+          col += vec3(0.14, 0.10, 0.06) * nightAccent;
+        }
+
+        // Distant-only (>3.6 km) subtropical HK aerial perspective + golden-hour solar forward scattering
+        float farHaze = smoothstep(3600.0, 21500.0, distM) * u_hazeStrength;
+        vec3 hazeCol = u_hazeColor;
+        if (u_sunScatter > 0.001) {
+          float sunForward = pow(max(0.0, dot(-viewDir, sunDir)), 4.0);
+          hazeCol += vec3(1.0, 0.58, 0.24) * (sunForward * u_sunScatter);
+        }
+        material.diffuse = clamp(mix(col, hazeCol, farHaze), 0.0, 1.0);
       }
     `,
   });
@@ -451,7 +603,22 @@ export async function mountCesiumTwin(
     Cesium.Cartesian3.normalize(f2SunWorldScratch, f2SunWorldScratch);
   };
 
+  // Cached night street-light glow layer (PointPrimitiveCollection, <=4000 pts, DTM cached)
+  const nightLightsCtrl = createHkNightLights(viewer, {
+    dtmCache: sharedDtmCache,
+    verticalExaggeration: VERTICAL_EXAGGERATION,
+    relativeHeightM: VERTICAL_EXAGGERATION_RELATIVE_HEIGHT_M,
+  });
+
+  // True 3D GPU-batched streaming traffic flow layer (DTM cached heights, view-culled, 2.5D untouched)
+  const trafficFlowCtrl = createTrafficFlow3d(viewer, {
+    dtmCache: sharedDtmCache,
+    verticalExaggeration: VERTICAL_EXAGGERATION,
+    relativeHeightM: VERTICAL_EXAGGERATION_RELATIVE_HEIGHT_M,
+  });
+
   let lastAtmoSummary = computeSceneAtmosphere(30, null, 0);
+  let lastLightingSummary = computeSceneSolarLighting(30);
 
   const applySolarSceneTuning = (simDate: Date) => {
     const sunElDeg = waterHandle ? waterHandle.getSunElevationDeg() : computeSolarAngles(simDate).elevationDeg;
@@ -460,6 +627,7 @@ export async function mountCesiumTwin(
     const rainIntensity = rainState.active ? rainState.intensity : 0;
     const atmoProfile = computeSceneAtmosphere(sunElDeg, latestAtmosphere?.visibilityKm ?? null, rainIntensity);
     lastAtmoSummary = atmoProfile;
+    lastLightingSummary = lighting;
 
     sunLight.color.red = lighting.sunLightColor.r;
     sunLight.color.green = lighting.sunLightColor.g;
@@ -469,17 +637,32 @@ export async function mountCesiumTwin(
     nightLight.intensity = lighting.nightLightIntensity;
     viewer.scene.light = lighting.sunLightIntensity > 0.02 ? sunLight : nightLight;
 
-    // Cohesive HK atmospheric depth & terrain/F2 luminance matching
+    // Cohesive HK atmospheric depth, solar glow, real-time solar terrain relief & terrain/F2 luminance matching
     viewer.scene.fog.density = atmoProfile.fogDensity;
     viewer.scene.fog.minimumBrightness = atmoProfile.fogMinBrightness;
+    if (viewer.scene.sun) {
+      viewer.scene.sun.glowFactor = atmoProfile.sunGlowFactor;
+    }
     if (viewer.scene.skyAtmosphere) {
       viewer.scene.skyAtmosphere.hueShift = atmoProfile.skyHueShift;
       viewer.scene.skyAtmosphere.saturationShift = atmoProfile.skySaturationShift;
       viewer.scene.skyAtmosphere.brightnessShift = atmoProfile.skyBrightnessShift;
     }
+    viewer.scene.globe.lambertDiffuseMultiplier = atmoProfile.terrainLambertMultiplier;
+    viewer.scene.globe.vertexShadowDarkness = atmoProfile.terrainShadowDarkness;
+
     baseImageryLayer.brightness = atmoProfile.imageryBrightness;
     baseImageryLayer.contrast = atmoProfile.imageryContrast;
     baseImageryLayer.saturation = atmoProfile.imagerySaturation;
+
+    // Built-in Cesium Bloom for golden hour / blue hour / night lights (auto-disables if FPS < 45)
+    const shouldBloom = bloomGovernor.shouldEnable(atmoProfile.bloomDesired, isSoftwareGl);
+    bloomStage.enabled = shouldBloom;
+    if (shouldBloom) {
+      bloomStage.uniforms.contrast = atmoProfile.bloomContrast;
+      bloomStage.uniforms.brightness = atmoProfile.bloomBrightness;
+      bloomStage.uniforms.sigma = atmoProfile.bloomSigma;
+    }
 
     f2TintVec.x = lighting.f2Tint.r;
     f2TintVec.y = lighting.f2Tint.g;
@@ -492,8 +675,12 @@ export async function mountCesiumTwin(
     f2OpaqueShader.setUniform("u_hazeColor", f2HazeColorVec);
     f2OpaqueShader.setUniform("u_hazeStrength", atmoProfile.hazeStrength);
     f2OpaqueShader.setUniform("u_dayFactor", lighting.dayFactor);
+    f2OpaqueShader.setUniform("u_nightLights", lighting.nightWindowIntensity);
+    f2OpaqueShader.setUniform("u_sunScatter", atmoProfile.sunScatterStrength);
     f2TranslucentShader.setUniform("u_tint", f2TintVec);
 
+    nightLightsCtrl.setIntensity(lighting.streetLightIntensity);
+    trafficFlowCtrl.setNightFactor(1 - lighting.dayFactor);
     waterHandle?.setRainIntensity(rainIntensity);
   };
 
@@ -528,127 +715,39 @@ export async function mountCesiumTwin(
     applySolarSceneTuning(new Date(Date.now() + clockOffsetMin * 60_000));
   });
 
-  // ---- Requirement C: TD Live Road Speed Ground-Clamped Overlay ----
+  // ---- Requirement C / Part B: 3D Streaming TD Live Road Speed Flow + Cached Night Street Lights ----
   let roadSpeedVisible = true;
-  let lastTrafficFc: GeoJSON.FeatureCollection | null = null;
-  let trafficPrimitive: Cesium.GroundPolylinePrimitive | Cesium.Primitive | null = null;
-  let drawnRoadSegments = 0;
-  let groundPolylineReady = false;
-  const terrainHeightsReadyPromise = Cesium.GroundPolylinePrimitive.initializeTerrainHeights()
-    .then(() => {
-      groundPolylineReady = true;
-    })
-    .catch(() => {
-      groundPolylineReady = false;
-    });
-
-  const rebuildTrafficRoads = async () => {
-    if (viewer.isDestroyed()) return;
-    if (trafficPrimitive) {
-      viewer.scene.primitives.remove(trafficPrimitive);
-      trafficPrimitive = null;
-      drawnRoadSegments = 0;
-    }
-    const fc = lastTrafficFc;
-    if (!fc || fc.features.length === 0) return;
-
-    await terrainHeightsReadyPromise;
-    if (viewer.isDestroyed() || lastTrafficFc !== fc) return;
-
-    const useGround = groundPolylineReady && Cesium.GroundPolylinePrimitive.isSupported(viewer.scene);
-    const instances: Cesium.GeometryInstance[] = [];
-
-    const pushLine = (coords: number[][], hex: string, width: number) => {
-      const flat: number[] = [];
-      let prevLon = NaN;
-      let prevLat = NaN;
-      for (const pt of coords) {
-        const lon = pt[0];
-        const lat = pt[1];
-        if (typeof lon !== "number" || typeof lat !== "number" || !Number.isFinite(lon) || !Number.isFinite(lat)) continue;
-        if (Math.abs(lon - prevLon) < 1e-6 && Math.abs(lat - prevLat) < 1e-6) continue;
-        if (useGround) {
-          flat.push(lon, lat);
-        } else {
-          flat.push(lon, lat, sampleCachedGroundM(lon, lat) + 3.0);
-        }
-        prevLon = lon;
-        prevLat = lat;
-      }
-      if ((useGround && flat.length < 4) || (!useGround && flat.length < 6)) return;
-
-      const color = Cesium.Color.fromCssColorString(hex).withAlpha(0.88);
-      if (useGround) {
-        instances.push(
-          new Cesium.GeometryInstance({
-            geometry: new Cesium.GroundPolylineGeometry({
-              positions: Cesium.Cartesian3.fromDegreesArray(flat),
-              width,
-            }),
-            attributes: {
-              color: Cesium.ColorGeometryInstanceAttribute.fromColor(color),
-            },
-          }),
-        );
-      } else {
-        instances.push(
-          new Cesium.GeometryInstance({
-            geometry: new Cesium.PolylineGeometry({
-              positions: Cesium.Cartesian3.fromDegreesArrayHeights(flat),
-              width,
-              vertexFormat: Cesium.PolylineColorAppearance.VERTEX_FORMAT,
-            }),
-            attributes: {
-              color: Cesium.ColorGeometryInstanceAttribute.fromColor(color),
-            },
-          }),
-        );
-      }
-    };
-
-    for (const f of fc.features) {
-      const p = (f.properties ?? {}) as Record<string, string>;
-      const hex = p["color"] || "#10b981";
-      const width = p["band"] === "slow" ? 3.5 : p["band"] === "busy" ? 2.7 : 2.0;
-      if (f.geometry?.type === "LineString") {
-        pushLine(f.geometry.coordinates as number[][], hex, width);
-      } else if (f.geometry?.type === "MultiLineString") {
-        for (const seg of f.geometry.coordinates as number[][][]) pushLine(seg, hex, width);
-      }
-    }
-
-    if (instances.length === 0) return;
-    drawnRoadSegments = instances.length;
-
-    if (useGround) {
-      trafficPrimitive = new Cesium.GroundPolylinePrimitive({
-        geometryInstances: instances,
-        appearance: new Cesium.PolylineColorAppearance({ translucent: true }),
-        classificationType: Cesium.ClassificationType.BOTH,
-        asynchronous: true,
-        allowPicking: false,
-        show: roadSpeedVisible,
-      });
-    } else {
-      trafficPrimitive = new Cesium.Primitive({
-        geometryInstances: instances,
-        appearance: new Cesium.PolylineColorAppearance({ translucent: true }),
-        asynchronous: true,
-        allowPicking: false,
-        show: roadSpeedVisible,
-      });
-    }
-    viewer.scene.primitives.add(trafficPrimitive);
-  };
+  let nightLightsFallbackFetched = false;
 
   const setLiveTrafficRoads = (fc: GeoJSON.FeatureCollection | null) => {
-    lastTrafficFc = fc;
-    void rebuildTrafficRoads();
+    trafficFlowCtrl.setRoads(fc);
+    if (fc && fc.features.length > 0) {
+      nightLightsCtrl.setRoadGeometry(fc);
+      nightLightsCtrl.setIntensity(lastLightingSummary.streetLightIntensity);
+    }
   };
+
+  // Fallback geometry hydration for night street lights if TD live speed XML has not yet arrived
+  const ensureStreetLightGeometry = () => {
+    if (nightLightsFallbackFetched || nightLightsCtrl.getPointCount() > 0) return;
+    nightLightsFallbackFetched = true;
+    void fetch("data/traffic_roads.geojson")
+      .then((r) => (r.ok ? (r.json() as Promise<GeoJSON.FeatureCollection>) : null))
+      .then((fc) => {
+        if (!viewer.isDestroyed() && fc && nightLightsCtrl.getPointCount() === 0) {
+          nightLightsCtrl.setRoadGeometry(fc);
+          nightLightsCtrl.setIntensity(lastLightingSummary.streetLightIntensity);
+        }
+      })
+      .catch(() => {
+        /* optional */
+      });
+  };
+  ensureStreetLightGeometry();
 
   const setRoadSpeedVisible = (on: boolean) => {
     roadSpeedVisible = on;
-    if (trafficPrimitive) trafficPrimitive.show = on;
+    trafficFlowCtrl.setVisible(on);
   };
 
   // ---- Requirement A & B: 2D Billboard Overview + Single Clicked GLB + God's-Eye Chase ----
@@ -1219,7 +1318,9 @@ export async function mountCesiumTwin(
       window.clearTimeout(tileClearTimer);
       tileClearTimer = window.setTimeout(() => {
         groundHeightCache.clear();
-      }, 400);
+        nightLightsCtrl.refreshHeightsFromDtm();
+        trafficFlowCtrl.refreshHeightsFromDtm();
+      }, 450);
     }
   });
 
@@ -1380,6 +1481,10 @@ export async function mountCesiumTwin(
       Cesium.Cartesian3.normalize(f2SunDirEC, f2SunDirEC);
       f2OpaqueShader.setUniform("u_sunDirEC", f2SunDirEC);
     }
+    // Auto-disable Cesium bloom if sustained FPS falls below 45
+    if (bloomGovernor.recordFrame(performance.now(), bloomStage.enabled)) {
+      bloomStage.enabled = false;
+    }
     enforceHkBounds();
   });
 
@@ -1478,6 +1583,8 @@ export async function mountCesiumTwin(
       window.clearInterval(clockSyncTimer);
       window.clearInterval(ferryTimer);
       removeActiveGlb();
+      trafficFlowCtrl.dispose();
+      nightLightsCtrl.dispose();
       landmarksHandle?.dispose();
       rainCtrl.dispose();
       waterHandle?.dispose();
@@ -1504,6 +1611,21 @@ export async function mountCesiumTwin(
     sunElevationDeg: () => waterHandle?.getSunElevationDeg() ?? null,
     globeLighting: () => viewer.scene.globe.enableLighting,
     sunShown: () => Boolean(viewer.scene.sun?.show),
+    verticalExaggeration: () => viewer.scene.verticalExaggeration,
+    verticalExaggerationRelativeHeight: () => viewer.scene.verticalExaggerationRelativeHeight,
+    hasTerrainVertexNormals: () => Boolean(viewer.terrainProvider.hasVertexNormals),
+    dtmCachedTiles: () => sharedDtmCache.size,
+    bloomEnabled: () => Boolean(bloomStage.enabled),
+    bloomAutoDisabled: () => bloomGovernor.autoDisabled,
+    bloomGovernorFps: () => bloomGovernor.lastFps,
+    setBloomOverride: (mode: BloomOverride) => {
+      bloomGovernor.setOverride(mode);
+      applySolarSceneTuning(new Date(Date.now() + clockOffsetMin * 60_000));
+    },
+    nightWindowIntensity: () => lastLightingSummary.nightWindowIntensity,
+    streetLightCount: () => nightLightsCtrl.getPointCount(),
+    streetLightsVisible: () => nightLightsCtrl.isVisible(),
+    trafficFlowStats: () => trafficFlowCtrl.getStats(),
     cameraBounds: () => ({ ...HK_3D_CAMERA_BOUNDS, minZoomM: HK_3D_MIN_ZOOM_M, maxZoomM: HK_3D_MAX_ZOOM_M }),
     maximumZoomDistance: () => viewer.scene.screenSpaceCameraController.maximumZoomDistance,
     getPose,
@@ -1529,7 +1651,7 @@ export async function mountCesiumTwin(
     lockAsset,
     unlockAsset,
     roadSpeedVisible: () => roadSpeedVisible,
-    roadSpeedCount: () => drawnRoadSegments,
+    roadSpeedCount: () => trafficFlowCtrl.getStats().activeSegments,
     setRoadSpeedVisible,
     isRainActive: () => rainCtrl.isActive(),
     getRainState: () => rainCtrl.getState(),

@@ -19,6 +19,8 @@ export interface PresetsBarDeps {
   isCloudsOn(): boolean;
   onToggleGlobal(): void;
   isGlobalOn(): boolean;
+  onToggleRoadSpeed(): void;
+  isRoadSpeedOn(): boolean;
   onNearMe(): void;
   timelineEl: HTMLElement;
 }
@@ -153,8 +155,28 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
       tc ? "📖 導覽" : "📖 Guide",
     );
 
+    const roadSpeedBtn = is3d
+      ? h(
+          "button",
+          {
+            class: `v2-pill${deps.isRoadSpeedOn() ? " is-hud-on" : ""}`,
+            type: "button",
+            "aria-pressed": String(deps.isRoadSpeedOn()),
+            title: tc
+              ? "切換 3D 地面運輸署即時道路車速疊層"
+              : "Toggle 3D ground-clamped TD live road speed overlay",
+            onclick: () => {
+              deps.onToggleRoadSpeed();
+              render();
+            },
+          },
+          tc ? "即時路速" : "Road Speed",
+        )
+      : null;
+
     root.append(engineBtn);
     if (is3d) root.append(deps.timelineEl);
+    if (roadSpeedBtn) root.append(roadSpeedBtn);
     if (cloudsBtn) root.append(cloudsBtn);
     if (globalBtn) root.append(globalBtn);
     root.append(layoutWrap, brainBtn, nearBtn, guideBtn, vps);

@@ -1,10 +1,10 @@
 // twinStore.ts — Unified application state shared between MapLibre v5 and lazy CesiumJS 3D Twin.
-// Neither renderer owns state: switching 2.5D <-> 3D Twin, Split <-> Cinema <-> Kiosk,
+// Neither renderer owns state: switching 2.5D <-> 3D Twin, Split <-> Cinema,
 // or jumping via URL deep links / ⌘K / Presets reads and writes this single store.
 
 export type EngineMode = "maplibre" | "cesium";
-export type LayoutMode = "split" | "cinema" | "kiosk";
-/** 3D Tiles LOD mode: auto (F1 translucent overview -> F2 close-zoom detail), f1 (high-transparency overview), f2 (detailed close-zoom). */
+export type LayoutMode = "split" | "cinema";
+/** 3D Tiles LOD mode: auto (F1 overview -> F2 textured mesh close-zoom), f1 (overview massing), f2 (textured mesh). */
 export type MeshMode = "auto" | "f1" | "f2";
 export type ScopeKind = "hk" | "district" | "route";
 export type AssetKind = "aircraft" | "ferry" | "train" | "bus";
@@ -173,7 +173,7 @@ export function readInitialTwinState(search = typeof location !== "undefined" ? 
   return {
     engine: view === "3d" ? "cesium" : "maplibre",
     layout:
-      layoutParam === "cinema" || layoutParam === "kiosk" || layoutParam === "split"
+      layoutParam === "cinema" || layoutParam === "split"
         ? layoutParam
         : view === "3d"
           ? "cinema"

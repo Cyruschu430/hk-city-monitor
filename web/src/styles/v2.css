@@ -1,26 +1,22 @@
 /* v2.css — HK City Monitor 2.1 Digital Twin chrome (Tri-Layout, Viewpoints, 4D Timeline, PiP, Dossier, Correlation).
    Reuses tokens from tokens.css so dark, light, and command themes remain harmonious. */
 
-/* ---------- Tri-layout workspace modes ---------- */
-body[data-layout="cinema"] #layout,
-body[data-layout="kiosk"] #layout {
+/* ---------- Workspace layout modes (Split / Cinema) ---------- */
+body[data-layout="cinema"] #layout {
   grid-template-columns: 1fr;
 }
 body[data-layout="cinema"] #panelCol,
 body[data-layout="cinema"] #statusbar,
 body[data-layout="cinema"] #ticker,
-body[data-layout="cinema"] .app-foot,
-body[data-layout="kiosk"] #panelCol,
-body[data-layout="kiosk"] #statusbar,
-body[data-layout="kiosk"] #ticker,
-body[data-layout="kiosk"] .app-foot {
+body[data-layout="cinema"] .app-foot {
   display: none;
 }
 
 /* ---------- 3D Engine mode: hide dead 2D MapLibre controls while keeping LandsD credit ---------- */
 body[data-engine="cesium"] .maplibregl-control-container,
 body[data-engine="cesium"] .layer-control,
-body[data-engine="cesium"] .map-coords {
+body[data-engine="cesium"] .map-coords,
+body[data-engine="cesium"] .gev-vitals {
   display: none !important;
 }
 body[data-engine="cesium"] .landsd-badge {
@@ -127,10 +123,6 @@ body[data-engine="cesium"] .landsd-badge {
   white-space: nowrap;
   backdrop-filter: var(--glass);
   transition: border-color 0.15s, background 0.15s;
-}
-.v2-speed-chip {
-  font-family: var(--font-mono);
-  color: var(--ok);
 }
 .v2-pill:hover {
   border-color: var(--cyan);
@@ -587,7 +579,6 @@ body[data-engine="cesium"] .landsd-badge {
 #v2GevFrame[hidden],
 #v2GevCompass[hidden],
 #v2GevTelem[hidden],
-#v2TargetLock[hidden],
 #v2CityBrain[hidden] {
   display: none;
 }
@@ -807,23 +798,6 @@ body[data-engine="cesium"] #v2GevTelem {
   font-size: 10px;
   color: var(--map-face);
 }
-.gev-v-btn {
-  padding: 2px 7px;
-  border-radius: var(--radius-pill);
-  border: 1px solid rgba(34, 211, 238, 0.45);
-  background: rgba(34, 211, 238, 0.12);
-  color: var(--night-accent);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.gev-v-btn:hover,
-.gev-v-btn.is-locked {
-  background: rgba(244, 63, 94, 0.22);
-  border-color: rgba(244, 63, 94, 0.72);
-  color: #fecdd3;
-}
 .gev-v-chip {
   color: var(--map-face-dim);
   white-space: nowrap;
@@ -831,83 +805,6 @@ body[data-engine="cesium"] #v2GevTelem {
 .gev-v-slow {
   color: #ff5d6c;
   font-weight: 600;
-}
-
-#v2TargetLock {
-  position: absolute;
-  top: 66px;
-  right: 52px;
-  z-index: 16;
-  width: min(290px, calc(100% - 24px));
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(34, 211, 238, 0.55);
-  background: var(--map-face-bg);
-  color: var(--map-face);
-  backdrop-filter: var(--glass);
-  box-shadow: var(--shadow);
-}
-body[data-engine="cesium"] #v2TargetLock {
-  right: 12px;
-}
-.tlk-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-.tlk-kicker {
-  display: block;
-  font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.12em;
-  color: var(--night-accent);
-}
-.tlk-kicker.is-frozen {
-  color: var(--amber);
-}
-.tlk-id {
-  font-family: var(--font-mono);
-  font-size: 15px;
-  font-weight: 700;
-  color: #f0f9ff;
-}
-.tlk-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 6px;
-  margin-bottom: 7px;
-}
-.tlk-m {
-  padding: 5px 7px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--map-face-line);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.tlk-m span {
-  font-size: 9px;
-  color: var(--map-face-weak);
-  text-transform: uppercase;
-}
-.tlk-m b {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--map-face);
-  font-variant-numeric: tabular-nums;
-}
-.tlk-age {
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  color: var(--map-face-weak);
-  margin-bottom: 8px;
-}
-.tlk-acts {
-  display: flex;
-  gap: 6px;
 }
 
 @media (max-width: 1180px) {

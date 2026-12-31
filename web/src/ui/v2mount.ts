@@ -1,22 +1,16 @@
-// v2mount.ts — Orchestrates HK City Monitor 2.3 Digital Twin:
-//   - Unified TwinStore (shared camera pose, engine, layout, 4 optical lenses, scope, 4D timeline, PiPs)
-//   - Lazy CesiumJS 3D Twin (LandsD 3dsd 219k buildings + 1.8k bridges, 4,512 GPU live traffic roads,
-//     real PBR .glb 3D aircraft/ferries/MTR trains/HK double-deckers, 3D CCTV projectors, auto-orbit)
-//   - Universal 4-Mode Multi-Modal Chase Camera (Follow Aircraft ✈ / Ferry ⛴ / MTR 🚇 / Bus 🚌)
+// v2mount.ts — Orchestrates HK City Monitor 2.3 workspace & dual renderer:
+//   - Unified TwinStore (shared camera pose, engine, layout, scope, 4D timeline, PiPs)
+//   - Full 2.5D MapLibre live layers (ferries, weather clouds/radar, Living Atlas, traffic roads, City Brain)
+//   - Lazy CesiumJS Photorealistic 3D Base (Terrain3D + Esri Imagery + LandsD Open3D HK F1/F2 + Ocean + Real Sun)
 //   - Civic AI City Brain Spatial Reasoning Engine (live incident geocoding + 1.2km cross-layer fusion + decisions)
-//   - God's Eye View Tactical Cockpit HUD (60fps compass tape, pose/vitals strip, corner reticle)
+//   - God's Eye View Tactical Telemetry HUD (60fps compass tape, pose/vitals strip, corner reticle)
 //   - 500m Neighbourhood Dossier + Geo-Fence Scan Rings + Pinnable 4-Cam PiP Wall
 
 import maplibregl from "maplibre-gl";
 import { h, clear } from "../lib/dom.ts";
 import { lang, onLangChange } from "../lib/i18n.ts";
 import { fetchDataFile } from "../lib/sources.ts";
-import { fetchMtrData } from "../lib/adapters.ts";
-import { estimateMtrTrains, type MtrSchedule, type MtrStationsData } from "../lib/parsers.ts";
-import * as Bus from "../lib/bus.ts";
 import { HK_DISTRICTS } from "../data/hk_districts.ts";
-import { VIEWPOINTS } from "../data/viewpoints.ts";
-import { classifyMtrSection } from "../data/mtr_elevation.ts";
 import {
   estimateHarbourFerries,
   fairwaysToGeoJson,
@@ -27,25 +21,15 @@ import { registerGlyphs } from "../map/symbols.ts";
 import type { LiveTrafficController } from "../map/trafficRoads.ts";
 import { createWeatherCloudsController } from "../map/weatherClouds.ts";
 import { createLivingAtlasController, summarizeLivingAtlas } from "../lib/livingAtlas.ts";
-import {
-  advanceAlongRoad,
-  createRoadSnapper,
-  type RoadSnapResult,
-  type RoadSnapper,
-} from "../lib/roadSnap.ts";
 import { cameraFovPolygon, cameraOrientation } from "../core/cameraMeta.ts";
 import {
   createTwinStore,
   encodeTwinUrl,
   zoomToAltitudeM,
-  type AssetKind,
   type CameraPose,
-  type ChaseCamMode,
   type LayoutMode,
-  type TrackedAsset,
   type TwinStore,
 } from "../core/twinStore.ts";
-import type { GpsTrack } from "../core/kinetics.ts";
 import {
   fetchHistoryIndex,
   fetchHistorySnapshot,
@@ -62,7 +46,6 @@ import {
   type BrainTelemetry,
   type BrainWaterRef,
 } from "../lib/spatialBrain.ts";
-import type { MtrTrackIndex } from "../lib/mtrTrack.ts";
 import { createPresetsBar } from "./presets.ts";
 import { createTimeline } from "./timeline.ts";
 import { createPipWall } from "./pipwall.ts";
@@ -71,7 +54,7 @@ import { createGevHud } from "./gevhud.ts";
 import { createCityBrainDrawer } from "./citybrain.ts";
 import { createWalkthrough } from "./walkthrough.ts";
 import type { Camera } from "../map/cameras.ts";
-import type { CesiumTwinHandle, Transit3dVehicle } from "../twin/cesiumTwin.ts";
+import type { CesiumTwinHandle } from "../twin/cesiumTwin.ts";
 
 export interface V2MountDeps {
   map: maplibregl.Map;
@@ -197,47 +180,6 @@ function circleRingPolygon(lat: number, lon: number, radiusM: number, steps = 32
   return pts;
 }
 
-async function fetchAircraftTracks(): Promise<GpsTrack[]> {
-  try {
-    const res = await fetchDataFile("data/aircraft.json", { cache: "no-store" });
-    if (!res.ok) return [];
-    const payload = (await res.json()) as {
-      now?: number;
-      ac?: {
-        hex?: string;
-        flight?: string;
-        lat?: number;
-        lon?: number;
-        alt_baro?: number | string;
-        gs?: number;
-        track?: number;
-        baro_rate?: number;
-      }[];
-    };
-    const obsMs = typeof payload.now === "number" ? (payload.now > 1e12 ? payload.now : payload.now * 1000) : Date.now();
-    const out: GpsTrack[] = [];
-    for (const a of payload.ac ?? []) {
-      if (!Number.isFinite(a.lat) || !Number.isFinite(a.lon)) continue;
-      const onGround = a.alt_baro === "ground";
-      const altFt = onGround ? 0 : typeof a.alt_baro === "number" ? a.alt_baro : null;
-      out.push({
-        id: (a.flight ?? a.hex ?? "AC").trim(),
-        lat: a.lat!,
-        lon: a.lon!,
-        altFt,
-        speedKt: Number.isFinite(a.gs) ? a.gs! : 0,
-        bearingDeg: Number.isFinite(a.track) ? a.track! : 0,
-        verticalFpm: Number.isFinite(a.baro_rate) ? a.baro_rate : undefined,
-        observedMs: obsMs,
-        onGround,
-      });
-    }
-    return out;
-  } catch {
-    return [];
-  }
-}
-
 /** Hydrate real-time official HKSAR feeds directly from CORS-open endpoints whenever Worker /pulse.json is absent or missing feeds. */
 async function hydrateDirectLivePulse(base: PulseSnapshot | null): Promise<PulseSnapshot> {
   const feeds: PulseSnapshot["feeds"] = { ...(base?.feeds ?? {}) };
@@ -330,52 +272,17 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   const harbourCtrl = attachHarbourOverlays(map, () => Date.now() + store.get().time.offsetMin * 60_000);
   const weatherCloudsCtrl = createWeatherCloudsController(map);
   const livingAtlasCtrl = createLivingAtlasController(map);
-  let roadSnapper: RoadSnapper = createRoadSnapper(null);
-  let roadSnapperPromise: Promise<RoadSnapper> | null = null;
-  let mtrLinesFc: GeoJSON.FeatureCollection | null = null;
-  let snappedBusStates: { base: Transit3dVehicle; snap: RoadSnapResult }[] = [];
-
-  const ensureRoadSnapper = async (): Promise<RoadSnapper> => {
-    if (roadSnapper.roadCount > 0) return roadSnapper;
-    const latestFc = deps.trafficCtrl.getLatest()?.fc;
-    if (latestFc && latestFc.features.length > 0) {
-      roadSnapper = createRoadSnapper(latestFc);
-      return roadSnapper;
-    }
-    if (!roadSnapperPromise) {
-      roadSnapperPromise = fetch("data/traffic_roads.geojson")
-        .then((r) => (r.ok ? (r.json() as Promise<GeoJSON.FeatureCollection>) : null))
-        .then((fc) => {
-          if (fc && roadSnapper.roadCount === 0) roadSnapper = createRoadSnapper(fc);
-          return roadSnapper;
-        })
-        .catch(() => roadSnapper);
-    }
-    return roadSnapperPromise;
-  };
 
   let latestPulse: PulseSnapshot | null = null;
   let latestBrainInsights: BrainInsight[] = [];
   let latestBrainTelemetry: BrainTelemetry | null = null;
   let mtrStationRefs: BrainMtrRef[] = [];
   let waterRefs: BrainWaterRef[] = [];
-  let mtrLiveCache: { mtr: MtrStationsData; schedules: MtrSchedule[]; trackIndex: MtrTrackIndex; fetchedAt: number } | null = null;
-  let latest3dTrains: Transit3dVehicle[] = [];
-  let latest3dBuses: Transit3dVehicle[] = [];
-  let trainsLoading = false;
-  let busesLoading = false;
-  let show3dCams = false;
-  let activeBrainFocusId: string | null = null;
   let activeHighlightedCam: Camera | null = null;
-  const lockCycleIdx: Record<AssetKind, number> = { aircraft: 0, ferry: 0, train: 0, bus: 0 };
 
   let cesiumHandle: CesiumTwinHandle | null = null;
   let presets: { sync(): void } | null = null;
   let cesiumLoading = false;
-  let kioskTimer: number | null = null;
-  let kioskIdx = 0;
-  let aircraftTracks: GpsTrack[] = [];
-  let vehicleTick: number | null = null;
 
   // 2D camera FOV cone, My Commute corridor, 500m Dossier Geo-Fence Ring & 2D City Brain Beacons
   const fovSrc = "v2-camera-fov";
@@ -537,7 +444,6 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     latestBrainTelemetry = res.telemetry;
     brainDrawer.setInsights(latestBrainInsights, latestBrainTelemetry);
     paint2dBrainBeacons();
-    cesiumHandle?.setBrainInsights(latestBrainInsights, activeBrainFocusId);
     presets?.sync();
   };
 
@@ -570,165 +476,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     }
   };
 
-  // Lazy loaders for live MTR trains & live HK double-decker buses (for 3D GLB + Universal Chase Follow!)
-  const refresh3dTrains = async () => {
-    if (trainsLoading) return;
-    trainsLoading = true;
-    try {
-      const mtrSrc = { id: "mtr_next_train", name: "MTR", type: "json", url: "https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php", fetch: "browser" as const };
-      const { mtr, schedules, trackIndex } = await fetchMtrData(mtrSrc);
-      mtrLiveCache = { mtr, schedules, trackIndex, fetchedAt: Date.now() };
-      tick3dTrains();
-    } catch (err) {
-      console.warn("[hkcm] refresh3dTrains failed:", err);
-    } finally {
-      trainsLoading = false;
-    }
-  };
-
-  const tick3dTrains = () => {
-    if (!mtrLiveCache) return;
-    const elapsedMin = (Date.now() - mtrLiveCache.fetchedAt) / 60_000;
-    const adjusted = mtrLiveCache.schedules.map((s) => ({ ...s, ttnt: Math.max(0, s.ttnt - elapsedMin) }));
-    const est = estimateMtrTrains(adjusted, mtrLiveCache.mtr, mtrLiveCache.trackIndex);
-    const tc = lang() === "tc";
-    latest3dTrains = est.map((t) => {
-      const elev = classifyMtrSection(t.line, t.fromSta, t.toSta);
-      return {
-        id: t.id,
-        title: `${t.line} 往${t.dest_tc || t.dest}`,
-        subtitle: `${t.line} · ${tc ? elev.labelTc : elev.labelEn} · 往 ${t.dest_tc || t.dest} (${t.ttnt.toFixed(1)}m) [推算]`,
-        lat: t.lat,
-        lon: t.lon,
-        altM: elev.altM,
-        bearingDeg: t.heading,
-        speedKmh: 55,
-        underground: elev.underground,
-        gradeLabel: tc ? elev.labelTc : elev.labelEn,
-        lineCode: t.line,
-      };
-    });
-    gevHud.setVitals({ trains: latest3dTrains.length });
-    cesiumHandle?.updateTrains(latest3dTrains);
-  };
-
-  const tick3dBuses = (dtSec = 1.5) => {
-    if (snappedBusStates.length === 0) return;
-    latest3dBuses = snappedBusStates.map((entry) => {
-      entry.snap = advanceAlongRoad(entry.snap, dtSec, entry.base.speedKmh ?? 28, roadSnapper);
-      return {
-        ...entry.base,
-        lat: entry.snap.lat,
-        lon: entry.snap.lon,
-        bearingDeg: entry.snap.bearingDeg,
-        speedKmh: entry.snap.speedKmh ?? entry.base.speedKmh ?? 28,
-        roadName: entry.snap.roadName,
-        snapped: entry.snap.snapped,
-      };
-    });
-    cesiumHandle?.updateBuses(latest3dBuses);
-  };
-
-  const refresh3dBuses = async () => {
-    if (busesLoading) return;
-    busesLoading = true;
-    try {
-      const [data, sample, snapper] = await Promise.all([Bus.loadBusData(), Bus.loadLiveStops(), ensureRoadSnapper()]);
-      const [kmb, ctb] = await Promise.all([
-        Promise.allSettled(sample.KMB.slice(0, 24).map((stop) => Bus.fetchStopETA(stop))),
-        Promise.allSettled(sample.CTB.slice(0, 16).map((p) => Bus.fetchCtbETA(p.stop, p.route))),
-      ]);
-      const allEtas: Bus.BusETA[] = [];
-      for (const r of [...kmb, ...ctb]) {
-        if (r.status === "fulfilled") allEtas.push(...r.value);
-      }
-      const pos = Bus.estimatePositions(allEtas, data);
-      snappedBusStates = pos.map((p, i) => {
-        const snap = snapper.snap(p.lat, p.lng, p.bearing, 180);
-        const speedKmh = snap.speedKmh ?? 28;
-        const base: Transit3dVehicle = {
-          id: `${p.co}-${p.route}-${i}`,
-          title: `${p.co} ${p.route}`,
-          subtitle: `${snap.roadName ? `${snap.roadName} · ` : ""}下站：${p.nextStop} (${Math.round(p.etaMin)}m) [推算]`,
-          lat: snap.lat,
-          lon: snap.lon,
-          altM: 1.5,
-          bearingDeg: snap.bearingDeg,
-          speedKmh,
-          roadName: snap.roadName,
-          snapped: snap.snapped,
-          operator: p.co,
-          route: p.route,
-        };
-        return { base, snap };
-      });
-      latest3dBuses = snappedBusStates.map((e) => e.base);
-      gevHud.setVitals({ buses: latest3dBuses.length });
-      cesiumHandle?.updateBuses(latest3dBuses);
-    } catch {
-      /* optional */
-    } finally {
-      busesLoading = false;
-    }
-  };
-
-  // Universal Multi-Modal Asset Lock & 3D GLB Chase Follow!
-  const engageAssetLock = async (asset: TrackedAsset, mode: ChaseCamMode = "orbit") => {
-    gevHud.lockTarget(asset, mode);
-    if (store.get().engine !== "cesium") {
-      store.patch({ engine: "cesium" });
-      await syncEngine("cesium");
-      history.replaceState(null, "", encodeTwinUrl(store.get()));
-    }
-    cesiumHandle?.lockAsset(asset.kind, asset.id, mode);
-  };
-
-  const gevHud = createGevHud({
-    mapWrap,
-    onLockNext: async (kind) => {
-      if (kind === "aircraft" && aircraftTracks.length === 0) {
-        showNotice(lang() === "tc" ? "正在載入香港空域 ADS-B 航機以啟動 3D 追蹤…" : "Loading HK airspace ADS-B aircraft for 3D tracking…");
-        aircraftTracks = await fetchAircraftTracks();
-        gevHud.setVitals({ aircraft: aircraftTracks.length });
-        cesiumHandle?.updateAircraft(aircraftTracks);
-      } else if (kind === "train" && latest3dTrains.length === 0) {
-        showNotice(lang() === "tc" ? "正在載入港鐵實時班次以啟動 3D 追蹤…" : "Loading live MTR schedules for 3D tracking…");
-        await refresh3dTrains();
-      } else if (kind === "bus" && latest3dBuses.length === 0) {
-        showNotice(lang() === "tc" ? "正在載入九巴／城巴實時班次以啟動 3D 追蹤…" : "Loading live KMB/CTB ETAs for 3D tracking…");
-        await refresh3dBuses();
-      }
-
-      if (store.get().engine !== "cesium") {
-        store.patch({ engine: "cesium" });
-        await syncEngine("cesium");
-        history.replaceState(null, "", encodeTwinUrl(store.get()));
-      }
-
-      if (kind === "aircraft" && aircraftTracks.length > 0) {
-        cesiumHandle?.updateAircraft(aircraftTracks);
-      }
-
-      const list = cesiumHandle?.getAssetsByKind(kind) ?? [];
-      const inHk = (a: TrackedAsset) => a.lat >= 22.05 && a.lat <= 22.62 && a.lon >= 113.75 && a.lon <= 114.5;
-      const hkList = list.filter(inHk);
-      const pool = hkList.length > 0 ? hkList : list;
-      if (pool.length === 0) {
-        showNotice(lang() === "tc" ? "暫無此類實時交通目標可供 3D 追蹤" : "No live targets of this type currently available");
-        return;
-      }
-      const next = pool[lockCycleIdx[kind] % pool.length]!;
-      lockCycleIdx[kind] = (lockCycleIdx[kind] + 1) % pool.length;
-      await engageAssetLock(next, "orbit");
-    },
-    onChaseMode: (asset, mode) => {
-      cesiumHandle?.lockAsset(asset.kind, asset.id, mode);
-    },
-    onUnlock: () => {
-      gevHud.lockTarget(null);
-      cesiumHandle?.lockAsset(null, null);
-    },
-  });
+  const gevHud = createGevHud({ mapWrap });
   gevHud.setPose(store.get().camera);
   gevHud.setVitals({
     cameras: cameras.td.length + cameras.hko.length,
@@ -736,12 +484,10 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   });
 
   const focusInsightSpatial = (ins: BrainInsight) => {
-    activeBrainFocusId = ins.id;
     deps.onDossierOpen?.();
     dossier.close();
     applyPose({ lat: ins.lat, lon: ins.lon, zoom: 14.5, pitch: 54, bearing: -14, altitudeM: 1650 });
     paintRing({ lat: ins.lat, lon: ins.lon, radiusM: ins.radiusM, color: ins.severity === "critical" ? "#ff3b5c" : "#f59e0b" });
-    cesiumHandle?.setBrainInsights(latestBrainInsights, activeBrainFocusId);
     if (ins.nearestCameras[0]) {
       const cam = [...cameras.td, ...cameras.hko].find((c) => c.id === ins.nearestCameras[0]!.id);
       if (cam) highlightCamera(cam);
@@ -753,7 +499,6 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     if (store.get().layout !== "split") {
       store.patch({ layout: "split" });
       syncBodyLayout();
-      syncKiosk("split");
       history.replaceState(null, "", encodeTwinUrl(store.get()));
     }
     return deps.onFocusPanel?.(targetPanelIdsForInsight(ins.kind)) ?? null;
@@ -766,8 +511,6 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       syncInsightPanel(ins);
     },
     onSyncPanel: (ins) => {
-      activeBrainFocusId = ins.id;
-      cesiumHandle?.setBrainInsights(latestBrainInsights, activeBrainFocusId);
       syncInsightPanel(ins);
     },
     onInspectCamera: (ref) => {
@@ -781,23 +524,20 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       void refreshLiveCityBrain(true);
     },
     onClose: () => {
-      activeBrainFocusId = null;
       paintRing(null);
       highlightCamera(null);
-      cesiumHandle?.setBrainInsights(latestBrainInsights, null);
       presets?.sync();
     },
   });
 
   // Always show City Brain in the side panel column (never as a floating layer on top of the 3D map).
-  // If currently in full-screen cinema/kiosk layout where panelCol is hidden, switch to split layout.
+  // If currently in full-screen cinema layout where panelCol is hidden, switch to split layout.
   // When opened from a clicked incident point, sync-highlight & scroll to the matching specific info panel.
   const openCityBrainPanel = (focusId?: string) => {
     dossier.close();
     if (store.get().layout !== "split") {
       store.patch({ layout: "split" });
       syncBodyLayout();
-      syncKiosk("split");
       history.replaceState(null, "", encodeTwinUrl(store.get()));
     }
     brainDrawer.open(focusId);
@@ -805,9 +545,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     if (focusId) {
       const ins = latestBrainInsights.find((x) => x.id === focusId);
       if (ins) {
-        activeBrainFocusId = ins.id;
         paintRing({ lat: ins.lat, lon: ins.lon, radiusM: ins.radiusM, color: ins.severity === "critical" ? "#ff3b5c" : "#f59e0b" });
-        cesiumHandle?.setBrainInsights(latestBrainInsights, activeBrainFocusId);
         const synced = syncInsightPanel(ins);
         if (!synced) brainEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
         return;
@@ -825,34 +563,16 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     }
   };
 
-  deps.trafficCtrl.onUpdate((fc, summary) => {
-    roadSnapper = createRoadSnapper(fc);
-    if (snappedBusStates.length > 0) {
-      // Re-snap active buses onto freshly updated TD road network & live road speeds!
-      for (const entry of snappedBusStates) {
-        const resnap = roadSnapper.snap(entry.snap.lat, entry.snap.lon, entry.snap.bearingDeg, 145);
-        if (resnap.snapped) {
-          entry.snap = resnap;
-          entry.base.roadName = resnap.roadName;
-          entry.base.snapped = true;
-        }
-      }
-      tick3dBuses(0);
-    }
+  deps.trafficCtrl.onUpdate((_fc, summary) => {
     gevHud.setVitals({ roadSegments: summary.drawn, roadSlow: summary.slow });
-    if (deps.trafficCtrl.isVisible()) {
-      cesiumHandle?.setLiveTrafficRoads(fc);
-    }
     recomputeCityBrain();
   });
 
-  weatherCloudsCtrl.onChange((st) => {
-    cesiumHandle?.setWeatherClouds(st);
+  weatherCloudsCtrl.onChange(() => {
     presets?.sync();
   });
 
-  livingAtlasCtrl.onChange((snap, vis) => {
-    cesiumHandle?.setLivingAtlas(snap, vis);
+  livingAtlasCtrl.onChange(() => {
     presets?.sync();
   });
 
@@ -860,7 +580,6 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     latestPulse = snap;
     const atmo = parseAtmosphereFromPulse(snap);
     store.patch({ atmosphere: atmo });
-    cesiumHandle?.setAtmosphere(atmo);
     const spdXml = typeof snap.feeds["td_detector_avg_speed"]?.data === "string" ? (snap.feeds["td_detector_avg_speed"]!.data as string) : null;
     if (spdXml) void deps.trafficCtrl.applySpeedXml(spdXml);
     renderCorrelations(snap);
@@ -958,64 +677,9 @@ export function mountV2(deps: V2MountDeps): V2Handle {
           gevHud.setPose(pose);
         },
         showNotice,
-        (asset) => void engageAssetLock(asset, "orbit"),
-        (insightId) => openCityBrainPanel(insightId),
-        (cam) => deps.onOpenCamera(cam),
         () => presets?.sync(),
       );
-      cesiumHandle.setAtmosphere(store.get().atmosphere);
       cesiumHandle.setClockOffsetMinutes(store.get().time.offsetMin);
-      cesiumHandle.setBrainInsights(latestBrainInsights, activeBrainFocusId);
-      cesiumHandle.setWeatherClouds(weatherCloudsCtrl.getState());
-      cesiumHandle.setLivingAtlas(livingAtlasCtrl.getSnapshot(), livingAtlasCtrl.isVisible());
-      const latestRoads = deps.trafficCtrl.getLatest();
-      if (latestRoads && deps.trafficCtrl.isVisible()) {
-        cesiumHandle.setLiveTrafficRoads(latestRoads.fc);
-      }
-      if (mtrLinesFc) {
-        cesiumHandle.setMtrTracks(mtrLinesFc);
-      } else {
-        void fetch("data/mtr_lines.json")
-          .then((r) => (r.ok ? (r.json() as Promise<GeoJSON.FeatureCollection>) : null))
-          .then((fc) => {
-            if (fc) {
-              mtrLinesFc = fc;
-              cesiumHandle?.setMtrTracks(fc);
-            }
-          })
-          .catch(() => {});
-      }
-      void ensureRoadSnapper();
-      // Hydrate live 3D MTR trains, road-snapped buses, and ADS-B aircraft in parallel!
-      if (latest3dTrains.length > 0) cesiumHandle.updateTrains(latest3dTrains);
-      else void refresh3dTrains();
-      if (latest3dBuses.length > 0) cesiumHandle.updateBuses(latest3dBuses);
-      else void refresh3dBuses();
-      if (aircraftTracks.length === 0) {
-        void fetchAircraftTracks().then((tracks) => {
-          aircraftTracks = tracks;
-          gevHud.setVitals({ aircraft: aircraftTracks.length });
-          cesiumHandle?.updateAircraft(aircraftTracks);
-        });
-      } else {
-        gevHud.setVitals({ aircraft: aircraftTracks.length });
-        cesiumHandle.updateAircraft(aircraftTracks);
-      }
-
-      if (vehicleTick === null) {
-        vehicleTick = window.setInterval(() => {
-          if (store.get().engine === "cesium" && cesiumHandle) {
-            if (aircraftTracks.length > 0) cesiumHandle.updateAircraft(aircraftTracks);
-            tick3dTrains();
-            tick3dBuses(1.5);
-            const cur = gevHud.getLocked();
-            if (cur) {
-              const refreshed = cesiumHandle.getAssetsByKind(cur.kind).find((x) => x.id === cur.id);
-              if (refreshed) gevHud.updateLockedTelemetry(refreshed);
-            }
-          }
-        }, 1500);
-      }
       return cesiumHandle;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -1047,20 +711,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     presets?.sync();
   };
 
-  const syncKiosk = (layout: string) => {
-    if (kioskTimer !== null) {
-      window.clearInterval(kioskTimer);
-      kioskTimer = null;
-    }
-    if (layout !== "kiosk") return;
-    kioskTimer = window.setInterval(() => {
-      kioskIdx = (kioskIdx + 1) % VIEWPOINTS.length;
-      applyPose(VIEWPOINTS[kioskIdx]!.pose);
-    }, 12_000);
-  };
-
   const applyPose = (pose: CameraPose) => {
-    gevHud.lockTarget(null);
     store.setCamera(pose);
     if (store.get().engine === "cesium" && cesiumHandle) cesiumHandle.flyToPose(pose, 1.3);
     else map.flyTo({ center: [pose.lon, pose.lat], zoom: pose.zoom, pitch: pose.pitch, bearing: pose.bearing, duration: 1000 });
@@ -1073,7 +724,6 @@ export function mountV2(deps: V2MountDeps): V2Handle {
 
   const highlightCamera = (cam: Camera | null) => {
     activeHighlightedCam = cam;
-    cesiumHandle?.highlightCamera(cam);
     if (!ensureOverlaySources()) return;
     const src = map.getSource(fovSrc) as maplibregl.GeoJSONSource | undefined;
     if (!src) return;
@@ -1156,11 +806,6 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     store,
     onViewpoint: (vp) => {
       applyPose(vp.pose);
-      if (vp.id === "apac_globe") {
-        // Switching to APAC Orbital Globe automatically illuminates Global Living Atlas + Himawari-9 clouds!
-        if (!livingAtlasCtrl.isVisible()) void livingAtlasCtrl.setVisible(true);
-        if (!weatherCloudsCtrl.isVisible()) void weatherCloudsCtrl.setVisible(true);
-      }
     },
     onToggleEngine: async (next) => {
       store.patch({ engine: next });
@@ -1170,7 +815,6 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     onLayout: (layout) => {
       store.patch({ layout });
       syncBodyLayout();
-      syncKiosk(layout);
       presets?.sync();
       history.replaceState(null, "", encodeTwinUrl(store.get()));
     },
@@ -1187,11 +831,6 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     onToggleBrain: () => toggleCityBrainPanel(),
     getBrainCount: () => brainDrawer.count(),
     isBrainOpen: () => brainDrawer.isOpen(),
-    onToggle3dCams: () => {
-      show3dCams = !show3dCams;
-      cesiumHandle?.set3dCameras([...cameras.td, ...cameras.hko], show3dCams);
-    },
-    is3dCamsOn: () => show3dCams,
     onToggleOrbit: () => {
       if (!cesiumHandle) return;
       cesiumHandle.setOrbit(!cesiumHandle.isOrbiting());
@@ -1226,11 +865,6 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       });
     },
     isGlobalOn: () => livingAtlasCtrl.isVisible(),
-    onToggleFlow: () => {
-      if (!cesiumHandle) return;
-      cesiumHandle.setTrafficFlow(!cesiumHandle.isTrafficFlowOn());
-    },
-    isFlowOn: () => Boolean(cesiumHandle?.isTrafficFlowOn()),
     onNearMe,
     getCanvas: () => (store.get().engine === "cesium" ? cesiumWrap.querySelector("canvas") : map.getCanvas()),
   });
@@ -1266,8 +900,8 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     },
   });
 
-  // Keyboard shortcuts: `[` / `]` cycle Tri-Layout, `3` toggles Cesium 3D Twin, `H` HUD, `B` City Brain, `O` 3D Orbit, `?` Walkthrough
-  const LAYOUT_ORDER: LayoutMode[] = ["split", "cinema", "kiosk"];
+  // Keyboard shortcuts: `[` / `]` toggle Split/Cinema, `3` toggles Cesium 3D Base, `H` HUD, `B` City Brain, `O` 3D Orbit, `?` Walkthrough
+  const LAYOUT_ORDER: LayoutMode[] = ["split", "cinema"];
   document.addEventListener("keydown", (e) => {
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1280,7 +914,6 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       const next = LAYOUT_ORDER[(idx + (e.key === "]" ? 1 : -1) + LAYOUT_ORDER.length) % LAYOUT_ORDER.length]!;
       store.patch({ layout: next });
       syncBodyLayout();
-      syncKiosk(next);
       presets?.sync();
       history.replaceState(null, "", encodeTwinUrl(store.get()));
     } else if (e.key === "3") {
@@ -1292,12 +925,12 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       presets?.sync();
     } else if (e.key === "b" || e.key === "B") {
       toggleCityBrainPanel();
-    } else if ((e.key === "o" || e.key === "O") && cesiumHandle) {
+    } else if ((e.key === "o" || e.key === "O") && cesiumHandle && store.get().engine === "cesium") {
       cesiumHandle.setOrbit(!cesiumHandle.isOrbiting());
       presets?.sync();
-    } else if (e.key === "c" || e.key === "C") {
+    } else if ((e.key === "c" || e.key === "C") && store.get().engine === "maplibre") {
       void weatherCloudsCtrl.setVisible(!weatherCloudsCtrl.isVisible());
-    } else if (e.key === "g" || e.key === "G") {
+    } else if ((e.key === "g" || e.key === "G") && store.get().engine === "maplibre") {
       void livingAtlasCtrl.setVisible(!livingAtlasCtrl.isVisible());
     }
   });
@@ -1324,7 +957,6 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   });
 
   syncBodyLayout();
-  syncKiosk(store.get().layout);
   if (map.isStyleLoaded()) {
     paintCommute();
     paint2dBrainBeacons();
@@ -1354,28 +986,6 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   }, 120_000);
 
   void fetchHistoryIndex().then((keys) => timeline.setHistoryKeys(keys));
-  void fetchAircraftTracks().then((tracks) => {
-    aircraftTracks = tracks;
-    gevHud.setVitals({ aircraft: tracks.length });
-    cesiumHandle?.updateAircraft(tracks);
-  });
-
-  // Periodic background refreshes for 3D multi-modal fleets
-  window.setInterval(() => {
-    if (store.get().engine !== "cesium") return;
-    void fetchAircraftTracks().then((tracks) => {
-      if (tracks.length > 0) {
-        aircraftTracks = tracks;
-        gevHud.setVitals({ aircraft: tracks.length });
-      }
-    });
-  }, 30_000);
-
-  window.setInterval(() => {
-    if (store.get().engine !== "cesium") return;
-    void refresh3dTrains();
-    void refresh3dBuses();
-  }, 60_000);
 
   let prevEngine = store.get().engine;
   let prevScope = store.get().scope;
@@ -1404,7 +1014,6 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     brainInsights: () => latestBrainInsights,
     brainTelemetry: () => latestBrainTelemetry,
     highlightedCam: () => activeHighlightedCam?.id ?? null,
-    aircraftCount: () => aircraftTracks.length,
   };
 
   return { store, dossier, flyTo, highlightCamera, clearCameraHighlight };

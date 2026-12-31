@@ -1,18 +1,23 @@
-// hkWater.ts — Animated Photorealistic Hong Kong Ocean Water Shader for CesiumJS 3D Twin.
+// hkWater.ts — Animated Photorealistic Hong Kong Ocean Water Shader for CesiumJS 3D Base.
 //
-// Ported and adapted from kwai-tsing-occ (`hkWater.js`) with Ultra-Water (MIT) shading:
+// Features:
 //   - Pre-triangulated territory-wide HK sea mesh (`113.8°E..114.6°E, 22.05°N..22.65°N`, 3,456 tris)
-//   - Dual scrolling detail normal maps for dynamic Victoria Harbour wave ripples
-//   - Lagarde Fresnel sky reflections + GGX specular sun/moon glint sparkle path
-//   - Baked coastline distance map (`water-shore.png`) driving animated lace shoreline foam
-//   - Subtle cyan coastline glow lines + automatic day/night/x-ray mode adaptation
+//   - Real-time astronomical Sun & Moon directions derived directly from `viewer.clock.currentTime`
+//     (100% consistent with Cesium `scene.sun`, `SunLight`, and 4D time-machine scrubbing)
+//   - Multi-octave animated wave normal perturbation with distance anti-aliasing
+//   - Physical Schlick Fresnel sky dome reflection (horizon -> zenith gradient + solar sky aureole)
+//   - GGX microfacet specular + sun/moon glint sparkle path
+//   - Shoreline depth-feathered coastal blending & ambient-lit lace foam (`water-shore.png`, `water-foam.png`)
+//   - Zero per-frame heap allocations & zero extra DataSource entities
 
 import * as Cesium from "cesium";
-import type { MeshMode } from "../core/twinStore.ts";
+import { computeOceanPalette, type RgbTuple } from "./hkSun.ts";
 
 // Align with Terrain3D harbour sea level (~0.5 m MSL quantization) + 0.55 m clearance
 // so depth-tested water ripples render across Victoria Harbour while coastal land (>=3 m) stays dry.
 const HEIGHT = 1.05;
+const HK_HARBOUR_POS = Cesium.Cartesian3.fromDegrees(114.1675, 22.2905, 0);
+const HK_UP_ECEF = Cesium.Cartesian3.normalize(HK_HARBOUR_POS, new Cesium.Cartesian3());
 
 const OCEAN_SOURCE = `
   uniform float uTime;
@@ -21,10 +26,12 @@ const OCEAN_SOURCE = `
   uniform sampler2D uFoamTex;
   uniform vec4 uDeep;
   uniform vec4 uShallow;
-  uniform vec4 uSky;
+  uniform vec4 uSkyHorizon;
+  uniform vec4 uSkyZenith;
   uniform vec4 uSunColor;
   uniform vec4 uFoamColor;
   uniform vec3 uSunDirEC;
+  uniform float uSpecStrength;
   uniform float uFoamAmount;
   uniform float uAlpha;
 
@@ -36,56 +43,75 @@ const OCEAN_SOURCE = `
     czm_material m = czm_getDefaultMaterial(materialInput);
     vec2 st = materialInput.st;
     vec3 N0 = normalize(materialInput.normalEC);
-    vec3 V = normalize(materialInput.positionToEyeEC);
+    vec3 toEye = materialInput.positionToEyeEC;
+    float camDist = length(toEye);
+    vec3 V = toEye / max(camDist, 1.0);
 
-    vec2 uv1 = st * 1050.0 + vec2(uTime * 0.011, uTime * 0.007);
-    vec2 uv2 = st * 260.0 - vec2(uTime * 0.004, -uTime * 0.009);
+    // Distance-attenuated 3-octave wave normals: macro harbour swell + medium chop + fine close ripples
+    float nearDetail = 1.0 - smoothstep(1000.0, 9000.0, camDist);
+    vec2 uv1 = st * 680.0 + vec2(uTime * 0.011, uTime * 0.007);
+    vec2 uv2 = st * 155.0 - vec2(uTime * 0.0045, -uTime * 0.0075);
+    vec2 uv3 = st * 34.0 + vec2(-uTime * 0.0018, uTime * 0.0026);
     vec2 s1 = texture(uNormal, uv1).xy * 2.0 - 1.0;
     vec2 s2 = texture(uNormal, uv2).xy * 2.0 - 1.0;
-    vec2 slope = (s1 * 0.62 + s2 * 0.38) * 0.72;
+    vec2 s3 = texture(uNormal, uv3).xy * 2.0 - 1.0;
+    vec2 slope = (s1 * (0.42 * nearDetail + 0.10) + s2 * 0.42 + s3 * 0.34) * 0.82;
 
     vec3 helper = abs(N0.z) > 0.95 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0);
     vec3 T = normalize(cross(N0, helper));
     vec3 B = cross(N0, T);
     vec3 N = normalize(N0 + T * slope.x + B * slope.y);
 
+    // Depth-tinted refracted ocean body (deep Victoria Harbour vs coastal shallows)
     vec4 shore = texture(uShore, st);
     float shallow = shore.g;
-    vec3 body = mix(uDeep.rgb, uShallow.rgb, shallow * 0.9);
+    vec3 body = mix(uDeep.rgb, uShallow.rgb, shallow * 0.88);
 
+    // Physical Schlick Fresnel + horizon-to-zenith sky reflection aligned to true local vertical (N0)
     float NoV = clamp(dot(N, V), 0.0, 1.0);
-    float F0 = 0.02;
-    float F = F0 + (0.98 - F0) * pow(1.0 - NoV, 5.0);
+    float F0 = 0.025;
+    float F = F0 + (0.975 - F0) * pow(1.0 - NoV, 4.5);
     vec3 R = reflect(-V, N);
-    vec3 refl = mix(uSky.rgb, uSky.rgb * 2.1, clamp(R.z * 0.5 + 0.5, 0.0, 1.0));
+    float reflElev = clamp(dot(R, N0), 0.0, 1.0);
+    vec3 skyRefl = mix(uSkyHorizon.rgb, uSkyZenith.rgb, pow(reflElev, 0.55));
 
+    // Real astronomical Sun / Moon reflection aureole & GGX microfacet specular glint
     vec3 L = normalize(uSunDirEC);
+    float sunAbove = smoothstep(-0.04, 0.08, dot(N0, L));
+    float aureole = pow(clamp(dot(R, L), 0.0, 1.0), 8.0) * 0.55 * sunAbove * uSpecStrength;
+    skyRefl += uSunColor.rgb * aureole;
+
     vec3 H = normalize(L + V);
     float NoL = clamp(dot(N, L), 0.0, 1.0);
     float NoH = clamp(dot(N, H), 0.0, 1.0);
-    float a = 0.062;
+    float a = 0.072;
     float a2 = a * a;
     float dd = NoH * NoH * (a2 - 1.0) + 1.0;
     float D = a2 / (3.14159265 * dd * dd);
     float VoH = clamp(dot(V, H), 0.0, 1.0);
     float Fs = F0 + (1.0 - F0) * pow(1.0 - VoH, 5.0);
-    float spec = D * Fs * NoL;
+    float spec = D * Fs * NoL * sunAbove * uSpecStrength;
 
-    vec2 cell = floor(st * 5200.0 + vec2(uTime * 0.28, -uTime * 0.19));
+    // Fine sunlight sparkle glints along the sun reflection path
+    vec2 cell = floor(st * 4200.0 + vec2(uTime * 0.24, -uTime * 0.17));
     float g = hash(cell);
-    float glint = max(0.0, step(0.992, g) * (0.4 + 0.6 * sin(uTime * 2.4 + g * 61.0)));
-    spec += glint * smoothstep(0.35, 0.9, min(1.0, spec * 6.0)) * 0.7;
+    float glint = max(0.0, step(0.990, g) * (0.4 + 0.6 * sin(uTime * 2.2 + g * 61.0)));
+    spec += glint * smoothstep(0.22, 0.85, min(1.0, spec * 6.0)) * 0.78 * nearDetail * uSpecStrength;
 
-    vec3 col = mix(body, refl, F) + uSunColor.rgb * min(spec, 7.0) * 0.078;
+    vec3 col = mix(body, skyRefl, clamp(F * 0.94 + 0.06, 0.0, 0.96)) + uSunColor.rgb * min(spec, 7.5) * 0.105;
 
-    float pattern = texture(uFoamTex, st * 1500.0 + vec2(uTime * 0.020, -uTime * 0.014)).r;
-    float pattern2 = texture(uFoamTex, st * 480.0 - vec2(uTime * 0.010, uTime * 0.008)).r;
+    // Natural ambient-lit shoreline wave foam
+    float pattern = texture(uFoamTex, st * 1500.0 + vec2(uTime * 0.018, -uTime * 0.012)).r;
+    float pattern2 = texture(uFoamTex, st * 480.0 - vec2(uTime * 0.009, uTime * 0.007)).r;
     float lace = pattern * 0.62 + pattern2 * 0.38;
-    float band = smoothstep(0.46, 0.94, shore.r + (lace - 0.5) * 0.40);
+    float band = smoothstep(0.48, 0.95, shore.r + (lace - 0.5) * 0.38);
     col = mix(col, uFoamColor.rgb, clamp(band, 0.0, 1.0) * uFoamAmount);
 
+    // Opaque open-harbour seawater with gentle feathering at very shallow shoreline edges
+    float alpha = mix(uAlpha, min(uAlpha, 0.72), smoothstep(0.78, 1.0, shallow));
+
     m.diffuse = col;
-    m.alpha = uAlpha;
+    m.alpha = alpha;
     return m;
   }
 `;
@@ -97,9 +123,17 @@ interface SeaMeshJson {
 }
 
 export interface HkWaterHandle {
-  setMode(mode: MeshMode): void;
+  syncSun(time: Cesium.JulianDate): void;
   setVisible(show: boolean): void;
+  getSunElevationDeg(): number;
   dispose(): void;
+}
+
+function setColorRgb(target: Cesium.Color, rgb: RgbTuple): void {
+  target.red = rgb.r;
+  target.green = rgb.g;
+  target.blue = rgb.b;
+  target.alpha = 1.0;
 }
 
 export async function addHkWater(viewer: Cesium.Viewer): Promise<HkWaterHandle | null> {
@@ -168,14 +202,14 @@ export async function addHkWater(viewer: Cesium.Viewer): Promise<HkWaterHandle |
       boundingSphere: Cesium.BoundingSphere.fromVertices(Array.from(positions)),
     });
 
-    const sunDirENU = new Cesium.Cartesian3(
-      Math.cos(Cesium.Math.toRadians(28)) * Math.cos(Cesium.Math.toRadians(300)),
-      Math.cos(Cesium.Math.toRadians(28)) * Math.sin(Cesium.Math.toRadians(300)),
-      Math.sin(Cesium.Math.toRadians(28)),
-    );
-    const enu = Cesium.Transforms.eastNorthUpToFixedFrame(Cesium.Cartesian3.fromDegrees(114.1675, 22.2905, 0));
-    const sunWorld = Cesium.Matrix4.multiplyByPointAsVector(enu, sunDirENU, new Cesium.Cartesian3());
-    Cesium.Cartesian3.normalize(sunWorld, sunWorld);
+    const uDeep = new Cesium.Color(0.034, 0.175, 0.295, 1.0);
+    const uShallow = new Cesium.Color(0.086, 0.365, 0.455, 1.0);
+    const uSkyHorizon = new Cesium.Color(0.70, 0.84, 0.96, 1.0);
+    const uSkyZenith = new Cesium.Color(0.20, 0.48, 0.82, 1.0);
+    const uSunColor = new Cesium.Color(1.0, 0.98, 0.92, 1.0);
+    const uFoamColor = new Cesium.Color(0.96, 0.98, 1.0, 1.0);
+    const lightWorld = new Cesium.Cartesian3(0, 0, 1);
+    const eyeSun = new Cesium.Cartesian3(0, 0, 1);
 
     const material = new Cesium.Material({
       translucent: true,
@@ -186,14 +220,16 @@ export async function addHkWater(viewer: Cesium.Viewer): Promise<HkWaterHandle |
           uShore: "./water/water-shore.png",
           uNormal: "./water/water-normal.png",
           uFoamTex: "./water/water-foam.png",
-          uDeep: new Cesium.Color(0.01, 0.032, 0.062, 1.0),
-          uShallow: new Cesium.Color(0.038, 0.135, 0.195, 1.0),
-          uSky: new Cesium.Color(0.045, 0.08, 0.125, 1.0),
-          uSunColor: new Cesium.Color(0.7, 0.88, 1.0, 1.0),
-          uFoamColor: new Cesium.Color(0.62, 0.88, 0.96, 1.0),
-          uSunDirEC: sunWorld,
-          uFoamAmount: 0.52,
-          uAlpha: 0.9,
+          uDeep,
+          uShallow,
+          uSkyHorizon,
+          uSkyZenith,
+          uSunColor,
+          uFoamColor,
+          uSunDirEC: eyeSun,
+          uSpecStrength: 1.0,
+          uFoamAmount: 0.4,
+          uAlpha: 0.91,
         },
         source: OCEAN_SOURCE,
       },
@@ -211,79 +247,80 @@ export async function addHkWater(viewer: Cesium.Viewer): Promise<HkWaterHandle |
     });
     viewer.scene.primitives.add(primitive);
 
-    const m3 = new Cesium.Matrix3();
-    const eyeSun = new Cesium.Cartesian3();
+    // Reusable scratch objects (zero per-frame allocations)
+    const rotScratch = new Cesium.Matrix3();
+    const viewRotScratch = new Cesium.Matrix3();
+    const sunInertialScratch = new Cesium.Cartesian3();
+    const moonInertialScratch = new Cesium.Cartesian3();
+    const sunWorldScratch = new Cesium.Cartesian3();
+    const moonWorldScratch = new Cesium.Cartesian3();
+    let lastSunElDeg = 0;
+
+    const syncSun = (time: Cesium.JulianDate) => {
+      const rot =
+        Cesium.Transforms.computeIcrfToFixedMatrix(time, rotScratch) ??
+        Cesium.Transforms.computeTemeToPseudoFixedMatrix(time, rotScratch);
+
+      Cesium.Simon1994PlanetaryPositions.computeSunPositionInEarthInertialFrame(time, sunInertialScratch);
+      Cesium.Matrix3.multiplyByVector(rot, sunInertialScratch, sunWorldScratch);
+      Cesium.Cartesian3.normalize(sunWorldScratch, sunWorldScratch);
+
+      Cesium.Simon1994PlanetaryPositions.computeMoonPositionInEarthInertialFrame(time, moonInertialScratch);
+      Cesium.Matrix3.multiplyByVector(rot, moonInertialScratch, moonWorldScratch);
+      Cesium.Cartesian3.normalize(moonWorldScratch, moonWorldScratch);
+
+      const sunSinEl = Cesium.Math.clamp(Cesium.Cartesian3.dot(sunWorldScratch, HK_UP_ECEF), -1, 1);
+      const moonSinEl = Cesium.Math.clamp(Cesium.Cartesian3.dot(moonWorldScratch, HK_UP_ECEF), -1, 1);
+      const sunElDeg = Cesium.Math.toDegrees(Math.asin(sunSinEl));
+      const moonElDeg = Cesium.Math.toDegrees(Math.asin(moonSinEl));
+      lastSunElDeg = sunElDeg;
+
+      const palette = computeOceanPalette(sunElDeg, moonElDeg);
+      setColorRgb(uDeep, palette.deep);
+      setColorRgb(uShallow, palette.shallow);
+      setColorRgb(uSkyHorizon, palette.skyHorizon);
+      setColorRgb(uSkyZenith, palette.skyZenith);
+      setColorRgb(uSunColor, palette.sunColor);
+      setColorRgb(uFoamColor, palette.foamColor);
+      material.uniforms.uSpecStrength = palette.specularStrength;
+      material.uniforms.uFoamAmount = palette.foamAmount;
+      material.uniforms.uAlpha = palette.alpha;
+
+      // Track the sun during day/twilight and smoothly switch specular direction to the moon at night
+      Cesium.Cartesian3.clone(palette.useMoonSpecular ? moonWorldScratch : sunWorldScratch, lightWorld);
+    };
+
+    syncSun(viewer.clock.currentTime);
+
+    let lastClockJulianDay = -1;
+    let lastClockSec = -1;
     const stopPreRender = viewer.scene.preRender.addEventListener(() => {
       if (!primitive.show) return;
       material.uniforms.uTime = performance.now() / 1000;
-      Cesium.Matrix4.getMatrix3(viewer.camera.viewMatrix, m3);
-      Cesium.Matrix3.multiplyByVector(m3, sunWorld, eyeSun);
+      const nowTime = viewer.clock.currentTime;
+      if (
+        nowTime.dayNumber !== lastClockJulianDay ||
+        Math.abs(nowTime.secondsOfDay - lastClockSec) >= 5
+      ) {
+        lastClockJulianDay = nowTime.dayNumber;
+        lastClockSec = nowTime.secondsOfDay;
+        syncSun(nowTime);
+      }
+      Cesium.Matrix4.getMatrix3(viewer.camera.viewMatrix, viewRotScratch);
+      Cesium.Matrix3.multiplyByVector(viewRotScratch, lightWorld, eyeSun);
       Cesium.Cartesian3.normalize(eyeSun, eyeSun);
-      material.uniforms.uSunDirEC = eyeSun;
     });
 
-    // Subtle luminous shoreline contour
-    const shoreDs = new Cesium.CustomDataSource("hk-shoreline-glow");
-    await viewer.dataSources.add(shoreDs);
-    try {
-      const sres = await fetch("./water/hk-water.geojson");
-      if (sres.ok) {
-        const gj = (await sres.json()) as GeoJSON.FeatureCollection;
-        for (const f of gj.features) {
-          const geom = f.geometry;
-          if (!geom) continue;
-          const polys =
-            geom.type === "Polygon"
-              ? [geom.coordinates as number[][][]]
-              : geom.type === "MultiPolygon"
-                ? (geom.coordinates as number[][][][])
-                : [];
-          for (const [, ...holes] of polys) {
-            for (const hole of holes) {
-              if (!hole || hole.length < 4) continue;
-              shoreDs.entities.add({
-                polyline: {
-                  positions: Cesium.Cartesian3.fromDegreesArray(
-                    hole.flatMap(([lon, lat]) => [lon!, lat!]),
-                  ),
-                  width: 1.8,
-                  clampToGround: true,
-                  material: new Cesium.PolylineGlowMaterialProperty({
-                    color: new Cesium.Color(0.22, 0.86, 1.0, 0.34),
-                    glowPower: 0.22,
-                  }),
-                },
-              });
-            }
-          }
-        }
-      }
-    } catch {
-      /* shoreline glow is decorative */
-    }
-
-    const setMode = (_mode: MeshMode) => {
-      // Clear, natural photorealistic daytime Victoria Harbour & HK coastal waters
-      material.uniforms.uDeep = new Cesium.Color(0.05, 0.22, 0.36, 1.0);
-      material.uniforms.uShallow = new Cesium.Color(0.11, 0.42, 0.52, 1.0);
-      material.uniforms.uSky = new Cesium.Color(0.46, 0.68, 0.88, 1.0);
-      material.uniforms.uSunColor = new Cesium.Color(1.0, 0.98, 0.92, 1.0);
-      material.uniforms.uFoamAmount = 0.42;
-      material.uniforms.uAlpha = 0.54;
-      shoreDs.show = false;
-    };
-
     return {
-      setMode,
+      syncSun,
       setVisible(show: boolean) {
         primitive.show = show;
-        shoreDs.show = false;
       },
+      getSunElevationDeg: () => lastSunElDeg,
       dispose() {
         stopPreRender();
         if (!viewer.isDestroyed()) {
           viewer.scene.primitives.remove(primitive);
-          void viewer.dataSources.remove(shoreDs, true);
         }
       },
     };

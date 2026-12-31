@@ -3,7 +3,6 @@
 //   - Full 2.5D MapLibre live layers (ferries, weather clouds/radar, Living Atlas, traffic roads, City Brain)
 //   - Lazy CesiumJS Photorealistic 3D Base (Terrain3D + Esri Imagery + LandsD Open3D HK F2 Mesh + Ocean + Real Sun)
 //   - Civic AI City Brain Spatial Reasoning Engine (live incident geocoding + 1.2km cross-layer fusion + decisions)
-//   - God's Eye View Tactical Telemetry HUD (60fps compass tape, pose/vitals strip, corner reticle)
 //   - 500m Neighbourhood Dossier + Geo-Fence Scan Rings + Pinnable 4-Cam PiP Wall
 
 import maplibregl from "maplibre-gl";
@@ -25,7 +24,6 @@ import { cameraFovPolygon, cameraOrientation } from "../core/cameraMeta.ts";
 import {
   createTwinStore,
   encodeTwinUrl,
-  zoomToAltitudeM,
   type CameraPose,
   type LayoutMode,
   type TwinStore,
@@ -50,7 +48,6 @@ import { createPresetsBar } from "./presets.ts";
 import { createTimeline } from "./timeline.ts";
 import { createPipWall } from "./pipwall.ts";
 import { createDossier, type DossierHandle } from "./dossier.ts";
-import { createGevHud } from "./gevhud.ts";
 import { createCityBrainDrawer } from "./citybrain.ts";
 import { createWalkthrough } from "./walkthrough.ts";
 import type { Camera } from "../map/cameras.ts";
@@ -250,7 +247,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   const dossierEl = h("div", { id: "v2Dossier", hidden: "" });
   const brainEl = h("div", { id: "v2CityBrain", hidden: "" });
   const noticeEl = h("div", { class: "v2-notice", hidden: "" });
-  mapWrap.append(cesiumWrap, presetsEl, timelineEl, pipEl, dossierEl, noticeEl);
+  mapWrap.append(cesiumWrap, presetsEl, pipEl, dossierEl, noticeEl);
 
   const showNotice = (msg: string) => {
     noticeEl.textContent = msg;
@@ -476,13 +473,6 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     }
   };
 
-  const gevHud = createGevHud({ mapWrap });
-  gevHud.setPose(store.get().camera);
-  gevHud.setVitals({
-    cameras: cameras.td.length + cameras.hko.length,
-    ferries: estimateHarbourFerries().length,
-  });
-
   const focusInsightSpatial = (ins: BrainInsight) => {
     deps.onDossierOpen?.();
     dossier.close();
@@ -564,7 +554,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   };
 
   deps.trafficCtrl.onUpdate((_fc, summary) => {
-    gevHud.setVitals({ roadSegments: summary.drawn, roadSlow: summary.slow });
+    void summary;
     recomputeCityBrain();
   });
 
@@ -673,7 +663,6 @@ export function mountV2(deps: V2MountDeps): V2Handle {
         store.get().camera,
         (pose) => {
           store.setCamera(pose);
-          gevHud.setPose(pose);
         },
         showNotice,
       );
@@ -792,9 +781,6 @@ export function mountV2(deps: V2MountDeps): V2Handle {
         onNearMe();
       } else if (actionId === "tryClouds") {
         void weatherCloudsCtrl.setVisible(!weatherCloudsCtrl.isVisible());
-      } else if (actionId === "tryHud") {
-        gevHud.setVisible(!gevHud.isVisible());
-        presets?.sync();
       }
     },
   });
@@ -817,16 +803,9 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       history.replaceState(null, "", encodeTwinUrl(store.get()));
     },
     onOpenGuide: () => walkthrough.open(0),
-    onToggleHud: () => gevHud.setVisible(!gevHud.isVisible()),
-    isHudOn: () => gevHud.isVisible(),
     onToggleBrain: () => toggleCityBrainPanel(),
     getBrainCount: () => brainDrawer.count(),
     isBrainOpen: () => brainDrawer.isOpen(),
-    onToggleOrbit: () => {
-      if (!cesiumHandle) return;
-      cesiumHandle.setOrbit(!cesiumHandle.isOrbiting());
-    },
-    isOrbitOn: () => Boolean(cesiumHandle?.isOrbiting()),
     onToggleClouds: () => {
       const next = !weatherCloudsCtrl.isVisible();
       void weatherCloudsCtrl.setVisible(next).then(() => {
@@ -857,7 +836,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     },
     isGlobalOn: () => livingAtlasCtrl.isVisible(),
     onNearMe,
-    getCanvas: () => (store.get().engine === "cesium" ? cesiumWrap.querySelector("canvas") : map.getCanvas()),
+    timelineEl,
   });
 
   const timeline = createTimeline({
@@ -891,7 +870,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     },
   });
 
-  // Keyboard shortcuts: `[` / `]` toggle Split/Cinema, `3` toggles Cesium 3D Base, `H` HUD, `B` City Brain, `O` 3D Orbit, `?` Walkthrough
+  // Keyboard shortcuts: `[` / `]` toggle Split/Cinema, `3` toggles Cesium 3D Base, `B` City Brain, `?` Walkthrough
   const LAYOUT_ORDER: LayoutMode[] = ["split", "cinema"];
   document.addEventListener("keydown", (e) => {
     const tag = (e.target as HTMLElement | null)?.tagName;
@@ -911,14 +890,8 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       const next = store.get().engine === "cesium" ? "maplibre" : "cesium";
       store.patch({ engine: next });
       void syncEngine(next).then(() => history.replaceState(null, "", encodeTwinUrl(store.get())));
-    } else if (e.key === "h" || e.key === "H") {
-      gevHud.setVisible(!gevHud.isVisible());
-      presets?.sync();
     } else if (e.key === "b" || e.key === "B") {
       toggleCityBrainPanel();
-    } else if ((e.key === "o" || e.key === "O") && cesiumHandle && store.get().engine === "cesium") {
-      cesiumHandle.setOrbit(!cesiumHandle.isOrbiting());
-      presets?.sync();
     } else if ((e.key === "c" || e.key === "C") && store.get().engine === "maplibre") {
       void weatherCloudsCtrl.setVisible(!weatherCloudsCtrl.isVisible());
     } else if ((e.key === "g" || e.key === "G") && store.get().engine === "maplibre") {
@@ -932,13 +905,6 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       lat: e.lngLat.lat,
       lon: e.lngLat.lng,
     });
-  });
-
-  map.on("move", () => {
-    if (store.get().engine !== "maplibre") return;
-    const c = map.getCenter();
-    const z = map.getZoom();
-    gevHud.setPose({ lat: c.lat, lon: c.lng, zoom: z, pitch: map.getPitch(), bearing: map.getBearing(), altitudeM: zoomToAltitudeM(z) });
   });
 
   map.on("moveend", () => {
@@ -1000,7 +966,6 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     openBrain: () => openCityBrainPanel(),
     focusIncident: (id: string) => openCityBrainPanel(id),
     openGuide: (slide = 0) => walkthrough.open(slide),
-    isHudOn: () => gevHud.isVisible(),
     refreshBrain: () => refreshLiveCityBrain(false),
     brainInsights: () => latestBrainInsights,
     brainTelemetry: () => latestBrainTelemetry,

@@ -28,8 +28,6 @@ export interface CesiumTwinHandle {
   flyToPose(pose: CameraPose, durationS?: number): void;
   getPose(): CameraPose;
   setClockOffsetMinutes(offsetMin: number): void;
-  setOrbit(on: boolean): void;
-  isOrbiting(): boolean;
   dispose(): void;
 }
 
@@ -169,7 +167,6 @@ export async function mountCesiumTwin(
 
   let clockOffsetMin = 0;
   let waterHandle: HkWaterHandle | null = null;
-  let orbitEnabled = false;
 
   // Subtle atmospheric colour grading for unlit LandsD F2 photogrammetry mesh so
   // midday remains pure untouched photogrammetry while sunset warms and night dims coherently.
@@ -294,11 +291,8 @@ export async function mountCesiumTwin(
     });
   };
 
-  // Lightweight optional auto-orbit + hard HK camera envelope enforcement
+  // Hard HK camera envelope enforcement before every rendered frame
   const stopPreRender = viewer.scene.preRender.addEventListener(() => {
-    if (orbitEnabled) {
-      viewer.camera.rotateRight(0.0018);
-    }
     enforceHkBounds();
   });
 
@@ -342,10 +336,6 @@ export async function mountCesiumTwin(
     flyToPose,
     getPose,
     setClockOffsetMinutes,
-    setOrbit: (on) => {
-      orbitEnabled = on;
-    },
-    isOrbiting: () => orbitEnabled,
     dispose() {
       stopPreRender();
       window.clearInterval(clockSyncTimer);

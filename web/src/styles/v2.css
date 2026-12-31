@@ -11,12 +11,10 @@ body[data-layout="cinema"] #ticker,
 body[data-layout="cinema"] .app-foot {
   display: none;
 }
-
 /* ---------- 3D Engine mode: hide dead 2D MapLibre controls while keeping LandsD credit ---------- */
 body[data-engine="cesium"] .maplibregl-control-container,
 body[data-engine="cesium"] .layer-control,
-body[data-engine="cesium"] .map-coords,
-body[data-engine="cesium"] .gev-vitals {
+body[data-engine="cesium"] .map-coords {
   display: none !important;
 }
 body[data-engine="cesium"] .landsd-badge {
@@ -214,16 +212,11 @@ body[data-engine="cesium"] .landsd-badge {
 
 /* ---------- 4D Time-Machine Scrubber ---------- */
 #v2Timeline {
-  position: absolute;
-  left: 50%;
-  bottom: 42px;
-  transform: translateX(-50%);
-  z-index: 12;
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 5px 11px;
-  width: min(490px, calc(100% - 370px));
+  padding: 3px 9px;
+  width: clamp(240px, 26vw, 420px);
   border-radius: var(--radius-pill);
   border: 1px solid var(--map-face-line);
   background: var(--map-face-bg);
@@ -568,50 +561,8 @@ body[data-engine="cesium"] .landsd-badge {
   background: #0b1220;
   color: #e6edf6;
 }
-
-/* ---------- God's Eye View Tactical Telemetry HUD & Target-Lock Card ---------- */
-#v2GevFrame {
-  position: absolute;
-  inset: 8px;
-  z-index: 10;
-  pointer-events: none;
-}
-#v2GevFrame[hidden],
-#v2GevCompass[hidden],
-#v2GevTelem[hidden],
 #v2CityBrain[hidden] {
   display: none;
-}
-
-/* ---------- Top-Center 60fps Tactical Heading Compass Tape ---------- */
-#v2GevCompass {
-  position: absolute;
-  top: 4px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 11;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 2px 10px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--map-face-line);
-  background: rgba(5, 8, 13, 0.72);
-  backdrop-filter: blur(8px);
-  pointer-events: none;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-}
-.gev-cmp-ticks {
-  color: var(--map-face-weak);
-  white-space: nowrap;
-}
-.gev-cmp-val {
-  color: var(--night-accent);
-  font-weight: 700;
-  padding-left: 6px;
-  border-left: 1px solid var(--map-face-line);
 }
 
 /* ---------- Civic AI City Brain Spatial Reasoning Panel (docked in side column, never over 3D map) ---------- */
@@ -747,80 +698,10 @@ body[data-engine="cesium"] .landsd-badge {
   font-size: 10.5px;
   color: var(--map-face-dim);
 }
-.gev-c {
-  position: absolute;
-  width: 18px;
-  height: 18px;
-  border-color: rgba(0, 207, 225, 0.48);
-  border-style: solid;
-  border-width: 0;
-  filter: drop-shadow(0 0 4px rgba(0, 207, 225, 0.4));
-}
-.gev-tl { top: 0; left: 0; border-top-width: 1.5px; border-left-width: 1.5px; }
-.gev-tr { top: 0; right: 0; border-top-width: 1.5px; border-right-width: 1.5px; }
-.gev-bl { bottom: 0; left: 0; border-bottom-width: 1.5px; border-left-width: 1.5px; }
-.gev-br { bottom: 0; right: 0; border-bottom-width: 1.5px; border-right-width: 1.5px; }
-
-#v2GevTelem {
-  position: absolute;
-  left: 10px;
-  bottom: 92px;
-  z-index: 11;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 6px 10px;
-  border-radius: 9px;
-  border: 1px solid var(--map-face-line);
-  background: var(--map-face-bg);
-  backdrop-filter: var(--glass);
-  pointer-events: auto;
-  max-width: min(390px, calc(100% - 24px));
-}
-body[data-engine="cesium"] #v2GevTelem {
-  bottom: 12px;
-  left: 12px;
-}
-.gev-pose {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  color: var(--map-face-dim);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.gev-vitals {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--map-face);
-}
-.gev-v-chip {
-  color: var(--map-face-dim);
-  white-space: nowrap;
-}
-.gev-v-slow {
-  color: #ff5d6c;
-  font-weight: 600;
-}
-
-@media (max-width: 1180px) {
-  body[data-layout="split"] #v2Timeline {
-    bottom: 78px;
-    width: min(460px, calc(100% - 24px));
-  }
-}
 
 @media (max-width: 880px) {
-  #v2GevTelem {
-    display: none;
-  }
   #v2Timeline {
-    width: calc(100% - 20px);
-    bottom: 44px;
+    display: none;
   }
   #v2PipWall {
     display: none;

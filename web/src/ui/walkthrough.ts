@@ -107,10 +107,10 @@ export const WALKTHROUGH_SLIDES: WalkthroughSlide[] = [
   {
     id: "weather",
     kicker: { tc: "06 / 08 · 氣象與全球態勢", en: "06 / 08 · WEATHER & GLOBAL" },
-    title: { tc: "3D 實時鏡頭牆 · 颱風衛星雲圖與全球災害態勢", en: "3D CCTV Wall · Typhoon IR Clouds & Global Feeds" },
+    title: { tc: "實時鏡頭牆 · 颱風衛星雲圖與全球災害態勢", en: "Live CCTV Wall · Typhoon IR Clouds & Global Feeds" },
     summary: {
-      tc: "隨時在 3D 實景投射附近運輸署及天文台實時鏡頭畫面，並疊加 NASA Himawari-9 紅外線衛星雲圖、RainViewer 降雨雷達及 Esri Living Atlas 全球地震與熱帶氣旋。",
-      en: "Project live TD/HKO CCTV billboards into 3D space, and overlay NASA Himawari-9 IR typhoon clouds, RainViewer live radar, and Esri Living Atlas global earthquakes, cyclones & wildfires.",
+      tc: "在 2.5D 地圖疊加 NASA Himawari-9 紅外線衛星雲圖、RainViewer 降雨雷達及 Esri Living Atlas 全球地震與熱帶氣旋，並可釘選運輸署及天文台實時鏡頭至畫面牆。",
+      en: "Overlay NASA Himawari-9 IR typhoon clouds, RainViewer live radar, and Esri Living Atlas global earthquakes, cyclones & wildfires on the 2.5D map, and pin live TD/HKO CCTV to the PiP wall.",
     },
     bullets: [
       { tc: "按「雲圖/雷達」(快捷鍵 C) 在 2.5D 地圖檢視南海颱風雲系與實時雨帶", en: "Toggle 'Clouds/Radar' (key C) on the 2.5D map for South China Sea satellite IR clouds & live rain radar" },

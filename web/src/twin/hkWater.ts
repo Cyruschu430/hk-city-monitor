@@ -1,21 +1,26 @@
-// hkWater.ts — Animated Photorealistic Hong Kong Ocean Water Shader for CesiumJS 3D Base.
+// hkWater.ts — Photorealistic Dynamic Ocean Wave Shader for CesiumJS 3D Base.
 //
 // Features:
-//   - Pre-triangulated territory-wide HK sea mesh (`113.8°E..114.6°E, 22.05°N..22.65°N`, 3,456 tris)
+//   - Single pre-triangulated territory-wide HK sea layer (`113.8°E..114.6°E, 22.05°N..22.65°N`, 3,456 tris)
+//     seated cleanly above LandsD F2 static harbour water (~2.0-2.3 m) and below coastal seawalls/promenades (>=4.0 m)
 //   - Real-time astronomical Sun & Moon directions derived directly from `viewer.clock.currentTime`
 //     (100% consistent with Cesium `scene.sun`, `SunLight`, and 4D time-machine scrubbing)
-//   - Multi-octave animated wave normal perturbation with distance anti-aliasing
+//   - World-locked East/North tangent frame so waves roll along real compass bearings without spinning
+//   - Domain-warped 6-layer dynamic trochoidal/Stokes rolling swells + harbour chop (zero grid/waffle tiling)
+//     combined with distance-filtered multi-octave capillary normal-map ripples & tangent-space parallax relief
+//   - Translucent sunlit wave-crest subsurface scattering + trough absorption (zero glow at night)
 //   - Physical Schlick Fresnel sky dome reflection (horizon -> zenith gradient + solar sky aureole)
-//   - GGX microfacet specular + sun/moon glint sparkle path
-//   - Shoreline depth-feathered coastal blending & ambient-lit lace foam (`water-shore.png`, `water-foam.png`)
+//   - GGX microfacet specular + sun/moon glint sparkle path (strictly clamped against night blowout)
+//   - Dynamic open-ocean crest whitecaps + animated surging shoreline surf (`water-shore.png`, `water-foam.png`)
 //   - Zero per-frame heap allocations & zero extra DataSource entities
 
 import * as Cesium from "cesium";
 import { computeOceanPalette, type RgbTuple } from "./hkSun.ts";
 
-// Align with Terrain3D harbour sea level (~0.5 m MSL quantization) + 0.55 m clearance
-// so depth-tested water ripples render across Victoria Harbour while coastal land (>=3 m) stays dry.
-const HEIGHT = 1.05;
+// Seated ~0.8 m above LandsD F2 static Victoria Harbour sea surface (~2.0-2.3 m) so this single
+// dynamic ocean layer covers all harbour & coastal waters cleanly while seawalls, piers, and
+// waterfront promenades (>=4.0 m) stay crisp and dry.
+const HEIGHT = 3.25;
 const HK_HARBOUR_POS = Cesium.Cartesian3.fromDegrees(114.1675, 22.2905, 0);
 const HK_UP_ECEF = Cesium.Cartesian3.normalize(HK_HARBOUR_POS, new Cesium.Cartesian3());
 
@@ -33,10 +38,24 @@ const OCEAN_SOURCE = `
   uniform vec3 uSunDirEC;
   uniform float uSpecStrength;
   uniform float uFoamAmount;
+  uniform float uWhitecapAmount;
+  uniform float uDayFactor;
   uniform float uAlpha;
 
   float hash(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+  }
+
+  // Evaluate a 2nd-order Stokes / trochoidal rolling ocean wave (peaked crest, broad trough).
+  // Returns vec3(height, dHeight/dx, dHeight/dy) in metric world coordinates.
+  vec3 stokesWave(vec2 posM, vec2 dir, float wavelength, float amp, float speed, float time) {
+    float k = 6.2831853 / wavelength;
+    float ph = dot(dir, posM) * k - time * speed * k;
+    float s = sin(ph);
+    float c = cos(ph);
+    float h = amp * (s + 0.24 * (2.0 * s * s - 1.0));
+    float dh = amp * k * c * (1.0 + 0.96 * s);
+    return vec3(h, dir.x * dh, dir.y * dh);
   }
 
   czm_material czm_getMaterial(czm_materialInput materialInput) {
@@ -47,44 +66,100 @@ const OCEAN_SOURCE = `
     float camDist = length(toEye);
     vec3 V = toEye / max(camDist, 1.0);
 
-    // Distance-attenuated 3-octave wave normals: macro harbour swell + medium chop + fine close ripples
-    float nearDetail = 1.0 - smoothstep(1000.0, 9000.0, camDist);
-    vec2 uv1 = st * 680.0 + vec2(uTime * 0.011, uTime * 0.007);
-    vec2 uv2 = st * 155.0 - vec2(uTime * 0.0045, -uTime * 0.0075);
-    vec2 uv3 = st * 34.0 + vec2(-uTime * 0.0018, uTime * 0.0026);
-    vec2 s1 = texture(uNormal, uv1).xy * 2.0 - 1.0;
-    vec2 s2 = texture(uNormal, uv2).xy * 2.0 - 1.0;
-    vec2 s3 = texture(uNormal, uv3).xy * 2.0 - 1.0;
-    vec2 slope = (s1 * (0.42 * nearDetail + 0.10) + s2 * 0.42 + s3 * 0.34) * 0.82;
+    // World-locked local East (T) and North (B) tangent frame aligned with +st.x / +st.y
+    // so rolling swells travel on true geographic bearings and never spin with camera yaw.
+    vec3 northPoleEC = normalize(czm_normal * vec3(0.0, 0.0, 1.0));
+    vec3 T = normalize(cross(northPoleEC, N0));
+    vec3 B = normalize(cross(N0, T));
 
-    vec3 helper = abs(N0.z) > 0.95 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0);
-    vec3 T = normalize(cross(N0, helper));
-    vec3 B = cross(N0, T);
-    vec3 N = normalize(N0 + T * slope.x + B * slope.y);
+    // Sea mesh spans 0.80° lon (~82,360 m) x 0.60° lat (~66,570 m) at 22.3°N
+    vec2 posM = st * vec2(82360.0, 66570.0);
 
-    // Depth-tinted refracted ocean body (deep Victoria Harbour vs coastal shallows)
+    // Smooth perspective LOD weights: zero far-view waffle tiling, full multi-layer waves up close
+    float farSwellFade = 1.0 - smoothstep(2800.0, 9500.0, camDist);
+    float midFade = 1.0 - smoothstep(1400.0, 5200.0, camDist);
+    float chopFade = 1.0 - smoothstep(550.0, 2600.0, camDist);
+    float fineFade = 1.0 - smoothstep(220.0, 1300.0, camDist);
+
+    // Coastal sheltering dampens tall open-sea swells in shallow piers/inlets
     vec4 shore = texture(uShore, st);
     float shallow = shore.g;
-    vec3 body = mix(uDeep.rgb, uShallow.rgb, shallow * 0.88);
+    float openWater = mix(1.0, 0.45, smoothstep(0.35, 0.92, shallow));
 
-    // Physical Schlick Fresnel + horizon-to-zenith sky reflection aligned to true local vertical (N0)
-    float NoV = clamp(dot(N, V), 0.0, 1.0);
-    float F0 = 0.025;
-    float F = F0 + (0.975 - F0) * pow(1.0 - NoV, 4.5);
-    vec3 R = reflect(-V, N);
-    float reflElev = clamp(dot(R, N0), 0.0, 1.0);
-    vec3 skyRefl = mix(uSkyHorizon.rgb, uSkyZenith.rgb, pow(reflElev, 0.55));
+    // Macro organic domain warp (breaks periodic stripe/grid patterns into wind-curved wave trains
+    // and produces natural aerial wind-slick patches across Victoria Harbour at overview distance)
+    vec2 warp1 = texture(uNormal, posM / 1450.0 + vec2(-uTime * 0.0022, uTime * 0.0014)).xy * 2.0 - 1.0;
+    vec2 warp2 = texture(uNormal, posM / 480.0 + vec2(uTime * 0.0045, -uTime * 0.0032)).xy * 2.0 - 1.0;
+    vec2 wavePos = posM + warp1 * 26.0 + warp2 * 9.0;
 
-    // Real astronomical Sun / Moon reflection aureole & GGX microfacet specular glint
+    // 6-layer wind-fan directional rolling swells & harbour chop (non-orthogonal, incommensurate wavelengths)
+    vec3 w1 = stokesWave(wavePos, vec2(-0.940,  0.342), 142.0, 0.42 * openWater, 9.8, uTime) * (0.18 + 0.82 * farSwellFade);
+    vec3 w2 = stokesWave(wavePos, vec2(-0.766,  0.643),  83.0, 0.28 * openWater, 7.6, uTime) * farSwellFade;
+    vec3 w3 = stokesWave(wavePos, vec2(-0.980, -0.199),  47.0, 0.19 * openWater, 5.9, uTime) * midFade;
+    vec3 w4 = stokesWave(wavePos, vec2(-0.530, -0.848),  24.0, 0.115,            4.3, uTime) * midFade;
+    vec3 w5 = stokesWave(wavePos, vec2(-0.839,  0.545),  12.5, 0.070,            3.1, uTime) * chopFade;
+    vec3 w6 = stokesWave(wavePos, vec2( 0.454, -0.891),   6.2, 0.036,            2.2, uTime) * fineFade;
+
+    float waveH = w1.x + w2.x + w3.x + w4.x + w5.x + w6.x;
+    vec2 waveGrad = w1.yz + w2.yz + w3.yz + w4.yz + w5.yz + w6.yz;
+
+    // Subtle tangent-space wave parallax so rolling crests read with genuine 3D relief
+    vec2 viewTB = vec2(dot(V, T), dot(V, B));
+    float viewUp = max(dot(V, N0), 0.24);
+    vec2 parallaxM = posM - (viewTB / viewUp) * clamp(waveH * 0.9, -1.5, 1.5) * (0.20 + 0.80 * chopFade);
+
+    // Distance-filtered capillary normal-map ripples + organic macro harbour wind-slicks
+    vec2 uvCap1 = parallaxM / 46.0 + vec2(-uTime * 0.044, uTime * 0.024);
+    vec2 uvCap2 = parallaxM / 15.5 + vec2(uTime * 0.056, -uTime * 0.038);
+    vec2 uvBroad = parallaxM / 260.0 + vec2(-uTime * 0.012, uTime * 0.009);
+    vec2 nCap1 = texture(uNormal, uvCap1).xy * 2.0 - 1.0;
+    vec2 nCap2 = texture(uNormal, uvCap2).xy * 2.0 - 1.0;
+    vec2 nBroad = texture(uNormal, uvBroad).xy * 2.0 - 1.0;
+
+    vec2 capSlope =
+      nCap2 * (0.26 * fineFade) +
+      nCap1 * (0.24 * chopFade + 0.06 * midFade) +
+      nBroad * (0.11 * (0.35 + 0.65 * farSwellFade)) +
+      warp2 * 0.045;
+
+    // Combine analytic wave slopes with capillary ripple slopes
+    vec2 totalSlope = clamp(waveGrad * 1.45 + capSlope, vec2(-0.82), vec2(0.82));
+    vec3 N = normalize(N0 - T * totalSlope.x - B * totalSlope.y);
+
+    // Real astronomical Sun / Moon direction
     vec3 L = normalize(uSunDirEC);
     float sunAbove = smoothstep(-0.04, 0.08, dot(N0, L));
-    float aureole = pow(clamp(dot(R, L), 0.0, 1.0), 8.0) * 0.55 * sunAbove * uSpecStrength;
+
+    // Depth-tinted HK marine body with organic wind-patch variation, trough darkening & sunlit crest SSS
+    float windPatch = 0.94 + 0.12 * clamp(warp1.x * 0.5 + 0.5, 0.0, 1.0);
+    float waveNorm = clamp(waveH * 0.72 + 0.5, 0.0, 1.0);
+    vec3 body = mix(uDeep.rgb, uShallow.rgb, shallow * 0.82) * windPatch;
+    body *= mix(0.85, 1.13, waveNorm);
+
+    // Subsurface emerald-turquoise glow through sunlit wave crests (zero at night)
+    float crestPeak = smoothstep(0.16, 0.78, waveH);
+    float backScatter = pow(clamp(dot(V, -L), 0.0, 1.0), 3.0);
+    float sssMask = crestPeak * (0.28 + 0.72 * backScatter) * sunAbove * uDayFactor;
+    vec3 sssTint = mix(uShallow.rgb, vec3(0.06, 0.42, 0.44), 0.50);
+    body += sssTint * sssMask * 0.32;
+
+    // Physical Schlick Fresnel (water IOR 1.333 -> F0 = 0.0204) + sky dome reflection
+    float NoV = clamp(dot(N, V), 0.0, 1.0);
+    float F0 = 0.0204;
+    float F = F0 + 0.9796 * pow(1.0 - NoV, 5.0);
+    vec3 R = reflect(-V, N);
+    float reflElev = clamp(dot(R, N0), 0.02, 1.0);
+    vec3 skyRefl = mix(uSkyHorizon.rgb, uSkyZenith.rgb, pow(reflElev, 0.58));
+
+    // Solar / lunar sky aureole along reflection vector
+    float aureole = pow(clamp(dot(R, L), 0.0, 1.0), 9.0) * 0.46 * sunAbove * uSpecStrength;
     skyRefl += uSunColor.rgb * aureole;
 
+    // GGX microfacet specular (crisp wave-crest sun path, strictly clamped at night)
     vec3 H = normalize(L + V);
     float NoL = clamp(dot(N, L), 0.0, 1.0);
     float NoH = clamp(dot(N, H), 0.0, 1.0);
-    float a = 0.072;
+    float a = mix(0.052, 0.115, 1.0 - chopFade);
     float a2 = a * a;
     float dd = NoH * NoH * (a2 - 1.0) + 1.0;
     float D = a2 / (3.14159265 * dd * dd);
@@ -92,23 +167,34 @@ const OCEAN_SOURCE = `
     float Fs = F0 + (1.0 - F0) * pow(1.0 - VoH, 5.0);
     float spec = D * Fs * NoL * sunAbove * uSpecStrength;
 
-    // Fine sunlight sparkle glints along the sun reflection path
-    vec2 cell = floor(st * 4200.0 + vec2(uTime * 0.24, -uTime * 0.17));
+    // Fine sunlight sparkle glints dancing along steep wave facets (daytime only)
+    vec2 cell = floor(parallaxM / 10.5 + vec2(-uTime * 0.36, uTime * 0.22));
     float g = hash(cell);
-    float glint = max(0.0, step(0.990, g) * (0.4 + 0.6 * sin(uTime * 2.2 + g * 61.0)));
-    spec += glint * smoothstep(0.22, 0.85, min(1.0, spec * 6.0)) * 0.78 * nearDetail * uSpecStrength;
+    float glint = max(0.0, step(0.989, g) * (0.35 + 0.65 * sin(uTime * 2.6 + g * 61.0)));
+    spec += glint * smoothstep(0.22, 0.88, min(1.0, spec * 5.0)) * 0.68 * chopFade * uSpecStrength * uDayFactor;
 
-    vec3 col = mix(body, skyRefl, clamp(F * 0.94 + 0.06, 0.0, 0.96)) + uSunColor.rgb * min(spec, 7.5) * 0.105;
+    float maxSpec = mix(1.2, 6.8, uDayFactor);
+    vec3 col = mix(body, skyRefl, clamp(F * 0.88 + 0.04, 0.0, 0.90)) + uSunColor.rgb * min(spec, maxSpec) * 0.10;
 
-    // Natural ambient-lit shoreline wave foam
-    float pattern = texture(uFoamTex, st * 1500.0 + vec2(uTime * 0.018, -uTime * 0.012)).r;
-    float pattern2 = texture(uFoamTex, st * 480.0 - vec2(uTime * 0.009, uTime * 0.007)).r;
-    float lace = pattern * 0.62 + pattern2 * 0.38;
-    float band = smoothstep(0.48, 0.95, shore.r + (lace - 0.5) * 0.38);
-    col = mix(col, uFoamColor.rgb, clamp(band, 0.0, 1.0) * uFoamAmount);
+    // Lacy wind-blown foam texture sampled in metric world space
+    float foamHi = texture(uFoamTex, parallaxM / 26.0 + vec2(-uTime * 0.046, uTime * 0.022)).r;
+    float foamLo = texture(uFoamTex, parallaxM / 88.0 + vec2(uTime * 0.017, -uTime * 0.014)).r;
+    float foamLace = foamHi * 0.62 + foamLo * 0.38;
 
-    // Opaque open-harbour seawater with gentle feathering at very shallow shoreline edges
-    float alpha = mix(uAlpha, min(uAlpha, 0.72), smoothstep(0.78, 1.0, shallow));
+    // 1) Dynamic open-ocean whitecaps on steep breaking wave crests (lit by uFoamColor -> dark at night)
+    float steepness = length(waveGrad);
+    float crestEnergy = waveH * 0.92 + steepness * 1.55;
+    float whitecapRaw = smoothstep(0.38, 0.88, crestEnergy + (foamLace - 0.46) * 0.54);
+    float whitecap = whitecapRaw * (0.45 + 0.55 * foamHi) * openWater * (0.16 + 0.84 * midFade) * uWhitecapAmount;
+    col = mix(col, uFoamColor.rgb, clamp(whitecap, 0.0, 0.72));
+
+    // 2) Animated surging shoreline wave surf along Hong Kong coasts & breakwaters
+    float shoreSurge = 0.5 + 0.5 * sin(shore.r * 24.0 - uTime * 2.0 + waveH * 2.2);
+    float shoreBand = smoothstep(0.46, 0.94, shore.r + (foamLace - 0.48) * 0.36 + (shoreSurge - 0.5) * 0.16 * shore.r);
+    col = mix(col, uFoamColor.rgb, clamp(shoreBand, 0.0, 1.0) * uFoamAmount);
+
+    // Rich opaque harbour seawater with gentle coastal edge blending
+    float alpha = mix(uAlpha, min(uAlpha, 0.82), smoothstep(0.80, 1.0, shallow));
 
     m.diffuse = col;
     m.alpha = alpha;
@@ -202,12 +288,12 @@ export async function addHkWater(viewer: Cesium.Viewer): Promise<HkWaterHandle |
       boundingSphere: Cesium.BoundingSphere.fromVertices(Array.from(positions)),
     });
 
-    const uDeep = new Cesium.Color(0.034, 0.175, 0.295, 1.0);
-    const uShallow = new Cesium.Color(0.086, 0.365, 0.455, 1.0);
-    const uSkyHorizon = new Cesium.Color(0.70, 0.84, 0.96, 1.0);
-    const uSkyZenith = new Cesium.Color(0.20, 0.48, 0.82, 1.0);
+    const uDeep = new Cesium.Color(0.034, 0.172, 0.228, 1.0);
+    const uShallow = new Cesium.Color(0.075, 0.315, 0.355, 1.0);
+    const uSkyHorizon = new Cesium.Color(0.68, 0.80, 0.89, 1.0);
+    const uSkyZenith = new Cesium.Color(0.18, 0.42, 0.66, 1.0);
     const uSunColor = new Cesium.Color(1.0, 0.98, 0.92, 1.0);
-    const uFoamColor = new Cesium.Color(0.96, 0.98, 1.0, 1.0);
+    const uFoamColor = new Cesium.Color(0.94, 0.97, 0.99, 1.0);
     const lightWorld = new Cesium.Cartesian3(0, 0, 1);
     const eyeSun = new Cesium.Cartesian3(0, 0, 1);
 
@@ -228,8 +314,10 @@ export async function addHkWater(viewer: Cesium.Viewer): Promise<HkWaterHandle |
           uFoamColor,
           uSunDirEC: eyeSun,
           uSpecStrength: 1.0,
-          uFoamAmount: 0.4,
-          uAlpha: 0.91,
+          uFoamAmount: 0.42,
+          uWhitecapAmount: 0.55,
+          uDayFactor: 1.0,
+          uAlpha: 0.96,
         },
         source: OCEAN_SOURCE,
       },
@@ -284,6 +372,8 @@ export async function addHkWater(viewer: Cesium.Viewer): Promise<HkWaterHandle |
       setColorRgb(uFoamColor, palette.foamColor);
       material.uniforms.uSpecStrength = palette.specularStrength;
       material.uniforms.uFoamAmount = palette.foamAmount;
+      material.uniforms.uWhitecapAmount = palette.whitecapAmount;
+      material.uniforms.uDayFactor = palette.dayFactor;
       material.uniforms.uAlpha = palette.alpha;
 
       // Track the sun during day/twilight and smoothly switch specular direction to the moon at night

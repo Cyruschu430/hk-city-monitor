@@ -4,8 +4,6 @@
 
 export type EngineMode = "maplibre" | "cesium";
 export type LayoutMode = "split" | "cinema";
-/** 3D Tiles LOD mode: auto (F1 overview -> F2 textured mesh close-zoom), f1 (overview massing), f2 (textured mesh). */
-export type MeshMode = "auto" | "f1" | "f2";
 export type ScopeKind = "hk" | "district" | "route";
 export type AssetKind = "aircraft" | "ferry" | "train" | "bus";
 export type ChaseCamMode = "orbit" | "tail" | "top";
@@ -85,7 +83,6 @@ export interface TwinAtmosphere {
 export interface TwinState {
   engine: EngineMode;
   layout: LayoutMode;
-  meshMode: MeshMode;
   camera: CameraPose;
   time: TimeCursor;
   scope: ScopeState;
@@ -115,22 +112,10 @@ export function altitudeMToZoom(altitudeM: number): number {
   return Math.max(8, Math.min(18, Math.round(z * 100) / 100));
 }
 
-export const F2_ENTER_ALT_M = 900;
-export const F2_EXIT_ALT_M = 1150;
-
-/** Determine active 3D tileset tier (F1 high-transparency overview vs F2 close-zoom detail) with hysteresis. */
-export function resolve3dLodTier(mode: MeshMode, altitudeM: number, prevTier: "f1" | "f2" = "f1"): "f1" | "f2" {
-  if (mode === "f1") return "f1";
-  if (mode === "f2") return "f2";
-  if (prevTier === "f2") return altitudeM >= F2_EXIT_ALT_M ? "f1" : "f2";
-  return altitudeM <= F2_ENTER_ALT_M ? "f2" : "f1";
-}
-
 export function readInitialTwinState(search = typeof location !== "undefined" ? location.search : ""): TwinState {
   const p = new URLSearchParams(search);
   const view = p.get("view");
   const layoutParam = p.get("layout");
-  const mesh = p.get("mesh");
   const lat = parseFloat(p.get("lat") ?? "");
   const lon = parseFloat(p.get("lon") ?? "");
   const zoom = parseFloat(p.get("z") ?? "");
@@ -178,7 +163,6 @@ export function readInitialTwinState(search = typeof location !== "undefined" ? 
         : view === "3d"
           ? "cinema"
           : "split",
-    meshMode: mesh === "f1" || mesh === "f2" ? mesh : "auto",
     camera,
     time: { mode: "live", offsetMin: 0 },
     scope: { kind: scopeKind, district: savedDistrict, route: savedRoute, routeLabel: savedRouteLabel },
@@ -199,8 +183,7 @@ export function encodeTwinUrl(state: TwinState, baseHref = location.href): strin
   else url.searchParams.delete("view");
   if (state.layout !== "split") url.searchParams.set("layout", state.layout);
   else url.searchParams.delete("layout");
-  if (state.meshMode !== "auto") url.searchParams.set("mesh", state.meshMode);
-  else url.searchParams.delete("mesh");
+  url.searchParams.delete("mesh");
   url.searchParams.set("lat", state.camera.lat.toFixed(5));
   url.searchParams.set("lon", state.camera.lon.toFixed(5));
   url.searchParams.set("z", state.camera.zoom.toFixed(2));

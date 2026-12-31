@@ -1,4 +1,4 @@
-// viewpoints.ts — Curated iconic 3D camera viewpoints for Hong Kong (calibrated for both MapLibre 3D & CesiumJS 3dsd).
+// viewpoints.ts — Curated iconic 3D camera viewpoints for Hong Kong (calibrated for MapLibre 2.5D & CesiumJS Open3D HK F2).
 import type { CameraPose } from "../core/twinStore.ts";
 
 export interface Viewpoint {

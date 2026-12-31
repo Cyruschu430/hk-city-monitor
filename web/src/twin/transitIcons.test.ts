@@ -1,5 +1,5 @@
 // transitIcons.test.ts — Offline unit tests for 2D bus/MTR monitor icon metadata,
-// glowing/flashing incident pulse kinematics, and photorealistic 3D default state.
+// glowing/flashing incident pulse kinematics, HK 3D camera bounds, and solar/ocean lighting.
 import assert from "node:assert/strict";
 import {
   busOperatorStyle,
@@ -8,10 +8,19 @@ import {
   parseBusTitle,
   parseMtrLineCode,
 } from "./transitIcons.ts";
-import { encodeTwinUrl, readInitialTwinState, resolve3dLodTier } from "../core/twinStore.ts";
+import { encodeTwinUrl, readInitialTwinState } from "../core/twinStore.ts";
 import { VIEWPOINTS } from "../data/viewpoints.ts";
 import { targetPanelIdsForInsight } from "../lib/spatialBrain.ts";
 import { computeOceanPalette, computeSceneSolarLighting, computeSolarAngles } from "./hkSun.ts";
+import {
+  HK_3D_CAMERA_BOUNDS,
+  HK_3D_MAX_FLY_RANGE_M,
+  HK_3D_MAX_ZOOM_M,
+  HK_3D_MIN_ZOOM_M,
+  HK_CORE_BOUNDS,
+  clampHkCameraPosition,
+  clampHkTargetPose,
+} from "./hkBounds.ts";
 
 // 1) Bus operator livery & title parsing (KMB / CTB / LWB)
 assert.equal(busOperatorStyle("KMB").bg, "#dc2626");
@@ -38,29 +47,41 @@ assert.ok(sQuarter.corePixelSize > s0.corePixelSize, "core point should flash la
 assert.ok(sFocused.haloScale > sQuarter.haloScale, "focused incident should glow larger");
 assert.ok(s0.rippleRadiusRatio >= 0.25 && s0.rippleRadiusRatio <= 1.1);
 
-// 4) 3D Twin defaults to auto (F1 overview -> F2 detail on close zoom)
+// 4) 3D Twin URL state: F2-only (legacy ?mesh= params ignored & stripped on encode)
 const defState = readInitialTwinState("?view=3d");
 assert.equal(defState.engine, "cesium");
-assert.equal(defState.meshMode, "auto", "3D environment must default to auto F1/F2 LOD");
-assert.ok(!encodeTwinUrl(defState, "https://example.com/").includes("mesh="));
+assert.ok(!encodeTwinUrl(defState, "https://example.com/?view=3d&mesh=f1").includes("mesh="));
 
-const f2State = readInitialTwinState("?view=3d&mesh=f2");
-assert.equal(f2State.meshMode, "f2");
-assert.ok(encodeTwinUrl(f2State, "https://example.com/").includes("mesh=f2"));
+// 5) Hong Kong 3D camera bounds clamping (no panning/zooming out to wider South China)
+assert.ok(HK_3D_MAX_ZOOM_M <= 35_000, "3D max zoom must prevent zooming out to wider South China");
+const inside = clampHkCameraPosition(22.2905, 114.1675, 2200);
+assert.equal(inside.clamped, false);
+const tooFarNorth = clampHkCameraPosition(23.2, 114.17, 1500);
+assert.equal(tooFarNorth.clamped, true);
+assert.equal(tooFarNorth.latDeg, HK_3D_CAMERA_BOUNDS.maxLat);
+const tooFarWest = clampHkCameraPosition(22.29, 113.1, 1500);
+assert.equal(tooFarWest.clamped, true);
+assert.equal(tooFarWest.lonDeg, HK_3D_CAMERA_BOUNDS.minLon);
+const tooHigh = clampHkCameraPosition(22.29, 114.17, 500_000);
+assert.equal(tooHigh.clamped, true);
+assert.equal(tooHigh.heightM, HK_3D_MAX_ZOOM_M);
+const tooLow = clampHkCameraPosition(22.29, 114.17, 5);
+assert.equal(tooLow.clamped, true);
+assert.equal(tooLow.heightM, HK_3D_MIN_ZOOM_M);
 
-const f1State = readInitialTwinState("?view=3d&mesh=f1");
-assert.equal(f1State.meshMode, "f1");
-assert.ok(encodeTwinUrl(f1State, "https://example.com/").includes("mesh=f1"));
+// All built-in viewpoints must stay strictly inside core HK bounds & fly range
+for (const vp of VIEWPOINTS) {
+  const clamped = clampHkTargetPose(vp.pose);
+  assert.equal(clamped.lat, vp.pose.lat, `viewpoint ${vp.id} lat must be inside HK core bounds`);
+  assert.equal(clamped.lon, vp.pose.lon, `viewpoint ${vp.id} lon must be inside HK core bounds`);
+  assert.equal(clamped.altitudeM, vp.pose.altitudeM, `viewpoint ${vp.id} altitude must be within fly range`);
+}
+const outsidePose = clampHkTargetPose({ lat: 35.68, lon: 139.76, zoom: 6, pitch: 50, bearing: 0, altitudeM: 900_000 });
+assert.equal(outsidePose.lat, HK_CORE_BOUNDS.maxLat);
+assert.equal(outsidePose.lon, HK_CORE_BOUNDS.maxLon);
+assert.equal(outsidePose.altitudeM, HK_3D_MAX_FLY_RANGE_M);
 
-// LOD hysteresis: enter F2 at <900m, exit F2 at >1150m
-assert.equal(resolve3dLodTier("auto", 2000, "f1"), "f1");
-assert.equal(resolve3dLodTier("auto", 800, "f1"), "f2");
-assert.equal(resolve3dLodTier("auto", 1000, "f2"), "f2", "hysteresis should keep f2 between 900m and 1150m");
-assert.equal(resolve3dLodTier("auto", 1200, "f2"), "f1");
-assert.equal(resolve3dLodTier("f1", 200, "f2"), "f1", "explicit f1 mode stays locked");
-assert.equal(resolve3dLodTier("f2", 5000, "f1"), "f2", "explicit f2 mode stays locked");
-
-// 5) City Brain insight -> info panel sync targets (including derived layers D1/D3/D4)
+// 6) City Brain insight -> info panel sync targets (including derived layers D1/D3/D4)
 assert.ok(targetPanelIdsForInsight("traffic").includes("special_traffic_list"));
 assert.ok(targetPanelIdsForInsight("traffic").includes("road_events_list"));
 assert.ok(targetPanelIdsForInsight("congestion").includes("road_events_list"));
@@ -71,7 +92,7 @@ assert.ok(targetPanelIdsForInsight("weather").includes("flood_risk_list"));
 assert.ok(targetPanelIdsForInsight("weather").includes("typhoon_scenario"));
 assert.ok(targetPanelIdsForInsight("border").includes("tp_queue_grid"));
 
-// 6) Removed UI items must not reappear in core data / URL state
+// 7) Removed UI items must not reappear in core data / URL state
 assert.ok(
   !VIEWPOINTS.some((vp) => vp.id === "apac_globe"),
   "APAC Globe viewpoint must be removed from VIEWPOINTS",
@@ -79,7 +100,7 @@ assert.ok(
 const legacyKiosk = readInitialTwinState("?layout=kiosk");
 assert.equal(legacyKiosk.layout, "split", "legacy ?layout=kiosk must safely fall back to split");
 
-// 7) Real astronomical solar angles & ocean palette for Hong Kong (day, sunset, night)
+// 8) Real astronomical solar angles, ocean palette & night anti-blowout for Hong Kong
 const hkNoonUtc = new Date("2026-06-21T04:30:00Z"); // 12:30 HKT summer solstice
 const hkMidnightUtc = new Date("2026-06-21T16:30:00Z"); // 00:30 HKT
 const noonAngles = computeSolarAngles(hkNoonUtc);
@@ -92,19 +113,22 @@ const goldenWater = computeOceanPalette(3);
 const nightWater = computeOceanPalette(nightAngles.elevationDeg, 25);
 assert.equal(dayWater.useMoonSpecular, false);
 assert.ok(dayWater.dayFactor > 0.95);
+assert.ok(dayWater.whitecapAmount >= 0.45, "daytime ocean should show wave crest whitecaps");
 assert.ok(goldenWater.skyHorizon.r > goldenWater.skyHorizon.b, "golden hour horizon must be warm");
 assert.equal(nightWater.useMoonSpecular, true);
 assert.ok(nightWater.dayFactor < 0.05);
 assert.ok(nightWater.deep.b < dayWater.deep.b, "night water must be darker than midday water");
+assert.ok(nightWater.whitecapAmount <= 0.12, "night ocean whitecaps must stay dim (no blowout)");
+assert.ok(nightWater.foamColor.r < 0.3 && nightWater.foamColor.b < 0.45, "night foam colour must stay dark");
+assert.ok(nightWater.specularStrength <= 0.25, "night lunar specular must stay restrained");
 
 const dayScene = computeSceneSolarLighting(noonAngles.elevationDeg);
 const goldenScene = computeSceneSolarLighting(4);
 const nightScene = computeSceneSolarLighting(nightAngles.elevationDeg);
-assert.ok(dayScene.sunLightIntensity > 2.0 && dayScene.f1IblFactor > 0.95);
+assert.ok(dayScene.sunLightIntensity > 2.0);
 assert.ok(goldenScene.sunLightColor.r > goldenScene.sunLightColor.b, "golden hour sunlight must be warm");
 assert.ok(goldenScene.f2Tint.r > goldenScene.f2Tint.b, "golden hour F2 tint must be warm");
 assert.equal(nightScene.sunLightIntensity, 0, "sunlight must turn off below horizon");
-assert.ok(nightScene.f1IblFactor < 0.5, "F1 IBL must dim at night");
 assert.ok(nightScene.nightLightIntensity > 0.2, "night skylight floor must keep the night city readable");
 assert.equal(dayScene.nightLightIntensity, 0, "skylight floor must be off in daylight");
 assert.ok(nightScene.f2Tint.b > nightScene.f2Tint.r, "night F2 tint must be cool moonlit blue");

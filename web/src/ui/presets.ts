@@ -1,9 +1,9 @@
-// presets.ts — Iconic 3D viewpoint pills, Split/Cinema switcher, F1/F2 Mesh switcher,
+// presets.ts — Iconic 3D viewpoint pills, Split/Cinema switcher,
 // Near Me GPS button & 9:16 Vertical Share Card exporter.
 import { clear, h } from "../lib/dom.ts";
 import { lang, onLangChange } from "../lib/i18n.ts";
 import { VIEWPOINTS, type Viewpoint } from "../data/viewpoints.ts";
-import type { LayoutMode, MeshMode, TwinStore } from "../core/twinStore.ts";
+import type { LayoutMode, TwinStore } from "../core/twinStore.ts";
 
 export interface PresetsBarDeps {
   root: HTMLElement;
@@ -11,8 +11,6 @@ export interface PresetsBarDeps {
   onViewpoint(vp: Viewpoint): void;
   onToggleEngine(next: "maplibre" | "cesium"): void;
   onLayout(layout: LayoutMode): void;
-  onMesh(mode: MeshMode): void;
-  getActiveLodTier(): "f1" | "f2";
   onOpenGuide(): void;
   onToggleHud(): void;
   isHudOn(): boolean;
@@ -90,40 +88,6 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
       },
       is3d ? (tc ? "3D 實景 · 開" : "3D Twin ON") : tc ? "3D 實景" : "3D Twin",
     );
-
-    const LOD_CYCLE: MeshMode[] = ["auto", "f1", "f2"];
-    const activeTier = deps.getActiveLodTier();
-    const lodLabel =
-      st.meshMode === "auto"
-        ? activeTier === "f2"
-          ? tc
-            ? "自動 · F2 實景"
-            : "Auto · F2 Mesh"
-          : tc
-            ? "自動 · F1 建築"
-            : "Auto · F1 Overview"
-        : st.meshMode === "f1"
-          ? tc
-            ? "F1 遠景建築"
-            : "F1 Overview"
-          : tc
-            ? "F2 實景模型"
-            : "F2 Textured Mesh";
-    const nextLod = LOD_CYCLE[(LOD_CYCLE.indexOf(st.meshMode) + 1) % LOD_CYCLE.length]!;
-    const meshBtn = is3d
-      ? h(
-          "button",
-          {
-            class: `v2-pill${activeTier === "f1" ? " is-hud-on" : " is-on"}`,
-            type: "button",
-            title: tc
-              ? "遠景載入地政總署 F1 建築模型；拉近（<900m）自動切換 F2 實景紋理模型。點擊可切換：自動 → F1 → F2"
-              : "Overview uses LandsD F1 massing; close zoom (<900m) switches to F2 textured mesh. Click to cycle: Auto → F1 → F2",
-            onclick: () => deps.onMesh(nextLod),
-          },
-          lodLabel,
-        )
-      : null;
 
     const orbitBtn = is3d
       ? h(
@@ -282,7 +246,6 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
     );
 
     root.append(engineBtn);
-    if (meshBtn) root.append(meshBtn);
     if (orbitBtn) root.append(orbitBtn);
     if (cloudsBtn) root.append(cloudsBtn);
     if (globalBtn) root.append(globalBtn);

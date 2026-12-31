@@ -12,8 +12,6 @@ export interface SceneSolarLighting {
   sunLightColor: RgbTuple;
   /** Direct Cesium SunLight intensity (0 at night when sun is below horizon, up to 2.2 at midday). */
   sunLightIntensity: number;
-  /** Image-Based Lighting scale for LandsD F1 PBR buildings (prevents glowing white buildings at night). */
-  f1IblFactor: number;
   /** Soft top-down skylight/moonlight floor so the night city stays readable without breaking real solar lighting. */
   nightLightIntensity: number;
   /** Atmospheric colour multiplier for unlit LandsD F2 photogrammetry mesh (1,1,1 at midday; warm golden hour; cool moonlit night). */
@@ -37,6 +35,8 @@ export interface OceanPalette {
   foamColor: RgbTuple;
   /** Shoreline foam visibility (0..1). */
   foamAmount: number;
+  /** Open-ocean dynamic wave crest whitecap visibility (0..1, suppressed at night). */
+  whitecapAmount: number;
   /** Direct specular highlight strength (0..1.35). */
   specularStrength: number;
   /** Open-water opacity (0..1). */
@@ -56,75 +56,81 @@ interface PaletteStop {
   sunColor: RgbTuple;
   foamColor: RgbTuple;
   foamAmount: number;
+  whitecapAmount: number;
   specularStrength: number;
   alpha: number;
 }
 
 const STOPS: PaletteStop[] = [
-  // Deep night (sun well below horizon)
+  // Deep night (sun well below horizon — dark marine, readable, zero blowout)
   {
     elDeg: -14,
-    deep: { r: 0.045, g: 0.085, b: 0.150 },
-    shallow: { r: 0.075, g: 0.150, b: 0.220 },
-    skyHorizon: { r: 0.17, g: 0.23, b: 0.36 },
-    skyZenith: { r: 0.065, g: 0.100, b: 0.170 },
-    sunColor: { r: 0.62, g: 0.74, b: 0.92 },
-    foamColor: { r: 0.22, g: 0.30, b: 0.40 },
-    foamAmount: 0.20,
-    specularStrength: 0.18,
-    alpha: 0.92,
+    deep: { r: 0.018, g: 0.044, b: 0.082 },
+    shallow: { r: 0.034, g: 0.078, b: 0.125 },
+    skyHorizon: { r: 0.095, g: 0.145, b: 0.235 },
+    skyZenith: { r: 0.036, g: 0.062, b: 0.112 },
+    sunColor: { r: 0.58, g: 0.70, b: 0.88 },
+    foamColor: { r: 0.15, g: 0.21, b: 0.30 },
+    foamAmount: 0.16,
+    whitecapAmount: 0.06,
+    specularStrength: 0.14,
+    alpha: 0.96,
   },
   // Civil / nautical twilight (blue hour)
   {
     elDeg: -4,
-    deep: { r: 0.022, g: 0.058, b: 0.118 },
-    shallow: { r: 0.045, g: 0.125, b: 0.185 },
-    skyHorizon: { r: 0.38, g: 0.30, b: 0.36 },
-    skyZenith: { r: 0.07, g: 0.14, b: 0.28 },
+    deep: { r: 0.020, g: 0.055, b: 0.100 },
+    shallow: { r: 0.042, g: 0.112, b: 0.160 },
+    skyHorizon: { r: 0.38, g: 0.30, b: 0.35 },
+    skyZenith: { r: 0.07, g: 0.13, b: 0.25 },
     sunColor: { r: 0.96, g: 0.56, b: 0.34 },
-    foamColor: { r: 0.52, g: 0.52, b: 0.58 },
-    foamAmount: 0.28,
-    specularStrength: 0.35,
-    alpha: 0.92,
+    foamColor: { r: 0.48, g: 0.48, b: 0.54 },
+    foamAmount: 0.26,
+    whitecapAmount: 0.20,
+    specularStrength: 0.34,
+    alpha: 0.96,
   },
   // Sunrise / sunset horizon (golden hour peak)
   {
     elDeg: 3,
-    deep: { r: 0.032, g: 0.105, b: 0.185 },
-    shallow: { r: 0.072, g: 0.215, b: 0.275 },
-    skyHorizon: { r: 0.92, g: 0.62, b: 0.38 },
-    skyZenith: { r: 0.22, g: 0.38, b: 0.62 },
+    deep: { r: 0.028, g: 0.098, b: 0.148 },
+    shallow: { r: 0.068, g: 0.195, b: 0.235 },
+    skyHorizon: { r: 0.90, g: 0.60, b: 0.38 },
+    skyZenith: { r: 0.20, g: 0.35, b: 0.56 },
     sunColor: { r: 1.0, g: 0.74, b: 0.42 },
-    foamColor: { r: 0.92, g: 0.82, b: 0.72 },
+    foamColor: { r: 0.90, g: 0.80, b: 0.70 },
     foamAmount: 0.36,
-    specularStrength: 1.15,
-    alpha: 0.92,
+    whitecapAmount: 0.46,
+    specularStrength: 1.12,
+    alpha: 0.96,
   },
-  // Morning / late afternoon sunlight
+  // Morning / late afternoon sunlight (natural subtropical HK marine teal-navy)
   {
     elDeg: 16,
-    deep: { r: 0.036, g: 0.155, b: 0.265 },
-    shallow: { r: 0.088, g: 0.325, b: 0.405 },
-    skyHorizon: { r: 0.72, g: 0.83, b: 0.93 },
-    skyZenith: { r: 0.24, g: 0.50, b: 0.80 },
+    deep: { r: 0.036, g: 0.155, b: 0.210 },
+    shallow: { r: 0.078, g: 0.285, b: 0.325 },
+    skyHorizon: { r: 0.68, g: 0.78, b: 0.86 },
+    skyZenith: { r: 0.20, g: 0.42, b: 0.64 },
     sunColor: { r: 1.0, g: 0.94, b: 0.82 },
-    foamColor: { r: 0.94, g: 0.96, b: 0.98 },
+    foamColor: { r: 0.92, g: 0.95, b: 0.97 },
     foamAmount: 0.40,
-    specularStrength: 1.05,
-    alpha: 0.91,
+    whitecapAmount: 0.52,
+    specularStrength: 1.04,
+    alpha: 0.96,
   },
-  // Bright midday Hong Kong sun
+  // Bright midday Hong Kong sun (realistic Victoria Harbour emerald-navy)
   {
     elDeg: 45,
-    deep: { r: 0.034, g: 0.175, b: 0.295 },
-    shallow: { r: 0.086, g: 0.365, b: 0.455 },
-    skyHorizon: { r: 0.70, g: 0.84, b: 0.96 },
-    skyZenith: { r: 0.20, g: 0.48, b: 0.82 },
+    deep: { r: 0.034, g: 0.172, b: 0.228 },
+    shallow: { r: 0.075, g: 0.315, b: 0.355 },
+    skyHorizon: { r: 0.68, g: 0.80, b: 0.89 },
+    skyZenith: { r: 0.18, g: 0.42, b: 0.66 },
     sunColor: { r: 1.0, g: 0.98, b: 0.92 },
-    foamColor: { r: 0.96, g: 0.98, b: 1.0 },
+    foamColor: { r: 0.94, g: 0.97, b: 0.99 },
     foamAmount: 0.42,
+    whitecapAmount: 0.55,
     specularStrength: 1.0,
-    alpha: 0.90,
+    alpha: 0.96,
   },
 ];
 
@@ -176,9 +182,9 @@ export function computeOceanPalette(sunElevationDeg: number, moonElevationDeg = 
   const useMoonSpecular = sunElevationDeg < -4;
   let specularStrength = lerp(lo.specularStrength, hi.specularStrength, t);
   if (useMoonSpecular) {
-    // Only render lunar reflection path when the moon is actually above the horizon.
+    // Only render gentle lunar reflection path when the moon is actually above the horizon.
     const moonVis = smoothstep(-2, 12, moonElevationDeg);
-    specularStrength = 0.04 + 0.28 * moonVis;
+    specularStrength = 0.03 + 0.20 * moonVis;
   }
 
   return {
@@ -189,6 +195,7 @@ export function computeOceanPalette(sunElevationDeg: number, moonElevationDeg = 
     sunColor: lerpRgb(lo.sunColor, hi.sunColor, t),
     foamColor: lerpRgb(lo.foamColor, hi.foamColor, t),
     foamAmount: lerp(lo.foamAmount, hi.foamAmount, t),
+    whitecapAmount: lerp(lo.whitecapAmount, hi.whitecapAmount, t),
     specularStrength,
     alpha: lerp(lo.alpha, hi.alpha, t),
     dayFactor: smoothstep(-8, 12, sunElevationDeg),
@@ -197,8 +204,8 @@ export function computeOceanPalette(sunElevationDeg: number, moonElevationDeg = 
 }
 
 /**
- * Compute cohesive astronomical scene lighting for Cesium SunLight, F1 PBR buildings,
- * and F2 photogrammetry mesh from the real solar elevation angle at Hong Kong.
+ * Compute cohesive astronomical scene lighting for Cesium SunLight and LandsD F2
+ * photogrammetry mesh from the real solar elevation angle at Hong Kong.
  */
 export function computeSceneSolarLighting(sunElevationDeg: number): SceneSolarLighting {
   const dayFactor = smoothstep(-8, 14, sunElevationDeg);
@@ -211,8 +218,6 @@ export function computeSceneSolarLighting(sunElevationDeg: number): SceneSolarLi
   const sunLightColor = lerpRgb(middaySun, goldenSun, goldenBand * 0.9);
   const sunLightIntensity = lerp(0.0, lerp(1.85, 2.25, smoothstep(8, 35, sunElevationDeg)), sunAbove);
 
-  // F1 PBR buildings: suppress Cesium's default daytime IBL at night so buildings don't glow white
-  const f1IblFactor = lerp(0.42, 1.0, dayFactor);
   const nightLightIntensity = 0.6 * (1 - dayFactor);
 
   // F2 photogrammetry mesh (unlit aerial textures): neutral 1.0 at midday, golden at sunset, cool moonlit night
@@ -225,7 +230,6 @@ export function computeSceneSolarLighting(sunElevationDeg: number): SceneSolarLi
   return {
     sunLightColor,
     sunLightIntensity,
-    f1IblFactor,
     nightLightIntensity,
     f2Tint,
     dayFactor,

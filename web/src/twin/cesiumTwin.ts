@@ -1,88 +1,56 @@
-// cesiumTwin.ts — Lazy-loaded Photorealistic CesiumJS 3D Base Engine (LandsD Open3D HK).
+// cesiumTwin.ts — Lazy-loaded Photorealistic CesiumJS 3D Base Engine (LandsD Open3D HK F2).
 //
-// Deliberately base-only for high photorealism and smooth >=30 FPS performance:
+// Deliberately base-only for high photorealism and smooth >=50 FPS performance:
 //   - Esri WorldElevation3D / Terrain3D 65x65 DTM terrain
 //   - Esri World Imagery satellite drape
-//   - LandsD Open3D HK 3D Tiles via Worker /config/3d (wgs84.f1 overview + wgs84.f2 textured mesh)
-//   - Photorealistic Hong Kong Ocean Water synced to real astronomical Sun/Moon & sky reflections
+//   - LandsD Open3D HK F2 photorealistic textured 3D Mesh via Worker /config/3d (wgs84.f2 only; native LOD)
+//   - Hong Kong territory camera bounds (pan & zoom constrained inside HK)
+//   - Photorealistic dynamic-wave Hong Kong Ocean Water synced to real astronomical Sun/Moon & sky reflections
 //   - Real-time Hong Kong astronomical clock (with 4D timeline offset) & Cesium SunLight + globe lighting
 //   - Zero live stream layers or per-frame globe.getHeight() hot-path calls
 
 import "cesium/Build/Cesium/Widgets/widgets.css";
 import * as Cesium from "cesium";
 import { WORKER_BASE, hasWorker } from "../config.ts";
-import {
-  resolve3dLodTier,
-  type CameraPose,
-  type MeshMode,
-} from "../core/twinStore.ts";
+import type { CameraPose } from "../core/twinStore.ts";
 import { addHkWater, type HkWaterHandle } from "./hkWater.ts";
 import { createHkTerrainProvider, WORLD_TERRAIN_URL } from "./hkTerrain.ts";
 import { computeSceneSolarLighting, computeSolarAngles } from "./hkSun.ts";
+import {
+  HK_3D_CAMERA_BOUNDS,
+  HK_3D_MAX_ZOOM_M,
+  HK_3D_MIN_ZOOM_M,
+  clampHkCameraPosition,
+  clampHkTargetPose,
+} from "./hkBounds.ts";
 
 export interface CesiumTwinHandle {
   flyToPose(pose: CameraPose, durationS?: number): void;
   getPose(): CameraPose;
-  setMeshMode(mode: MeshMode): Promise<void>;
-  getActiveLodTier(): "f1" | "f2";
   setClockOffsetMinutes(offsetMin: number): void;
   setOrbit(on: boolean): void;
   isOrbiting(): boolean;
   dispose(): void;
 }
 
-const DEFAULT_BUILDING_URL = "https://data.map.gov.hk/api/3d-data/3dsd/WGS84/building/tileset.json";
-const DEFAULT_INFRA_URL = "https://data.map.gov.hk/api/3d-data/3dsd/WGS84/infrastructure/tileset.json";
-// Hong Kong EGM96 geoid undulation is ~-2.5 m: LandsD 3D tilesets use WGS84 ellipsoidal
-// heights while Terrain3D provides orthometric (MSL) heights, so shift tilesets by +2.5 m
-// along the local vertical to seat building bases flush on the DTM terrain.
-const HK_GEOID_OFFSET_M = 2.5;
-
-/** Shift a Cesium3DTileset vertically along its bounding sphere's local surface normal. */
-function shiftTilesetHeight(tileset: Cesium.Cesium3DTileset, heightOffsetM: number): void {
-  if (!Number.isFinite(heightOffsetM) || Math.abs(heightOffsetM) < 0.05) return;
-  const center = tileset.boundingSphere.center;
-  const carto = Cesium.Cartographic.fromCartesian(center);
-  if (!carto) return;
-  const surface = Cesium.Cartesian3.fromRadians(carto.longitude, carto.latitude, 0.0);
-  const offset = Cesium.Cartesian3.fromRadians(carto.longitude, carto.latitude, heightOffsetM);
-  const translation = Cesium.Cartesian3.subtract(offset, surface, new Cesium.Cartesian3());
-  tileset.modelMatrix = Cesium.Matrix4.fromTranslation(translation);
-}
-
-interface Resolved3dUrls {
-  building: string;
-  infrastructure: string;
-  /** LandsD F1 non-textured 3D Visualisation Map tileset (exposed by Worker /config/3d). */
-  f1?: string;
-  /** LandsD F2 photorealistic textured 3D Mesh tileset (exposed by Worker /config/3d). */
-  f2?: string;
-}
-
-async function resolve3dsdUrls(): Promise<Resolved3dUrls> {
-  if (!hasWorker()) return { building: DEFAULT_BUILDING_URL, infrastructure: DEFAULT_INFRA_URL };
+/** Resolve LandsD Open3D HK F2 textured 3D mesh URL from Worker /config/3d (F2-only, never F1 or 3dsd). */
+async function resolveF2TilesetUrl(): Promise<string | null> {
+  if (!hasWorker()) return null;
   try {
     const res = await fetch(`${WORKER_BASE}/config/3d`, { signal: AbortSignal.timeout(8_000) });
-    if (!res.ok) return { building: DEFAULT_BUILDING_URL, infrastructure: DEFAULT_INFRA_URL };
+    if (!res.ok) return null;
     const cfg = (await res.json()) as { wgs84?: Record<string, string | undefined> };
-    return {
-      building: cfg.wgs84?.["building"] ?? DEFAULT_BUILDING_URL,
-      infrastructure: cfg.wgs84?.["infrastructure"] ?? DEFAULT_INFRA_URL,
-      f1: cfg.wgs84?.["f1"],
-      f2: cfg.wgs84?.["f2"],
-    };
+    return cfg.wgs84?.["f2"] ?? null;
   } catch {
-    return { building: DEFAULT_BUILDING_URL, infrastructure: DEFAULT_INFRA_URL };
+    return null;
   }
 }
 
 export async function mountCesiumTwin(
   container: HTMLElement,
   initialPose: CameraPose,
-  initialMesh: MeshMode,
   onCameraChange?: (pose: CameraPose) => void,
   onNotice?: (message: string) => void,
-  onLodChange?: (tier: "f1" | "f2") => void,
 ): Promise<CesiumTwinHandle> {
   (window as unknown as Record<string, unknown>)["CESIUM_BASE_URL"] = "./cesium/";
 
@@ -186,8 +154,9 @@ export async function mountCesiumTwin(
   baseImageryLayer.contrast = 1.05;
   baseImageryLayer.saturation = 1.06;
 
-  viewer.scene.screenSpaceCameraController.maximumZoomDistance = 5_000_000;
-  viewer.scene.screenSpaceCameraController.minimumZoomDistance = 45;
+  // Constrain zoom strictly within Hong Kong scale (prevents zooming out to wider South China)
+  viewer.scene.screenSpaceCameraController.maximumZoomDistance = HK_3D_MAX_ZOOM_M;
+  viewer.scene.screenSpaceCameraController.minimumZoomDistance = HK_3D_MIN_ZOOM_M;
 
   // One-shot terrain height lookup used ONLY when initiating flyToPose (never in per-frame loops)
   const flyTargetCartoScratch = new Cesium.Cartographic();
@@ -200,8 +169,6 @@ export async function mountCesiumTwin(
 
   let clockOffsetMin = 0;
   let waterHandle: HkWaterHandle | null = null;
-  let currentMesh: MeshMode = initialMesh;
-  let activeLodTier: "f1" | "f2" = resolve3dLodTier(initialMesh, initialPose.altitudeM, "f1");
   let orbitEnabled = false;
 
   // Subtle atmospheric colour grading for unlit LandsD F2 photogrammetry mesh so
@@ -222,11 +189,7 @@ export async function mountCesiumTwin(
     `,
   });
 
-  let buildingTileset: Cesium.Cesium3DTileset | null = null;
-  let infraTileset: Cesium.Cesium3DTileset | null = null;
   let f2Tileset: Cesium.Cesium3DTileset | null = null;
-  let f2Loading = false;
-  let f2Unavailable = false;
 
   const applySolarSceneTuning = (simDate: Date) => {
     const sunElDeg = waterHandle ? waterHandle.getSunElevationDeg() : computeSolarAngles(simDate).elevationDeg;
@@ -239,16 +202,6 @@ export async function mountCesiumTwin(
     // Sun below the horizon -> keep real darkness but light the scene with a soft skylight floor
     nightLight.intensity = lighting.nightLightIntensity;
     viewer.scene.light = lighting.sunLightIntensity > 0.02 ? sunLight : nightLight;
-
-    const ibl = lighting.f1IblFactor;
-    if (buildingTileset?.imageBasedLighting) {
-      buildingTileset.imageBasedLighting.imageBasedLightingFactor.x = ibl;
-      buildingTileset.imageBasedLighting.imageBasedLightingFactor.y = ibl;
-    }
-    if (infraTileset?.imageBasedLighting) {
-      infraTileset.imageBasedLighting.imageBasedLightingFactor.x = ibl;
-      infraTileset.imageBasedLighting.imageBasedLightingFactor.y = ibl;
-    }
 
     f2TintVec.x = lighting.f2Tint.r;
     f2TintVec.y = lighting.f2Tint.g;
@@ -273,7 +226,7 @@ export async function mountCesiumTwin(
     }
   }, 15_000);
 
-  // Photorealistic Hong Kong ocean water synchronized to the real astronomical sun/moon
+  // Photorealistic dynamic-wave Hong Kong ocean water synchronized to the real astronomical sun/moon
   void addHkWater(viewer).then((wh) => {
     if (!wh || viewer.isDestroyed()) {
       wh?.dispose();
@@ -284,62 +237,14 @@ export async function mountCesiumTwin(
     applySolarSceneTuning(new Date(Date.now() + clockOffsetMin * 60_000));
   });
 
-  // Photorealistic PBR architectural shader for LandsD F1 non-textured overview massing:
-  // lit directly by Cesium's real astronomical SunLight with natural limestone/glass facades,
-  // subtle ground-contact AO, and realistic warm city window ambiance after sunset.
-  const f1PhotorealShader = new Cesium.CustomShader({
-    lightingModel: Cesium.LightingModel.PBR,
-    translucencyMode: Cesium.CustomShaderTranslucencyMode.OPAQUE,
-    fragmentShaderText: `
-      void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
-        vec3 p = fsInput.attributes.positionWC;
-        vec3 upWC = normalize(p);
-        vec3 r = vec3(6378137.0, 6378137.0, 6356752.314245);
-        float altM = max(0.0, (length(p / r) - 1.0) * 6371000.0);
-        float h = clamp(altM / 240.0, 0.0, 1.0);
-
-        vec3 nEC = normalize(fsInput.attributes.normalEC);
-        vec3 upEC = normalize(czm_viewRotation * upWC);
-        float roofMask = smoothstep(0.72, 0.94, abs(dot(nEC, upEC)));
-        float facadeMask = 1.0 - roofMask;
-
-        // Subtle urban facade & roof material variation
-        float floorBand = smoothstep(0.55, 0.92, sin(altM * 1.45) * 0.5 + 0.5) * facadeMask;
-        float ao = mix(0.74, 1.0, smoothstep(0.0, 45.0, altM));
-
-        vec3 concrete = mix(vec3(0.72, 0.74, 0.76), vec3(0.84, 0.86, 0.88), h);
-        vec3 glassTint = vec3(0.56, 0.66, 0.76);
-        vec3 facade = mix(concrete, glassTint, floorBand * 0.36);
-        vec3 roof = vec3(0.64, 0.66, 0.68);
-
-        // Real astronomical sun elevation dims night albedo slightly and lights warm windows
-        float sunSinEl = dot(normalize(czm_sunDirectionWC), upWC);
-        float nightFactor = 1.0 - smoothstep(-0.08, 0.06, sunSinEl);
-
-        vec3 dayAlbedo = mix(facade, roof, roofMask) * ao;
-        vec3 nightAlbedo = dayAlbedo * vec3(0.28, 0.34, 0.46);
-        material.diffuse = mix(dayAlbedo, nightAlbedo, nightFactor);
-        material.roughness = mix(0.60 - floorBand * 0.24, 0.84, roofMask);
-
-        float winGlow = floorBand * (0.20 + 0.80 * h) * facadeMask;
-        vec3 warmCity = vec3(0.98, 0.76, 0.44) * (winGlow * 0.55) + vec3(0.025, 0.04, 0.075);
-        material.emissive = warmCity * nightFactor;
-      }
-    `,
-  });
-
-  const urls = await resolve3dsdUrls();
-  f2Unavailable = !urls.f2;
-
-  const ensureF2Tileset = async () => {
-    if (f2Tileset || f2Loading || f2Unavailable || !urls.f2) return;
-    f2Loading = true;
+  // Load ONLY LandsD Open3D HK F2 textured 3D mesh (native LOD handles both far & close views).
+  // LandsD F2 mesh elevations already align with Esri Terrain3D at 0 m offset (no geoid shift).
+  const f2Url = await resolveF2TilesetUrl();
+  if (f2Url) {
     try {
-      const ts = await Cesium.Cesium3DTileset.fromUrl(urls.f2, {
-        maximumScreenSpaceError: 10,
-        dynamicScreenSpaceError: true,
-        dynamicScreenSpaceErrorDensity: 0.00278,
-        dynamicScreenSpaceErrorFactor: 4.0,
+      const ts = await Cesium.Cesium3DTileset.fromUrl(f2Url, {
+        maximumScreenSpaceError: 8,
+        dynamicScreenSpaceError: false,
         skipLevelOfDetail: true,
         baseScreenSpaceError: 1024,
         skipScreenSpaceErrorFactor: 16,
@@ -351,132 +256,62 @@ export async function mountCesiumTwin(
         cacheBytes: 512 * 1024 * 1024,
         maximumCacheOverflowBytes: 256 * 1024 * 1024,
       });
-      if (viewer.isDestroyed()) return;
-      f2Tileset = ts;
-      ts.customShader = f2AtmosphereShader;
-      shiftTilesetHeight(ts, HK_GEOID_OFFSET_M);
-      viewer.scene.primitives.add(ts);
-      applySolarSceneTuning(new Date(Date.now() + clockOffsetMin * 60_000));
-      applyLodTier(activeLodTier);
+      if (!viewer.isDestroyed()) {
+        f2Tileset = ts;
+        ts.customShader = f2AtmosphereShader;
+        viewer.scene.primitives.add(ts);
+        applySolarSceneTuning(new Date(Date.now() + clockOffsetMin * 60_000));
+      }
     } catch (err) {
-      f2Unavailable = true;
-      console.warn("[hkcm] LandsD F2 textured mesh unavailable, keeping F1 detail:", err);
-    } finally {
-      f2Loading = false;
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn("[hkcm] LandsD F2 textured 3D mesh failed:", msg);
+      onNotice?.(`地政總署 F2 實景 3D 圖磚暫時未能載入：${msg}`);
     }
-  };
-
-  const applyLodTier = (tier: "f1" | "f2") => {
-    const changed = tier !== activeLodTier;
-    activeLodTier = tier;
-
-    if (tier === "f2") {
-      if (urls.f2 && !f2Tileset && !f2Unavailable) {
-        void ensureF2Tileset();
-      }
-      if (f2Tileset) {
-        f2Tileset.show = true;
-        if (buildingTileset) buildingTileset.show = false;
-        if (infraTileset) infraTileset.show = false;
-      } else {
-        // Fallback when Worker F2 is unavailable or still loading: high-precision F1 massing
-        if (buildingTileset) {
-          buildingTileset.show = true;
-          buildingTileset.maximumScreenSpaceError = 8;
-          buildingTileset.customShader = f1PhotorealShader;
-          buildingTileset.style = undefined;
-        }
-        if (infraTileset) {
-          infraTileset.show = true;
-          infraTileset.maximumScreenSpaceError = 8;
-          infraTileset.customShader = f1PhotorealShader;
-          infraTileset.style = undefined;
-        }
-      }
-    } else {
-      if (f2Tileset) f2Tileset.show = false;
-      if (buildingTileset) {
-        buildingTileset.show = true;
-        buildingTileset.maximumScreenSpaceError = 18;
-        buildingTileset.customShader = f1PhotorealShader;
-        buildingTileset.style = undefined;
-      }
-      if (infraTileset) {
-        infraTileset.show = true;
-        infraTileset.maximumScreenSpaceError = 18;
-        infraTileset.customShader = f1PhotorealShader;
-        infraTileset.style = undefined;
-      }
-    }
-    if (changed) onLodChange?.(tier);
-  };
-
-  const applyVisualStyle = (mode: MeshMode) => {
-    currentMesh = mode;
-    const altM = Math.max(120, Math.round(viewer.camera.positionCartographic?.height || initialPose.altitudeM));
-    const nextTier = resolve3dLodTier(mode, altM, activeLodTier);
-    applyLodTier(nextTier);
-  };
-
-  try {
-    const f1PrimaryUrl = urls.f1 ?? urls.building;
-    const f1Opts = {
-      maximumScreenSpaceError: 18,
-      dynamicScreenSpaceError: true,
-      dynamicScreenSpaceErrorDensity: 0.00278,
-      dynamicScreenSpaceErrorFactor: 4.0,
-      skipLevelOfDetail: true,
-      baseScreenSpaceError: 1024,
-      skipScreenSpaceErrorFactor: 16,
-      skipLevels: 1,
-      loadSiblings: false,
-      cullRequestsWhileMoving: true,
-      cullRequestsWhileMovingMultiplier: 60.0,
-      foveatedScreenSpaceError: true,
-      cacheBytes: 256 * 1024 * 1024,
-      maximumCacheOverflowBytes: 256 * 1024 * 1024,
-    };
-    const [bldg, infra] = await Promise.all([
-      Cesium.Cesium3DTileset.fromUrl(f1PrimaryUrl, f1Opts),
-      urls.f1
-        ? Promise.resolve(null)
-        : Cesium.Cesium3DTileset.fromUrl(urls.infrastructure, f1Opts).catch(() => null),
-    ]);
-    if (!viewer.isDestroyed()) {
-      buildingTileset = bldg;
-      shiftTilesetHeight(bldg, HK_GEOID_OFFSET_M);
-      viewer.scene.primitives.add(bldg);
-      if (infra) {
-        infraTileset = infra;
-        shiftTilesetHeight(infra, HK_GEOID_OFFSET_M);
-        viewer.scene.primitives.add(infra);
-      }
-      applySolarSceneTuning(new Date(Date.now() + clockOffsetMin * 60_000));
-      applyVisualStyle(initialMesh);
-    }
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    console.warn("[hkcm] LandsD 3D tileset failed:", msg);
-    onNotice?.(`地政總署 3D 建築圖磚暫時未能載入：${msg}`);
+  } else {
+    console.warn("[hkcm] Worker /config/3d wgs84.f2 unavailable; rendering terrain, imagery & ocean only.");
+    onNotice?.("地政總署 F2 實景 3D 圖磚暫不可用（需連接 Worker /config/3d）");
   }
 
-  // Lightweight optional auto-orbit (zero terrain/entity queries per frame)
-  const stopOrbitListener = viewer.scene.preRender.addEventListener(() => {
+  // Clamp camera position smoothly within Hong Kong territory before every rendered frame
+  // (reusable scratch objects -> zero per-frame allocations).
+  const clampDestScratch = new Cesium.Cartesian3();
+  const enforceHkBounds = () => {
+    const cam = viewer.camera;
+    const carto = cam.positionCartographic;
+    if (!carto) return;
+    const latDeg = Cesium.Math.toDegrees(carto.latitude);
+    const lonDeg = Cesium.Math.toDegrees(carto.longitude);
+    const res = clampHkCameraPosition(latDeg, lonDeg, carto.height);
+    if (!res.clamped) return;
+    Cesium.Cartesian3.fromDegrees(res.lonDeg, res.latDeg, res.heightM, Cesium.Ellipsoid.WGS84, clampDestScratch);
+    cam.setView({
+      destination: clampDestScratch,
+      orientation: {
+        heading: cam.heading,
+        pitch: cam.pitch,
+        roll: cam.roll,
+      },
+    });
+  };
+
+  // Lightweight optional auto-orbit + hard HK camera envelope enforcement
+  const stopPreRender = viewer.scene.preRender.addEventListener(() => {
     if (orbitEnabled) {
       viewer.camera.rotateRight(0.0018);
     }
+    enforceHkBounds();
   });
 
   const flyToPose = (pose: CameraPose, durationS = 1.1) => {
+    const safePose = clampHkTargetPose(pose);
     viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
-    const pitchRad = Cesium.Math.toRadians(Math.max(-88, Math.min(-18, -90 + pose.pitch)));
-    const headingRad = Cesium.Math.toRadians(pose.bearing);
-    const rangeM = Math.max(120, Math.min(2_500_000, pose.altitudeM));
-    const targetH = sampleFlyTargetGroundM(pose.lon, pose.lat) + 25;
-    const target = Cesium.Cartesian3.fromDegrees(pose.lon, pose.lat, targetH);
+    const pitchRad = Cesium.Math.toRadians(Math.max(-88, Math.min(-18, -90 + safePose.pitch)));
+    const headingRad = Cesium.Math.toRadians(safePose.bearing);
+    const targetH = sampleFlyTargetGroundM(safePose.lon, safePose.lat) + 25;
+    const target = Cesium.Cartesian3.fromDegrees(safePose.lon, safePose.lat, targetH);
     viewer.camera.flyToBoundingSphere(new Cesium.BoundingSphere(target, 10), {
       duration: durationS,
-      offset: new Cesium.HeadingPitchRange(headingRad, pitchRad, rangeM),
+      offset: new Cesium.HeadingPitchRange(headingRad, pitchRad, safePose.altitudeM),
     });
   };
 
@@ -484,29 +319,18 @@ export async function mountCesiumTwin(
     const c = viewer.camera.positionCartographic;
     const lat = Cesium.Math.toDegrees(c.latitude);
     const lon = Cesium.Math.toDegrees(c.longitude);
-    const altitudeM = Math.max(80, Math.round(c.height));
+    const altitudeM = Math.max(HK_3D_MIN_ZOOM_M, Math.round(c.height));
     const pitch = Math.max(0, Math.min(82, Math.round(90 + Cesium.Math.toDegrees(viewer.camera.pitch))));
     const bearing = Math.round(Cesium.Math.toDegrees(viewer.camera.heading));
     return { lat, lon, zoom: initialPose.zoom, pitch, bearing, altitudeM };
   };
 
-  flyToPose(initialPose, 0.15);
-
-  const syncAutoLodFromCamera = () => {
-    if (currentMesh !== "auto") return;
-    const altM = Math.max(80, Math.round(viewer.camera.positionCartographic?.height || initialPose.altitudeM));
-    const nextTier = resolve3dLodTier(currentMesh, altM, activeLodTier);
-    if (nextTier !== activeLodTier) applyLodTier(nextTier);
-  };
+  // Place camera immediately inside Hong Kong on first mount (avoids outer-space start frame)
+  flyToPose(initialPose, 0);
 
   if (onCameraChange) {
     viewer.camera.changed.addEventListener(() => onCameraChange(getPose()));
-    viewer.camera.moveEnd.addEventListener(() => {
-      onCameraChange(getPose());
-      syncAutoLodFromCamera();
-    });
-  } else {
-    viewer.camera.moveEnd.addEventListener(syncAutoLodFromCamera);
+    viewer.camera.moveEnd.addEventListener(() => onCameraChange(getPose()));
   }
 
   const setClockOffsetMinutes = (offsetMin: number) => {
@@ -517,15 +341,13 @@ export async function mountCesiumTwin(
   const handle: CesiumTwinHandle = {
     flyToPose,
     getPose,
-    setMeshMode: async (mode) => applyVisualStyle(mode),
-    getActiveLodTier: () => activeLodTier,
     setClockOffsetMinutes,
     setOrbit: (on) => {
       orbitEnabled = on;
     },
     isOrbiting: () => orbitEnabled,
     dispose() {
-      stopOrbitListener();
+      stopPreRender();
       window.clearInterval(clockSyncTimer);
       waterHandle?.dispose();
       if (!viewer.isDestroyed()) viewer.destroy();
@@ -533,24 +355,22 @@ export async function mountCesiumTwin(
   };
 
   (window as unknown as Record<string, unknown>)["__cesiumTwin"] = {
-    mesh: () => currentMesh,
-    activeLodTier: () => activeLodTier,
-    hasF1Tileset: () => Boolean(buildingTileset),
     hasF2TexturedMesh: () => Boolean(f2Tileset),
-    f1Url: () => urls.f1 ?? urls.building,
-    f2Url: () => urls.f2 ?? null,
+    f2Url: () => f2Url,
     hasTerrain: () => !(viewer.terrainProvider instanceof Cesium.EllipsoidTerrainProvider),
     hasWater: () => Boolean(waterHandle),
     sunElevationDeg: () => waterHandle?.getSunElevationDeg() ?? null,
     globeLighting: () => viewer.scene.globe.enableLighting,
     sunShown: () => Boolean(viewer.scene.sun?.show),
+    cameraBounds: () => ({ ...HK_3D_CAMERA_BOUNDS, minZoomM: HK_3D_MIN_ZOOM_M, maxZoomM: HK_3D_MAX_ZOOM_M }),
+    maximumZoomDistance: () => viewer.scene.screenSpaceCameraController.maximumZoomDistance,
+    getPose,
     dataSourceCount: () => viewer.dataSources.length,
     primitiveCount: () => viewer.scene.primitives.length,
     imageryLayerCount: () => viewer.imageryLayers.length,
     clockIso: () => Cesium.JulianDate.toIso8601(viewer.clock.currentTime),
     setClockOffsetMinutes,
     flyToPose,
-    setMeshMode: (mode: MeshMode) => applyVisualStyle(mode),
   };
 
   terrainProvider.errorEvent?.addEventListener((e: unknown) => {

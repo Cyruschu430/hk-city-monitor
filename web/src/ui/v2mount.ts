@@ -1,7 +1,7 @@
 // v2mount.ts — Orchestrates HK City Monitor 2.3 workspace & dual renderer:
 //   - Unified TwinStore (shared camera pose, engine, layout, scope, 4D timeline, PiPs)
 //   - Full 2.5D MapLibre live layers (ferries, weather clouds/radar, Living Atlas, traffic roads, City Brain)
-//   - Lazy CesiumJS Photorealistic 3D Base (Terrain3D + Esri Imagery + LandsD Open3D HK F1/F2 + Ocean + Real Sun)
+//   - Lazy CesiumJS Photorealistic 3D Base (Terrain3D + Esri Imagery + LandsD Open3D HK F2 Mesh + Ocean + Real Sun)
 //   - Civic AI City Brain Spatial Reasoning Engine (live incident geocoding + 1.2km cross-layer fusion + decisions)
 //   - God's Eye View Tactical Telemetry HUD (60fps compass tape, pose/vitals strip, corner reticle)
 //   - 500m Neighbourhood Dossier + Geo-Fence Scan Rings + Pinnable 4-Cam PiP Wall
@@ -671,13 +671,11 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       cesiumHandle = await mountCesiumTwin(
         cesiumWrap,
         store.get().camera,
-        store.get().meshMode,
         (pose) => {
           store.setCamera(pose);
           gevHud.setPose(pose);
         },
         showNotice,
-        () => presets?.sync(),
       );
       cesiumHandle.setClockOffsetMinutes(store.get().time.offsetMin);
       return cesiumHandle;
@@ -818,13 +816,6 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       presets?.sync();
       history.replaceState(null, "", encodeTwinUrl(store.get()));
     },
-    onMesh: (mode) => {
-      store.patch({ meshMode: mode });
-      void cesiumHandle?.setMeshMode(mode).then(() => presets?.sync());
-      presets?.sync();
-      history.replaceState(null, "", encodeTwinUrl(store.get()));
-    },
-    getActiveLodTier: () => cesiumHandle?.getActiveLodTier() ?? "f1",
     onOpenGuide: () => walkthrough.open(0),
     onToggleHud: () => gevHud.setVisible(!gevHud.isVisible()),
     isHudOn: () => gevHud.isVisible(),

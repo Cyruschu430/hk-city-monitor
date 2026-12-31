@@ -5,7 +5,7 @@
 - **EN:** *The zero-key, open-source, evidence-first 4D Hong Kong Digital Twin — real-time public data over LandsD's official 3D Hong Kong.*
 
 ## Headline Highlights for Threads / LIHKG / PTT / X / Hacker News
-1. **Hybrid 2D + Photorealistic 3D Engine (Zero API Key):** Opens in `<1s` on MapLibre GL v5 (2.5D Victoria Harbour, live aircraft, MTR & harbour ferries), with 1-click lazy **CesiumJS 3D Digital Twin** (`3` shortcut) switching between LandsD's **Photorealistic 3D Mesh (`3dtiles/f2`)** and **Clean Architectural Massing (`3dsd`)**.
+1. **Hybrid 2D + Photorealistic 3D Engine (Zero API Key):** Opens in `<1s` on MapLibre GL v5 (2.5D Victoria Harbour, live aircraft, MTR & harbour ferries), with 1-click lazy **CesiumJS 3D Digital Twin** (`3` shortcut) rendering LandsD's **Open3D HK Photorealistic Textured 3D Mesh (`wgs84.f2`)** over Esri terrain, satellite imagery, and dynamic-wave Hong Kong waters.
 2. **Authoritative Civic Realism:** Real HKT astronomical sun/sky lighting, live HKO visibility fog, precipitation streaks, per-region cloud-to-ground lightning rings, and **honest 3D camera viewing cones** (rendered ONLY where orientation is verified — PTZ cameras draw 360° rings).
 3. **Two-Tier Honest 60fps Kinetics:** Dead-reckoned GPS aircraft with 3D altitude drop-curtains (auto-freezing past `60s` staleness), plus polyline-snapped `[推算]` Victoria Harbour & Outlying Island ferries and MTR trains.
 4. **4D Time-Machine Scrubber (`-24h ↔ LIVE ↔ +2h`):** Replay rolling R2 snapshots and scrub forward across official HKO forecasts.

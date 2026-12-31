@@ -40,16 +40,16 @@ export const WALKTHROUGH_SLIDES: WalkthroughSlide[] = [
   },
   {
     id: "twin3d",
-    kicker: { tc: "02 / 08 · 3D 實景與雙層變焦", en: "02 / 08 · 3D TWIN & F1/F2 LOD" },
-    title: { tc: "高清實景山海 · Open3D HK 雙層變焦與實時天光", en: "Photorealistic Terrain & Sea · Open3D HK F1 / F2 LOD" },
+    kicker: { tc: "02 / 08 · 3D 實景底座", en: "02 / 08 · 3D OPEN3D HK BASE" },
+    title: { tc: "高清實景山海 · Open3D HK F2 實景模型與動態海浪", en: "Photorealistic Terrain & Sea · Open3D HK F2 Mesh & Dynamic Waves" },
     summary: {
-      tc: "3D 實景採用 Esri 地形與衛星底圖、地政總署 Open3D HK F1／F2 3D 圖磚、實時天文日照與動態海水反射。遠景載入 F1 建築模型，拉近至 900 米內自動切換 F2 實景紋理模型。",
-      en: "The 3D view combines Esri terrain & imagery, LandsD Open3D HK F1/F2 3D tiles, real astronomical solar lighting, and dynamic ocean reflections. Overview loads F1 buildings; zooming closer (<900 m) switches automatically to the F2 textured mesh.",
+      tc: "3D 實景採用 Esri 地形與衛星底圖、地政總署 Open3D HK F2 實景紋理 3D 模型（原生 LOD 遠近自適應）、實時天文日照與動態波浪海水反射，並鎖定香港境內視域。",
+      en: "The 3D view combines Esri terrain & imagery, LandsD Open3D HK F2 textured 3D mesh (with native LOD across overview and street zoom), real astronomical solar lighting, and dynamic rolling ocean waves within Hong Kong bounds.",
     },
     bullets: [
       { tc: "點擊工具列「3D 實景」或按快捷鍵 3 進入 CesiumJS 3D 底座", en: "Click '3D Twin' or press shortcut 3 to enter the CesiumJS 3D base view" },
-      { tc: "點擊「自動 · F1/F2」藥丸可按需鎖定 F1 遠景建築 或 F2 實景模型", en: "Click the 'Auto · F1/F2' pill anytime to lock F1 Overview or F2 Textured Mesh" },
       { tc: "點擊「維港天際 / 太平山巔 / 機場三跑 / 昂船洲橋」等視角按鈕一秒飛往經典地標", en: "One-click viewpoint pills fly smoothly to Victoria Harbour, The Peak, HKIA, and Kwai Tsing" },
+      { tc: "按快捷鍵 O 可啟動自動 3D 環繞運鏡，底部時間軸同步切換日夜天文光影與海面波光", en: "Press shortcut O for auto-orbit; the timeline scrubs astronomical sun/moon lighting and ocean reflections" },
     ],
     icon: "🌐",
     accent: "#38bdf8",

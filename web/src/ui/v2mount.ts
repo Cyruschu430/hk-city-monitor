@@ -9,6 +9,13 @@ import maplibregl from "maplibre-gl";
 import { h, clear } from "../lib/dom.ts";
 import { lang, onLangChange } from "../lib/i18n.ts";
 import { fetchDataFile } from "../lib/sources.ts";
+import { fetchMtrData } from "../lib/adapters.ts";
+import { estimateMtrTrains, type MtrSchedule, type MtrStationsData } from "../lib/parsers.ts";
+import * as Bus from "../lib/bus.ts";
+import { advanceAlongRoad, createRoadSnapper, type RoadSnapResult, type RoadSnapper } from "../lib/roadSnap.ts";
+import type { MtrTrackIndex } from "../lib/mtrTrack.ts";
+import type { GpsTrack } from "../core/kinetics.ts";
+import { classifyMtrSection } from "../data/mtr_elevation.ts";
 import { HK_DISTRICTS } from "../data/hk_districts.ts";
 import {
   estimateHarbourFerries,
@@ -51,7 +58,7 @@ import { createDossier, type DossierHandle } from "./dossier.ts";
 import { createCityBrainDrawer } from "./citybrain.ts";
 import { createWalkthrough } from "./walkthrough.ts";
 import type { Camera } from "../map/cameras.ts";
-import type { CesiumTwinHandle } from "../twin/cesiumTwin.ts";
+import type { CesiumTwinHandle, Transit3dVehicle } from "../twin/cesiumTwin.ts";
 
 export interface V2MountDeps {
   map: maplibregl.Map;
@@ -177,6 +184,47 @@ function circleRingPolygon(lat: number, lon: number, radiusM: number, steps = 32
   return pts;
 }
 
+async function fetchAircraftTracks(): Promise<GpsTrack[]> {
+  try {
+    const res = await fetchDataFile("data/aircraft.json", { cache: "no-store" });
+    if (!res.ok) return [];
+    const payload = (await res.json()) as {
+      now?: number;
+      ac?: {
+        hex?: string;
+        flight?: string;
+        lat?: number;
+        lon?: number;
+        alt_baro?: number | string;
+        gs?: number;
+        track?: number;
+        baro_rate?: number;
+      }[];
+    };
+    const obsMs = typeof payload.now === "number" ? (payload.now > 1e12 ? payload.now : payload.now * 1000) : Date.now();
+    const out: GpsTrack[] = [];
+    for (const a of payload.ac ?? []) {
+      if (!Number.isFinite(a.lat) || !Number.isFinite(a.lon)) continue;
+      const onGround = a.alt_baro === "ground";
+      const altFt = onGround ? 0 : typeof a.alt_baro === "number" ? a.alt_baro : null;
+      out.push({
+        id: (a.flight ?? a.hex ?? "AC").trim(),
+        lat: a.lat!,
+        lon: a.lon!,
+        altFt,
+        speedKt: Number.isFinite(a.gs) ? a.gs! : 0,
+        bearingDeg: Number.isFinite(a.track) ? a.track! : 0,
+        verticalFpm: Number.isFinite(a.baro_rate) ? a.baro_rate : undefined,
+        observedMs: obsMs,
+        onGround,
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 /** Hydrate real-time official HKSAR feeds directly from CORS-open endpoints whenever Worker /pulse.json is absent or missing feeds. */
 async function hydrateDirectLivePulse(base: PulseSnapshot | null): Promise<PulseSnapshot> {
   const feeds: PulseSnapshot["feeds"] = { ...(base?.feeds ?? {}) };
@@ -243,11 +291,12 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   const cesiumWrap = h("div", { id: "cesiumWrap", hidden: "" });
   const presetsEl = h("div", { id: "v2Presets" });
   const timelineEl = h("div", { id: "v2Timeline" });
+  const roadLegendEl = h("div", { id: "v2RoadLegend", hidden: "" });
   const pipEl = h("div", { id: "v2PipWall", hidden: "" });
   const dossierEl = h("div", { id: "v2Dossier", hidden: "" });
   const brainEl = h("div", { id: "v2CityBrain", hidden: "" });
   const noticeEl = h("div", { class: "v2-notice", hidden: "" });
-  mapWrap.append(cesiumWrap, presetsEl, pipEl, dossierEl, noticeEl);
+  mapWrap.append(cesiumWrap, presetsEl, roadLegendEl, pipEl, dossierEl, noticeEl);
 
   const showNotice = (msg: string) => {
     noticeEl.textContent = msg;
@@ -280,6 +329,176 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   let cesiumHandle: CesiumTwinHandle | null = null;
   let presets: { sync(): void } | null = null;
   let cesiumLoading = false;
+  let roadSpeed3dOn = true;
+
+  // Lazy 3D live vehicle state (only hydrated & ticked while 3D engine is active)
+  let aircraftTracks: GpsTrack[] = [];
+  let mtrLiveCache: { mtr: MtrStationsData; schedules: MtrSchedule[]; trackIndex: MtrTrackIndex; fetchedAt: number } | null = null;
+  let latest3dTrains: Transit3dVehicle[] = [];
+  let latest3dBuses: Transit3dVehicle[] = [];
+  let snappedBusStates: { base: Transit3dVehicle; snap: RoadSnapResult }[] = [];
+  let roadSnapper: RoadSnapper = createRoadSnapper(null);
+  let roadSnapperPromise: Promise<RoadSnapper> | null = null;
+  let trainsLoading = false;
+  let busesLoading = false;
+  let vehicleTickTimer: number | null = null;
+  let feedRefreshTimersStarted = false;
+
+  const renderRoadLegend = () => {
+    const is3d = store.get().engine === "cesium";
+    roadLegendEl.hidden = !is3d || !roadSpeed3dOn;
+    if (roadLegendEl.hidden) return;
+    const tc = lang() === "tc";
+    clear(roadLegendEl);
+    roadLegendEl.append(
+      h("span", { class: "rl3-title" }, tc ? "TD 即時車速" : "TD Live Speed"),
+      h("span", { class: "rl3-item" }, h("i", { class: "rl3-dot", style: "background:#10b981" }), tc ? "≥45 暢順" : "≥45 Smooth"),
+      h("span", { class: "rl3-item" }, h("i", { class: "rl3-dot", style: "background:#f59e0b" }), tc ? "20–44 繁忙" : "20–44 Busy"),
+      h("span", { class: "rl3-item" }, h("i", { class: "rl3-dot", style: "background:#ff3b5c" }), tc ? "<20 緩慢" : "<20 Slow"),
+    );
+  };
+  onLangChange(renderRoadLegend);
+
+  const ensureRoadSnapper = async (): Promise<RoadSnapper> => {
+    if (roadSnapper.roadCount > 0) return roadSnapper;
+    const latestFc = deps.trafficCtrl.getLatest()?.fc ?? null;
+    if (latestFc && latestFc.features.length > 0) {
+      roadSnapper = createRoadSnapper(latestFc);
+      return roadSnapper;
+    }
+    if (!roadSnapperPromise) {
+      roadSnapperPromise = fetch("data/traffic_roads.geojson")
+        .then((r) => (r.ok ? (r.json() as Promise<GeoJSON.FeatureCollection>) : null))
+        .then((fc) => {
+          if (fc && roadSnapper.roadCount === 0) roadSnapper = createRoadSnapper(fc);
+          return roadSnapper;
+        })
+        .catch(() => roadSnapper);
+    }
+    return roadSnapperPromise;
+  };
+
+  const tick3dTrains = () => {
+    if (!mtrLiveCache) return;
+    const elapsedMin = (Date.now() - mtrLiveCache.fetchedAt) / 60_000;
+    const adjusted = mtrLiveCache.schedules.map((s) => ({ ...s, ttnt: Math.max(0, s.ttnt - elapsedMin) }));
+    const est = estimateMtrTrains(adjusted, mtrLiveCache.mtr, mtrLiveCache.trackIndex);
+    const tc = lang() === "tc";
+    const seenIds = new Set<string>();
+    latest3dTrains = est.map((t) => {
+      const elev = classifyMtrSection(t.line, t.fromSta, t.toSta);
+      // Stable ID anchored to predicted arrival minute at terminus so 1.5s ticks never break lock
+      const etaEpochMin = Math.round((mtrLiveCache!.fetchedAt + (t.ttnt + elapsedMin) * 60_000) / 60_000);
+      let stableId = `${t.line}-${t.dest}-${etaEpochMin}`;
+      let dup = 1;
+      while (seenIds.has(stableId)) {
+        stableId = `${t.line}-${t.dest}-${etaEpochMin}-${dup++}`;
+      }
+      seenIds.add(stableId);
+      return {
+        id: stableId,
+        title: `${t.line} 往${t.dest_tc || t.dest}`,
+        subtitle: `${t.line} · ${tc ? elev.labelTc : elev.labelEn} · 往 ${t.dest_tc || t.dest} (${t.ttnt.toFixed(1)}m) [推算]`,
+        lat: t.lat,
+        lon: t.lon,
+        altM: elev.altM,
+        bearingDeg: t.heading,
+        speedKmh: 55,
+        underground: elev.underground,
+        gradeLabel: tc ? elev.labelTc : elev.labelEn,
+        lineCode: t.line,
+      };
+    });
+    cesiumHandle?.updateTrains(latest3dTrains);
+  };
+
+  const refresh3dTrains = async () => {
+    if (trainsLoading) return;
+    trainsLoading = true;
+    try {
+      const mtrSrc = {
+        id: "mtr_next_train",
+        name: "MTR",
+        type: "json",
+        url: "https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php",
+        fetch: "browser" as const,
+      };
+      const { mtr, schedules, trackIndex } = await fetchMtrData(mtrSrc);
+      mtrLiveCache = { mtr, schedules, trackIndex, fetchedAt: Date.now() };
+      tick3dTrains();
+    } catch (err) {
+      console.warn("[hkcm] refresh3dTrains failed:", err);
+    } finally {
+      trainsLoading = false;
+    }
+  };
+
+  const tick3dBuses = (dtSec = 1.5) => {
+    if (snappedBusStates.length === 0) return;
+    latest3dBuses = snappedBusStates.map((entry) => {
+      entry.snap = advanceAlongRoad(entry.snap, dtSec, entry.base.speedKmh ?? 28, roadSnapper);
+      return {
+        ...entry.base,
+        lat: entry.snap.lat,
+        lon: entry.snap.lon,
+        bearingDeg: entry.snap.bearingDeg,
+        speedKmh: entry.snap.speedKmh ?? entry.base.speedKmh ?? 28,
+        roadName: entry.snap.roadName,
+        snapped: entry.snap.snapped,
+      };
+    });
+    cesiumHandle?.updateBuses(latest3dBuses);
+  };
+
+  const refresh3dBuses = async () => {
+    if (busesLoading) return;
+    busesLoading = true;
+    try {
+      const [data, sample, snapper] = await Promise.all([Bus.loadBusData(), Bus.loadLiveStops(), ensureRoadSnapper()]);
+      const [kmb, ctb] = await Promise.all([
+        Promise.allSettled(sample.KMB.slice(0, 24).map((stop) => Bus.fetchStopETA(stop))),
+        Promise.allSettled(sample.CTB.slice(0, 16).map((p) => Bus.fetchCtbETA(p.stop, p.route))),
+      ]);
+      const allEtas: Bus.BusETA[] = [];
+      for (const r of [...kmb, ...ctb]) {
+        if (r.status === "fulfilled") allEtas.push(...r.value);
+      }
+      const pos = Bus.estimatePositions(allEtas, data);
+      snappedBusStates = pos.map((p, i) => {
+        const snap = snapper.snap(p.lat, p.lng, p.bearing, 180);
+        const speedKmh = snap.speedKmh ?? 28;
+        const base: Transit3dVehicle = {
+          id: `${p.co}-${p.route}-${i}`,
+          title: `${p.co} ${p.route}`,
+          subtitle: `${snap.roadName ? `${snap.roadName} · ` : ""}下站：${p.nextStop} (${Math.round(p.etaMin)}m) [推算]`,
+          lat: snap.lat,
+          lon: snap.lon,
+          altM: 1.6,
+          bearingDeg: snap.bearingDeg,
+          speedKmh,
+          roadName: snap.roadName,
+          snapped: snap.snapped,
+          operator: p.co,
+          route: p.route,
+        };
+        return { base, snap };
+      });
+      latest3dBuses = snappedBusStates.map((e) => e.base);
+      cesiumHandle?.updateBuses(latest3dBuses);
+    } catch {
+      /* optional */
+    } finally {
+      busesLoading = false;
+    }
+  };
+
+  const refresh3dAircraft = async () => {
+    const tracks = await fetchAircraftTracks();
+    if (tracks.length > 0) {
+      aircraftTracks = tracks;
+      cesiumHandle?.updateAircraft(aircraftTracks);
+    }
+  };
 
   // 2D camera FOV cone, My Commute corridor, 500m Dossier Geo-Fence Ring & 2D City Brain Beacons
   const fovSrc = "v2-camera-fov";
@@ -553,8 +772,12 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     }
   };
 
-  deps.trafficCtrl.onUpdate((_fc, summary) => {
+  deps.trafficCtrl.onUpdate((fc, summary) => {
     void summary;
+    if (fc.features.length > 0 && roadSnapper.roadCount === 0) {
+      roadSnapper = createRoadSnapper(fc);
+    }
+    cesiumHandle?.setLiveTrafficRoads(fc);
     recomputeCityBrain();
   });
 
@@ -570,6 +793,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     latestPulse = snap;
     const atmo = parseAtmosphereFromPulse(snap);
     store.patch({ atmosphere: atmo });
+    cesiumHandle?.setAtmosphere(atmo);
     const spdXml = typeof snap.feeds["td_detector_avg_speed"]?.data === "string" ? (snap.feeds["td_detector_avg_speed"]!.data as string) : null;
     if (spdXml) void deps.trafficCtrl.applySpeedXml(spdXml);
     renderCorrelations(snap);
@@ -627,6 +851,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   const syncBodyLayout = () => {
     document.body.dataset["layout"] = store.get().layout;
     document.body.dataset["engine"] = store.get().engine;
+    renderRoadLegend();
     window.setTimeout(() => map.resize(), 120);
   };
 
@@ -667,6 +892,45 @@ export function mountV2(deps: V2MountDeps): V2Handle {
         showNotice,
       );
       cesiumHandle.setClockOffsetMinutes(store.get().time.offsetMin);
+      cesiumHandle.setAtmosphere(store.get().atmosphere);
+      cesiumHandle.setRoadSpeedVisible(roadSpeed3dOn);
+
+      const latestRoads = deps.trafficCtrl.getLatest();
+      if (latestRoads) {
+        cesiumHandle.setLiveTrafficRoads(latestRoads.fc);
+      } else {
+        void deps.trafficCtrl.refreshDirect();
+      }
+
+      // Hydrate live 3D vehicle streams lazily (only when entering 3D)
+      if (aircraftTracks.length > 0) cesiumHandle.updateAircraft(aircraftTracks);
+      else void refresh3dAircraft();
+      if (latest3dTrains.length > 0) cesiumHandle.updateTrains(latest3dTrains);
+      else void refresh3dTrains();
+      if (latest3dBuses.length > 0) cesiumHandle.updateBuses(latest3dBuses);
+      else void refresh3dBuses();
+
+      if (vehicleTickTimer === null) {
+        vehicleTickTimer = window.setInterval(() => {
+          if (store.get().engine !== "cesium" || !cesiumHandle) return;
+          if (aircraftTracks.length > 0) cesiumHandle.updateAircraft(aircraftTracks);
+          tick3dTrains();
+          tick3dBuses(1.5);
+        }, 1500);
+      }
+      if (!feedRefreshTimersStarted) {
+        feedRefreshTimersStarted = true;
+        window.setInterval(() => {
+          if (store.get().engine === "cesium") void refresh3dAircraft();
+        }, 30_000);
+        window.setInterval(() => {
+          if (store.get().engine === "cesium") {
+            void refresh3dTrains();
+            void refresh3dBuses();
+          }
+        }, 90_000);
+      }
+      renderRoadLegend();
       return cesiumHandle;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -835,6 +1099,12 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       });
     },
     isGlobalOn: () => livingAtlasCtrl.isVisible(),
+    onToggleRoadSpeed: () => {
+      roadSpeed3dOn = !roadSpeed3dOn;
+      cesiumHandle?.setRoadSpeedVisible(roadSpeed3dOn);
+      renderRoadLegend();
+    },
+    isRoadSpeedOn: () => roadSpeed3dOn,
     onNearMe,
     timelineEl,
   });

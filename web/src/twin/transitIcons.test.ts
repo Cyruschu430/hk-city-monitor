@@ -1,13 +1,29 @@
 // transitIcons.test.ts — Offline unit tests for 2D bus/MTR monitor icon metadata,
 // glowing/flashing incident pulse kinematics, HK 3D camera bounds, and solar/ocean lighting.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   busOperatorStyle,
+  formatAircraftAltBadge,
   incidentPulseState,
   mtrLineColor,
   parseBusTitle,
   parseMtrLineCode,
+  shortFerryOperator,
 } from "./transitIcons.ts";
+import {
+  MTR_TRACKING_F2_OPACITY,
+  VEHICLE_GLB_SPECS,
+  computeGodsEyeChaseParams,
+  formatVehiclePickId,
+  groundCacheKey,
+  isInHkLiveBounds,
+  parseVehiclePickId,
+  resolveF2OpacityForLock,
+  resolveHkRainState,
+} from "./hkLive3d.ts";
 import { encodeTwinUrl, readInitialTwinState } from "../core/twinStore.ts";
 import { VIEWPOINTS } from "../data/viewpoints.ts";
 import { targetPanelIdsForInsight } from "../lib/spatialBrain.ts";
@@ -132,5 +148,64 @@ assert.equal(nightScene.sunLightIntensity, 0, "sunlight must turn off below hori
 assert.ok(nightScene.nightLightIntensity > 0.2, "night skylight floor must keep the night city readable");
 assert.equal(dayScene.nightLightIntensity, 0, "skylight floor must be off in daylight");
 assert.ok(nightScene.f2Tint.b > nightScene.f2Tint.r, "night F2 tint must be cool moonlit blue");
+
+assert.ok(nightScene.f2Tint.b > nightScene.f2Tint.r, "night F2 tint must be cool moonlit blue");
+
+// 9) 3D Live Streams LOD: icon badges, shared GLB specs, pick IDs, MTR F2 80% transparency & god's-eye chase
+assert.equal(shortFerryOperator("天星小輪"), "天星");
+assert.equal(shortFerryOperator("新渡輪"), "新渡輪");
+assert.equal(shortFerryOperator("港九小輪"), "港九");
+assert.equal(shortFerryOperator("富裕小輪"), "富裕");
+assert.equal(formatAircraftAltBadge(12400, false), "FL124");
+assert.equal(formatAircraftAltBadge(0, true), "GND");
+assert.equal(formatAircraftAltBadge(null, false), "ADS-B");
+
+assert.equal(VEHICLE_GLB_SPECS.aircraft.uri, "./models/aircraft.glb");
+assert.equal(VEHICLE_GLB_SPECS.ferry.uri, "./models/ferry.glb");
+assert.equal(VEHICLE_GLB_SPECS.train.uri, "./models/mtr_train.glb");
+assert.equal(VEHICLE_GLB_SPECS.bus.uri, "./models/hk_bus.glb");
+
+assert.deepEqual(parseVehiclePickId(formatVehiclePickId("train", "TWL-12")), { kind: "train", id: "TWL-12" });
+assert.deepEqual(parseVehiclePickId("aircraft:CPA123"), { kind: "aircraft", id: "CPA123" });
+assert.equal(parseVehiclePickId("unknown:1"), null);
+assert.equal(parseVehiclePickId(null), null);
+
+// MTR tracking drops LandsD F2 tileset opacity to 0.2 (80% transparent); release/other kinds stay 1.0
+assert.equal(MTR_TRACKING_F2_OPACITY, 0.2);
+assert.equal(resolveF2OpacityForLock("train"), 0.2);
+assert.equal(resolveF2OpacityForLock("aircraft"), 1.0);
+assert.equal(resolveF2OpacityForLock("ferry"), 1.0);
+assert.equal(resolveF2OpacityForLock("bus"), 1.0);
+assert.equal(resolveF2OpacityForLock(null), 1.0);
+
+// God's-eye chase params stay overhead oblique
+const acChase = computeGodsEyeChaseParams("aircraft", 90);
+const mtrUgChase = computeGodsEyeChaseParams("train", 180, true);
+assert.ok(acChase.pitchDeg <= -35 && acChase.pitchDeg >= -70);
+assert.ok(mtrUgChase.pitchDeg <= -45 && mtrUgChase.rangeM >= 200);
+assert.equal(isInHkLiveBounds(22.29, 114.17), true);
+assert.equal(isInHkLiveBounds(23.5, 114.17), false);
+assert.equal(groundCacheKey(22.2901, 114.1674), groundCacheKey(22.2902, 114.1673));
+
+// 10) HKO-driven lightweight 3D rain state + test override
+const dryAtmo = { visibilityKm: 10, lightningPastHour: 0, maxDistrictRainMm: 0, tempC: 24, warnings: [] };
+const lightRainAtmo = { ...dryAtmo, maxDistrictRainMm: 3.5 };
+const redRainAtmo = { ...dryAtmo, maxDistrictRainMm: 12, warnings: ["WRAINR"] };
+assert.deepEqual(resolveHkRainState(dryAtmo, null), { active: false, intensity: 0, override: null, source: "none" });
+assert.equal(resolveHkRainState(lightRainAtmo, null).active, true);
+assert.equal(resolveHkRainState(lightRainAtmo, null).source, "hko");
+assert.ok(resolveHkRainState(redRainAtmo, null).intensity >= 0.85);
+assert.equal(resolveHkRainState(dryAtmo, true).active, true);
+assert.equal(resolveHkRainState(dryAtmo, true).source, "override");
+assert.equal(resolveHkRainState(dryAtmo, 0.45).intensity, 0.45);
+assert.equal(resolveHkRainState(redRainAtmo, false).active, false);
+assert.equal(resolveHkRainState(redRainAtmo, 0).active, false);
+
+// 11) Performance guardrail: preRender hot loop in cesiumTwin.ts must never invoke globe.getHeight()
+const cesiumTwinSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "cesiumTwin.ts"), "utf8");
+const preRenderIdx = cesiumTwinSrc.indexOf("viewer.scene.preRender.addEventListener");
+assert.ok(preRenderIdx > 0, "expected preRender listener in cesiumTwin.ts");
+const preRenderSlice = cesiumTwinSrc.slice(preRenderIdx, preRenderIdx + 2400);
+assert.ok(!preRenderSlice.includes("globe.getHeight("), "preRender must never call globe.getHeight()");
 
 console.log("transitIcons.test.ts: ALL PASS");

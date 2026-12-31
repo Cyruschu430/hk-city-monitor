@@ -48,7 +48,7 @@ export const WALKTHROUGH_SLIDES: WalkthroughSlide[] = [
     },
     bullets: [
       { tc: "點擊工具列「3D 實景」或按快捷鍵 3 進入 CesiumJS 3D 底座", en: "Click '3D Twin' or press shortcut 3 to enter the CesiumJS 3D base view" },
-      { tc: "點擊「維港天際 / 太平山巔 / 機場三跑 / 昂船洲橋」等視角按鈕一秒飛往經典地標", en: "One-click viewpoint pills fly smoothly to Victoria Harbour, The Peak, HKIA, and Kwai Tsing" },
+      { tc: "點擊「維港 / 太平山 / 機場 / 昂船洲大橋」等視角按鈕一秒飛往經典地標", en: "One-click viewpoint pills fly smoothly to Victoria Harbour, The Peak, HKIA and Stonecutters Bridge" },
       { tc: "3D 模式下方工具列會出現時間軸，可拖動切換日夜天文光影與海面波光", en: "While the 3D view is on, a timeline tab appears in the top toolbar to scrub sun/moon lighting and ocean reflections" },
     ],
     icon: "🌐",

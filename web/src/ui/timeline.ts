@@ -34,6 +34,7 @@ function formatHktAt(offsetMin: number): string {
 export function createTimeline(deps: TimelineDeps): { setHistoryKeys(keys: string[]): void } {
   const { root, store } = deps;
   let playing = false;
+  let expanded = false;
   let timer: number | null = null;
   let historyKeys: string[] = [];
 
@@ -57,6 +58,7 @@ export function createTimeline(deps: TimelineDeps): { setHistoryKeys(keys: strin
   let rangeEl: HTMLInputElement | null = null;
   let liveBtn: HTMLElement | null = null;
   let playBtn: HTMLElement | null = null;
+  let toggleBtn: HTMLButtonElement | null = null;
 
   const paintLabels = (c: TimeCursor) => {
     if (labelEl) {
@@ -66,6 +68,7 @@ export function createTimeline(deps: TimelineDeps): { setHistoryKeys(keys: strin
     if (clockEl) clockEl.textContent = `${formatHktAt(c.offsetMin)} HKT`;
     if (rangeEl) rangeEl.value = String(c.offsetMin);
     if (liveBtn) liveBtn.classList.toggle("is-on", c.mode === "live");
+    if (toggleBtn) toggleBtn.textContent = formatOffset(c.offsetMin);
   };
 
   const stop = () => {
@@ -80,6 +83,31 @@ export function createTimeline(deps: TimelineDeps): { setHistoryKeys(keys: strin
   const build = () => {
     const tc = lang() === "tc";
     clear(root);
+    root.classList.toggle("is-expanded", expanded);
+
+    toggleBtn = h(
+      "button",
+      {
+        class: `tl-badge${expanded ? "" : " v2-pill"}`,
+        type: "button",
+        "data-mode": store.get().time.mode,
+        "aria-expanded": String(expanded),
+        "aria-label": tc ? "時間軸（點擊展開／收起）" : "4D timeline (click to expand / collapse)",
+        title: tc ? "4D 時間軸：-24h 回放 至 +2h 預報" : "4D timeline: -24h replay to +2h nowcast",
+        onclick: () => {
+          expanded = !expanded;
+          if (!expanded) stop();
+          build();
+        },
+      },
+      formatOffset(store.get().time.offsetMin),
+    ) as HTMLButtonElement;
+
+    if (!expanded) {
+      root.append(toggleBtn);
+      paintLabels(store.get().time);
+      return;
+    }
 
     playBtn = h(
       "button",
@@ -118,7 +146,7 @@ export function createTimeline(deps: TimelineDeps): { setHistoryKeys(keys: strin
       emitOffset(Number(rangeEl!.value));
     });
 
-    labelEl = h("span", { class: "tl-badge", "data-mode": "live" });
+    labelEl = toggleBtn;
     clockEl = h("span", { class: "tl-clock" });
 
     liveBtn = h(
@@ -139,7 +167,7 @@ export function createTimeline(deps: TimelineDeps): { setHistoryKeys(keys: strin
       h("span", { class: "tl-edge" }, "-24h"),
       rangeEl,
       h("span", { class: "tl-edge" }, "+2h"),
-      labelEl,
+      toggleBtn,
       clockEl,
       liveBtn,
     );

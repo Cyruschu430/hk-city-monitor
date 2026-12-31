@@ -95,7 +95,204 @@ export function incidentPulseState(timeMs: number, phaseOffsetRad = 0, focused =
 
 const busIconCache = new Map<string, string>();
 const mtrIconCache = new Map<string, string>();
+const aircraftIconCache = new Map<string, string>();
+const ferryIconCache = new Map<string, string>();
 const glowIconCache = new Map<string, string>();
+
+/** Shorten a ferry operator name for compact 2D billboard pills. */
+export function shortFerryOperator(operator?: string): string {
+  const s = (operator ?? "渡輪").trim();
+  if (/天星|star/i.test(s)) return "天星";
+  if (/新渡輪|sun/i.test(s)) return "新渡輪";
+  if (/港九|hkkf/i.test(s)) return "港九";
+  if (/富裕|fortune/i.test(s)) return "富裕";
+  return s.slice(0, 4) || "渡輪";
+}
+
+/** Format aircraft altitude for compact 2D billboard pills (e.g. FL120 or 地面). */
+export function formatAircraftAltBadge(altFt: number | null | undefined, onGround = false): string {
+  if (onGround) return "GND";
+  if (typeof altFt === "number" && Number.isFinite(altFt) && altFt > 0) {
+    return altFt >= 1000 ? `FL${Math.round(altFt / 100)}` : `${Math.round(altFt)}ft`;
+  }
+  return "ADS-B";
+}
+
+/**
+ * Draw a crisp 2D live-tracking aircraft monitor icon (ADS-B cyan badge + callsign + altitude).
+ * Cached by callsign + altBand + frozen state so updates incur zero canvas allocations.
+ */
+export function makeAircraftMonitorIcon(callsign: string, altBadge = "ADS-B", frozen = false): string {
+  const cleanId = (callsign.trim() || "AC").slice(0, 7).toUpperCase();
+  const cleanAlt = altBadge.slice(0, 6);
+  const key = `${cleanId}:${cleanAlt}:${frozen ? "1" : "0"}`;
+  const cached = aircraftIconCache.get(key);
+  if (cached) return cached;
+
+  const w = 132;
+  const h = 58;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d");
+  if (ctx) {
+    const accent = frozen ? "#94a3b8" : "#38bdf8";
+    const badgeBg = frozen ? "#475569" : "#0284c7";
+
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+    ctx.shadowBlur = 6;
+    ctx.shadowOffsetY = 2;
+    ctx.beginPath();
+    ctx.roundRect(4, 4, w - 8, 42, 12);
+    ctx.fillStyle = "rgba(7, 15, 28, 0.92)";
+    ctx.fill();
+    ctx.restore();
+
+    ctx.beginPath();
+    ctx.roundRect(4, 4, w - 8, 42, 12);
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = accent;
+    ctx.stroke();
+
+    // Pointer triangle
+    ctx.beginPath();
+    ctx.moveTo(w / 2 - 7, 46);
+    ctx.lineTo(w / 2 + 7, 46);
+    ctx.lineTo(w / 2, 55);
+    ctx.closePath();
+    ctx.fillStyle = accent;
+    ctx.fill();
+
+    // Left sky-blue badge with white airliner silhouette
+    ctx.beginPath();
+    ctx.roundRect(7, 7, 36, 36, 9);
+    ctx.fillStyle = badgeBg;
+    ctx.fill();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    // Top-down airliner silhouette centered at (25, 25)
+    ctx.moveTo(25, 11);
+    ctx.lineTo(27.5, 19);
+    ctx.lineTo(38, 25);
+    ctx.lineTo(38, 28);
+    ctx.lineTo(27.5, 25.5);
+    ctx.lineTo(27, 33);
+    ctx.lineTo(31, 36.5);
+    ctx.lineTo(31, 38.5);
+    ctx.lineTo(25, 36.5);
+    ctx.lineTo(19, 38.5);
+    ctx.lineTo(19, 36.5);
+    ctx.lineTo(23, 33);
+    ctx.lineTo(22.5, 25.5);
+    ctx.lineTo(12, 28);
+    ctx.lineTo(12, 25);
+    ctx.lineTo(22.5, 19);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = frozen ? "#cbd5e1" : "#7dd3fc";
+    ctx.font = "700 10px JetBrains Mono, monospace";
+    ctx.textBaseline = "top";
+    ctx.fillText(frozen ? `${cleanAlt} 舊` : cleanAlt, 49, 9);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = cleanId.length > 5 ? "800 14px JetBrains Mono, sans-serif" : "800 16px JetBrains Mono, sans-serif";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(cleanId, 49, 41);
+  }
+
+  const url = c.toDataURL("image/png");
+  if (aircraftIconCache.size > 160) aircraftIconCache.clear();
+  aircraftIconCache.set(key, url);
+  return url;
+}
+
+/**
+ * Draw a crisp 2D live-tracking harbour ferry monitor icon (operator colour + vessel silhouette + 推算 badge).
+ * Cached by operator + colour so updates incur zero canvas allocations.
+ */
+export function makeFerryMonitorIcon(operator: string, colorHex = "#10b981"): string {
+  const shortOp = shortFerryOperator(operator);
+  const key = `${shortOp}:${colorHex.toLowerCase()}`;
+  const cached = ferryIconCache.get(key);
+  if (cached) return cached;
+
+  const w = 128;
+  const h = 58;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d");
+  if (ctx) {
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+    ctx.shadowBlur = 6;
+    ctx.shadowOffsetY = 2;
+    ctx.beginPath();
+    ctx.roundRect(4, 4, w - 8, 42, 12);
+    ctx.fillStyle = "rgba(6, 20, 24, 0.92)";
+    ctx.fill();
+    ctx.restore();
+
+    ctx.beginPath();
+    ctx.roundRect(4, 4, w - 8, 42, 12);
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = colorHex;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(w / 2 - 7, 46);
+    ctx.lineTo(w / 2 + 7, 46);
+    ctx.lineTo(w / 2, 55);
+    ctx.closePath();
+    ctx.fillStyle = colorHex;
+    ctx.fill();
+
+    // Left coloured badge with white Star Ferry silhouette
+    ctx.beginPath();
+    ctx.roundRect(7, 7, 36, 36, 9);
+    ctx.fillStyle = colorHex;
+    ctx.fill();
+
+    ctx.fillStyle = "#ffffff";
+    // Funnel
+    ctx.fillRect(22.5, 13, 5, 5);
+    // Upper cabin
+    ctx.beginPath();
+    ctx.roundRect(15, 18, 20, 7, 2);
+    ctx.fill();
+    // Hull
+    ctx.beginPath();
+    ctx.moveTo(11, 26);
+    ctx.lineTo(39, 26);
+    ctx.lineTo(35, 34);
+    ctx.lineTo(15, 34);
+    ctx.closePath();
+    ctx.fill();
+    // Cabin windows
+    ctx.fillStyle = "#062024";
+    ctx.fillRect(18, 20, 4, 3);
+    ctx.fillRect(23.5, 20, 4, 3);
+    ctx.fillRect(29, 20, 4, 3);
+
+    // "推算" tag + operator name
+    ctx.fillStyle = "#a7f3d0";
+    ctx.font = "700 10px JetBrains Mono, sans-serif";
+    ctx.textBaseline = "top";
+    ctx.fillText("渡輪·推算", 49, 9);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "800 16px sans-serif";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(shortOp, 49, 41);
+  }
+
+  const url = c.toDataURL("image/png");
+  ferryIconCache.set(key, url);
+  return url;
+}
 
 /**
  * Draw a crisp 2D live-tracking HK bus monitor icon (KMB/CTB/LWB double-decker badge + route pill).
@@ -170,11 +367,11 @@ export function makeBusMonitorIcon(operator: string, route: string): string {
     ctx.fillRect(16, 35, 4.5, 3);
     ctx.fillRect(29.5, 35, 4.5, 3);
 
-    // Operator micro-tag + bold route number
+    // Operator micro-tag + bold route number (explicitly marks 推算 / estimated)
     ctx.fillStyle = style.accent;
-    ctx.font = "700 10px JetBrains Mono, monospace";
+    ctx.font = "700 9.5px JetBrains Mono, sans-serif";
     ctx.textBaseline = "top";
-    ctx.fillText(style.label, 50, 9);
+    ctx.fillText(`${style.label}·推算`, 50, 9);
 
     ctx.fillStyle = "#ffffff";
     ctx.font = cleanRoute.length > 4 ? "800 17px JetBrains Mono, sans-serif" : "800 20px JetBrains Mono, sans-serif";
@@ -198,7 +395,7 @@ export function makeMtrMonitorIcon(lineCode: string, underground = false): strin
   if (cached) return cached;
 
   const lineCol = mtrLineColor(code);
-  const w = 124;
+  const w = 136;
   const h = 58;
   const c = document.createElement("canvas");
   c.width = w;
@@ -265,11 +462,11 @@ export function makeMtrMonitorIcon(lineCode: string, underground = false): strin
     ctx.lineTo(32, 37.5);
     ctx.stroke();
 
-    // MTR tag + Line code
+    // MTR tag + Line code (explicitly marks 推算 / estimated)
     ctx.fillStyle = underground ? "#67e8f9" : "#cbd5e1";
-    ctx.font = "700 10px JetBrains Mono, monospace";
+    ctx.font = "700 9.5px JetBrains Mono, sans-serif";
     ctx.textBaseline = "top";
-    ctx.fillText(underground ? "MTR 地下" : "MTR", 48, 9);
+    ctx.fillText(underground ? "MTR 地下·推算" : "MTR·推算", 48, 9);
 
     ctx.fillStyle = "#ffffff";
     ctx.font = "800 19px JetBrains Mono, sans-serif";

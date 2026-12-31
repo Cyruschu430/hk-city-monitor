@@ -1,34 +1,133 @@
-// cesiumTwin.ts — Lazy-loaded Photorealistic CesiumJS 3D Base Engine (LandsD Open3D HK F2).
+// cesiumTwin.ts — Lazy-loaded Photorealistic CesiumJS 3D Engine (LandsD Open3D HK F2 + LOD Live Streams).
 //
-// Deliberately base-only for high photorealism and smooth >=50 FPS performance:
-//   - Esri WorldElevation3D / Terrain3D 65x65 DTM terrain
-//   - Esri World Imagery satellite drape
-//   - LandsD Open3D HK F2 photorealistic textured 3D Mesh via Worker /config/3d (wgs84.f2 only; native LOD)
-//   - Hong Kong territory camera bounds (pan & zoom constrained inside HK)
-//   - Photorealistic dynamic-wave Hong Kong Ocean Water synced to real astronomical Sun/Moon & sky reflections
-//   - Real-time Hong Kong astronomical clock (with 4D timeline offset) & Cesium SunLight + globe lighting
-//   - Zero live stream layers or per-frame globe.getHeight() hot-path calls
+// Architecture (high-FPS >= 45 target, zero per-frame globe.getHeight() hot-path calls):
+//   - Base: Esri WorldElevation3D / Terrain3D 65x65 DTM + Esri World Imagery + LandsD Open3D HK F2 mesh
+//     + dynamic-wave Hong Kong Ocean Water + real-time astronomical Sun/Moon & 4D timeline clock
+//   - Camera envelope: strictly clamped within Hong Kong territory (`hkBounds.ts`)
+//   - Live vehicles LOD (`aircraft` / `ferry` / `train` / `bus`):
+//       * Overview: 2D canvas sprites in a single `BillboardCollection` + short vertical stems in
+//         `PolylineCollection` (ZERO GLB models in overview).
+//       * Click any vehicle: hide its 2D icon, load ONLY ONE shared GLB (`aircraft.glb`, `ferry.glb`,
+//         `mtr_train.glb`, `hk_bus.glb`), and follow with a smooth god's-eye camera (no HUD / no orbit pill).
+//       * Click same vehicle, click elsewhere, or press Esc: release lock, destroy GLB, restore 2D icon.
+//   - MTR tracking X-ray: LandsD F2 tileset automatically switches to 80% transparent (`opacity = 0.2`)
+//     while tracking an MTR train (plus translucent terrain if underground), restoring cleanly on release.
+//   - TD live road speed overlay: GPU-batched `GroundPolylinePrimitive` clamped to Terrain3D & F2 mesh,
+//     reusing 2.5D traffic data and speed band colours (`#10b981` / `#f59e0b` / `#ff3b5c`).
+//   - Lightweight HKO-driven rain effect: zero allocation when dry; single procedural PostProcessStage
+//     when HKO rainfall/warnings indicate rain or forced via `setRainOverride(...)`.
 
 import "cesium/Build/Cesium/Widgets/widgets.css";
 import * as Cesium from "cesium";
 import { WORKER_BASE, hasWorker } from "../config.ts";
-import type { CameraPose } from "../core/twinStore.ts";
+import { deadReckonGps, type GpsTrack } from "../core/kinetics.ts";
+import type { AssetKind, CameraPose, TrackedAsset, TwinAtmosphere } from "../core/twinStore.ts";
+import { estimateHarbourFerries, type EstimatedFerry } from "../data/harbour_fairways.ts";
 import { addHkWater, type HkWaterHandle } from "./hkWater.ts";
 import { createHkTerrainProvider, WORLD_TERRAIN_URL } from "./hkTerrain.ts";
 import { computeSceneSolarLighting, computeSolarAngles } from "./hkSun.ts";
+import { createHkRainEffect, type HkRainState } from "./hkRain.ts";
 import {
   HK_3D_CAMERA_BOUNDS,
   HK_3D_MAX_ZOOM_M,
   HK_3D_MIN_ZOOM_M,
+  HK_CORE_BOUNDS,
   clampHkCameraPosition,
   clampHkTargetPose,
 } from "./hkBounds.ts";
+import {
+  VEHICLE_GLB_SPECS,
+  computeGodsEyeChaseParams,
+  formatVehiclePickId,
+  groundCacheKey,
+  isInHkLiveBounds,
+  parseVehiclePickId,
+  resolveF2OpacityForLock,
+} from "./hkLive3d.ts";
+import {
+  busOperatorStyle,
+  formatAircraftAltBadge,
+  makeAircraftMonitorIcon,
+  makeBusMonitorIcon,
+  makeFerryMonitorIcon,
+  makeMtrMonitorIcon,
+  mtrLineColor,
+  parseBusTitle,
+  parseMtrLineCode,
+} from "./transitIcons.ts";
+
+export interface Transit3dVehicle {
+  id: string;
+  title: string;
+  subtitle: string;
+  lat: number;
+  lon: number;
+  altM?: number;
+  bearingDeg: number;
+  speedKmh?: number;
+  underground?: boolean;
+  gradeLabel?: string;
+  roadName?: string;
+  snapped?: boolean;
+  operator?: string;
+  route?: string;
+  lineCode?: string;
+}
 
 export interface CesiumTwinHandle {
   flyToPose(pose: CameraPose, durationS?: number): void;
   getPose(): CameraPose;
   setClockOffsetMinutes(offsetMin: number): void;
+  setAtmosphere(atmo: TwinAtmosphere | null): void;
+  setLiveTrafficRoads(fc: GeoJSON.FeatureCollection | null): void;
+  setRoadSpeedVisible(on: boolean): void;
+  isRoadSpeedVisible(): boolean;
+  setRainOverride(mode: boolean | number | null): void;
+  isRainActive(): boolean;
+  getRainState(): HkRainState;
+  updateAircraft(tracks: GpsTrack[]): void;
+  updateTrains(trains: Transit3dVehicle[]): void;
+  updateBuses(buses: Transit3dVehicle[]): void;
+  getAssetsByKind(kind: AssetKind): TrackedAsset[];
+  lockAsset(kind: AssetKind, id: string): boolean;
+  unlockAsset(): void;
+  getLockedAsset(): TrackedAsset | null;
   dispose(): void;
+}
+
+interface VehicleRecord {
+  pickId: string;
+  kind: AssetKind;
+  id: string;
+  title: string;
+  subtitle: string;
+  estimated: boolean;
+  lat: number;
+  lon: number;
+  altM: number;
+  groundH: number;
+  bearingDeg: number;
+  pitchRad: number;
+  speedKmh: number | null;
+  verticalFpm?: number;
+  underground?: boolean;
+  gradeLabel?: string;
+  roadName?: string;
+  lineCode?: string;
+  accentHex: string;
+  frozen?: boolean;
+  ageS?: number;
+  /** Raw ADS-B track when kind === "aircraft" for smooth preRender dead-reckoning. */
+  gpsTrack?: GpsTrack;
+  /** Smooth interpolation endpoints for non-aircraft vehicles during single-target chase. */
+  prevLat: number;
+  prevLon: number;
+  prevAltM: number;
+  prevBearingDeg: number;
+  updatedMs: number;
+  tickSpanMs: number;
+  billboard: Cesium.Billboard;
+  stem: Cesium.Polyline;
 }
 
 /** Resolve LandsD Open3D HK F2 textured 3D mesh URL from Worker /config/3d (F2-only, never F1 or 3dsd). */
@@ -44,11 +143,35 @@ async function resolveF2TilesetUrl(): Promise<string | null> {
   }
 }
 
+/** Compute a glTF 2.0 (+Z forward, +Y up) modelMatrix aligned with compass bearing (deg CW from N). */
+function computeGlbModelMatrix(
+  pos: Cesium.Cartesian3,
+  bearingDeg: number,
+  pitchRad: number,
+  hprScratch: Cesium.HeadingPitchRoll,
+  result: Cesium.Matrix4,
+): Cesium.Matrix4 {
+  hprScratch.heading = Cesium.Math.toRadians(bearingDeg) - Math.PI / 2;
+  hprScratch.pitch = pitchRad;
+  hprScratch.roll = 0;
+  return Cesium.Transforms.headingPitchRollToFixedFrame(pos, hprScratch, Cesium.Ellipsoid.WGS84, undefined, result);
+}
+
+function lerpAngleDeg(a: number, b: number, t: number): number {
+  const diff = ((((b - a) % 360) + 540) % 360) - 180;
+  return (((a + diff * t) % 360) + 360) % 360;
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
 export async function mountCesiumTwin(
   container: HTMLElement,
   initialPose: CameraPose,
   onCameraChange?: (pose: CameraPose) => void,
   onNotice?: (message: string) => void,
+  onLockChange?: (asset: TrackedAsset | null) => void,
 ): Promise<CesiumTwinHandle> {
   (window as unknown as Record<string, unknown>)["CESIUM_BASE_URL"] = "./cesium/";
 
@@ -118,11 +241,7 @@ export async function mountCesiumTwin(
     color: Cesium.Color.WHITE,
     intensity: 2.1,
   });
-  // After sunset the real sun is below the horizon, which leaves the whole globe black.
-  // A dim top-down skyglow/moonlight keeps the night city readable while the sun still
-  // drives the lit daytime scene exactly.
   const nightLight = new Cesium.DirectionalLight({
-    // Local-down at Victoria Harbour (ECEF), tilted slightly off vertical so slopes read.
     direction: (() => {
       const up = Cesium.Cartesian3.normalize(Cesium.Cartesian3.fromDegrees(114.17, 22.29, 0), new Cesium.Cartesian3());
       return Cesium.Cartesian3.normalize(
@@ -156,23 +275,35 @@ export async function mountCesiumTwin(
   viewer.scene.screenSpaceCameraController.maximumZoomDistance = HK_3D_MAX_ZOOM_M;
   viewer.scene.screenSpaceCameraController.minimumZoomDistance = HK_3D_MIN_ZOOM_M;
 
-  // One-shot terrain height lookup used ONLY when initiating flyToPose (never in per-frame loops)
-  const flyTargetCartoScratch = new Cesium.Cartographic();
-  const sampleFlyTargetGroundM = (lon: number, lat: number): number => {
-    flyTargetCartoScratch.longitude = Cesium.Math.toRadians(lon);
-    flyTargetCartoScratch.latitude = Cesium.Math.toRadians(lat);
-    const h = viewer.scene.globe.getHeight(flyTargetCartoScratch);
-    return Number.isFinite(h) ? Math.max(0, h!) : 0;
+  // Quantized ~50m terrain height cache — ONLY queried during slow data ticks & flyTo, NEVER per-frame!
+  const groundHeightCache = new Map<string, number>();
+  const sampleCartoScratch = new Cesium.Cartographic();
+  const sampleCachedGroundM = (lon: number, lat: number): number => {
+    const key = groundCacheKey(lat, lon);
+    const hit = groundHeightCache.get(key);
+    if (hit !== undefined) return hit;
+    sampleCartoScratch.longitude = Cesium.Math.toRadians(lon);
+    sampleCartoScratch.latitude = Cesium.Math.toRadians(lat);
+    const h = viewer.scene.globe.getHeight(sampleCartoScratch);
+    if (Number.isFinite(h)) {
+      const safeH = Math.max(0, h!);
+      if (groundHeightCache.size > 4000) groundHeightCache.clear();
+      groundHeightCache.set(key, safeH);
+      return safeH;
+    }
+    return 0;
   };
 
   let clockOffsetMin = 0;
   let waterHandle: HkWaterHandle | null = null;
 
-  // Subtle atmospheric colour grading for unlit LandsD F2 photogrammetry mesh so
-  // midday remains pure untouched photogrammetry while sunset warms and night dims coherently.
+  // Two pre-built LandsD F2 CustomShaders:
+  //   1) Opaque pass (normal browsing, opacity = 1.0) — preserves crisp depth buffering
+  //   2) Translucent pass (MTR tracking X-ray, opacity = 0.2 -> 80% transparent) so trains are clearly visible
   const f2TintVec = new Cesium.Cartesian3(1.0, 1.0, 1.0);
-  const f2AtmosphereShader = new Cesium.CustomShader({
+  const f2OpaqueShader = new Cesium.CustomShader({
     mode: Cesium.CustomShaderMode.MODIFY_MATERIAL,
+    translucencyMode: Cesium.CustomShaderTranslucencyMode.OPAQUE,
     uniforms: {
       u_tint: {
         type: Cesium.UniformType.VEC3,
@@ -185,8 +316,55 @@ export async function mountCesiumTwin(
       }
     `,
   });
+  const f2TranslucentShader = new Cesium.CustomShader({
+    mode: Cesium.CustomShaderMode.MODIFY_MATERIAL,
+    translucencyMode: Cesium.CustomShaderTranslucencyMode.TRANSLUCENT,
+    uniforms: {
+      u_tint: {
+        type: Cesium.UniformType.VEC3,
+        value: f2TintVec,
+      },
+      u_alpha: {
+        type: Cesium.UniformType.FLOAT,
+        value: 0.2,
+      },
+    },
+    fragmentShaderText: `
+      void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
+        material.diffuse *= u_tint;
+        material.alpha = u_alpha;
+      }
+    `,
+  });
 
   let f2Tileset: Cesium.Cesium3DTileset | null = null;
+  let f2Opacity = 1.0;
+  let undergroundXrayActive = false;
+
+  const applyF2VisualState = () => {
+    const targetOpacity = resolveF2OpacityForLock(lockedKind);
+    f2Opacity = targetOpacity;
+    if (f2Tileset) {
+      if (targetOpacity < 0.99) {
+        f2TranslucentShader.setUniform("u_alpha", targetOpacity);
+        f2Tileset.customShader = f2TranslucentShader;
+      } else {
+        f2Tileset.customShader = f2OpaqueShader;
+      }
+    }
+  };
+
+  const setUndergroundXray = (on: boolean) => {
+    if (undergroundXrayActive === on) return;
+    undergroundXrayActive = on;
+    viewer.scene.globe.translucency.enabled = on;
+    viewer.scene.globe.depthTestAgainstTerrain = !on;
+    if (on) {
+      viewer.scene.globe.translucency.frontFaceAlpha = 0.48;
+      viewer.scene.globe.translucency.backFaceAlpha = 0.28;
+    }
+    waterHandle?.setVisible(!on);
+  };
 
   const applySolarSceneTuning = (simDate: Date) => {
     const sunElDeg = waterHandle ? waterHandle.getSunElevationDeg() : computeSolarAngles(simDate).elevationDeg;
@@ -196,14 +374,14 @@ export async function mountCesiumTwin(
     sunLight.color.blue = lighting.sunLightColor.b;
     sunLight.intensity = lighting.sunLightIntensity;
 
-    // Sun below the horizon -> keep real darkness but light the scene with a soft skylight floor
     nightLight.intensity = lighting.nightLightIntensity;
     viewer.scene.light = lighting.sunLightIntensity > 0.02 ? sunLight : nightLight;
 
     f2TintVec.x = lighting.f2Tint.r;
     f2TintVec.y = lighting.f2Tint.g;
     f2TintVec.z = lighting.f2Tint.b;
-    f2AtmosphereShader.setUniform("u_tint", f2TintVec);
+    f2OpaqueShader.setUniform("u_tint", f2TintVec);
+    f2TranslucentShader.setUniform("u_tint", f2TintVec);
   };
 
   const syncClock = () => {
@@ -216,7 +394,6 @@ export async function mountCesiumTwin(
   syncClock();
   viewer.clock.shouldAnimate = false;
 
-  // Keep live astronomical sun & ocean reflections tracking real-time HKT when offset === 0
   const clockSyncTimer = window.setInterval(() => {
     if (!viewer.isDestroyed() && clockOffsetMin === 0) {
       syncClock();
@@ -231,11 +408,709 @@ export async function mountCesiumTwin(
     }
     waterHandle = wh;
     waterHandle.syncSun(viewer.clock.currentTime);
+    if (undergroundXrayActive) waterHandle.setVisible(false);
     applySolarSceneTuning(new Date(Date.now() + clockOffsetMin * 60_000));
   });
 
+  // Lightweight HKO-driven rain post-process (zero allocation when dry!)
+  const rainCtrl = createHkRainEffect(viewer);
+
+  // ---- Requirement C: TD Live Road Speed Ground-Clamped Overlay ----
+  let roadSpeedVisible = true;
+  let lastTrafficFc: GeoJSON.FeatureCollection | null = null;
+  let trafficPrimitive: Cesium.GroundPolylinePrimitive | Cesium.Primitive | null = null;
+  let drawnRoadSegments = 0;
+  let groundPolylineReady = false;
+  const terrainHeightsReadyPromise = Cesium.GroundPolylinePrimitive.initializeTerrainHeights()
+    .then(() => {
+      groundPolylineReady = true;
+    })
+    .catch(() => {
+      groundPolylineReady = false;
+    });
+
+  const rebuildTrafficRoads = async () => {
+    if (viewer.isDestroyed()) return;
+    if (trafficPrimitive) {
+      viewer.scene.primitives.remove(trafficPrimitive);
+      trafficPrimitive = null;
+      drawnRoadSegments = 0;
+    }
+    const fc = lastTrafficFc;
+    if (!fc || fc.features.length === 0) return;
+
+    await terrainHeightsReadyPromise;
+    if (viewer.isDestroyed() || lastTrafficFc !== fc) return;
+
+    const useGround = groundPolylineReady && Cesium.GroundPolylinePrimitive.isSupported(viewer.scene);
+    const instances: Cesium.GeometryInstance[] = [];
+
+    const pushLine = (coords: number[][], hex: string, width: number) => {
+      const flat: number[] = [];
+      let prevLon = NaN;
+      let prevLat = NaN;
+      for (const pt of coords) {
+        const lon = pt[0];
+        const lat = pt[1];
+        if (typeof lon !== "number" || typeof lat !== "number" || !Number.isFinite(lon) || !Number.isFinite(lat)) continue;
+        if (Math.abs(lon - prevLon) < 1e-6 && Math.abs(lat - prevLat) < 1e-6) continue;
+        if (useGround) {
+          flat.push(lon, lat);
+        } else {
+          flat.push(lon, lat, sampleCachedGroundM(lon, lat) + 3.0);
+        }
+        prevLon = lon;
+        prevLat = lat;
+      }
+      if ((useGround && flat.length < 4) || (!useGround && flat.length < 6)) return;
+
+      const color = Cesium.Color.fromCssColorString(hex).withAlpha(0.88);
+      if (useGround) {
+        instances.push(
+          new Cesium.GeometryInstance({
+            geometry: new Cesium.GroundPolylineGeometry({
+              positions: Cesium.Cartesian3.fromDegreesArray(flat),
+              width,
+            }),
+            attributes: {
+              color: Cesium.ColorGeometryInstanceAttribute.fromColor(color),
+            },
+          }),
+        );
+      } else {
+        instances.push(
+          new Cesium.GeometryInstance({
+            geometry: new Cesium.PolylineGeometry({
+              positions: Cesium.Cartesian3.fromDegreesArrayHeights(flat),
+              width,
+              vertexFormat: Cesium.PolylineColorAppearance.VERTEX_FORMAT,
+            }),
+            attributes: {
+              color: Cesium.ColorGeometryInstanceAttribute.fromColor(color),
+            },
+          }),
+        );
+      }
+    };
+
+    for (const f of fc.features) {
+      const p = (f.properties ?? {}) as Record<string, string>;
+      const hex = p["color"] || "#10b981";
+      const width = p["band"] === "slow" ? 3.5 : p["band"] === "busy" ? 2.7 : 2.0;
+      if (f.geometry?.type === "LineString") {
+        pushLine(f.geometry.coordinates as number[][], hex, width);
+      } else if (f.geometry?.type === "MultiLineString") {
+        for (const seg of f.geometry.coordinates as number[][][]) pushLine(seg, hex, width);
+      }
+    }
+
+    if (instances.length === 0) return;
+    drawnRoadSegments = instances.length;
+
+    if (useGround) {
+      trafficPrimitive = new Cesium.GroundPolylinePrimitive({
+        geometryInstances: instances,
+        appearance: new Cesium.PolylineColorAppearance({ translucent: true }),
+        classificationType: Cesium.ClassificationType.BOTH,
+        asynchronous: true,
+        allowPicking: false,
+        show: roadSpeedVisible,
+      });
+    } else {
+      trafficPrimitive = new Cesium.Primitive({
+        geometryInstances: instances,
+        appearance: new Cesium.PolylineColorAppearance({ translucent: true }),
+        asynchronous: true,
+        allowPicking: false,
+        show: roadSpeedVisible,
+      });
+    }
+    viewer.scene.primitives.add(trafficPrimitive);
+  };
+
+  const setLiveTrafficRoads = (fc: GeoJSON.FeatureCollection | null) => {
+    lastTrafficFc = fc;
+    void rebuildTrafficRoads();
+  };
+
+  const setRoadSpeedVisible = (on: boolean) => {
+    roadSpeedVisible = on;
+    if (trafficPrimitive) trafficPrimitive.show = on;
+  };
+
+  // ---- Requirement A & B: 2D Billboard Overview + Single Clicked GLB + God's-Eye Chase ----
+  const vehicleBillboards = viewer.scene.primitives.add(
+    new Cesium.BillboardCollection({ scene: viewer.scene }),
+  ) as Cesium.BillboardCollection;
+  const vehicleStems = viewer.scene.primitives.add(
+    new Cesium.PolylineCollection(),
+  ) as Cesium.PolylineCollection;
+  const trackedLabels = viewer.scene.primitives.add(
+    new Cesium.LabelCollection({ scene: viewer.scene }),
+  ) as Cesium.LabelCollection;
+  const trackedGuides = viewer.scene.primitives.add(
+    new Cesium.PolylineCollection(),
+  ) as Cesium.PolylineCollection;
+
+  const billboardScaleByDistance = new Cesium.NearFarScalar(350, 1.05, 19_000, 0.50);
+  // Each polyline in PolylineCollection owns its Material (Cesium destroys it on remove()).
+  const makeStemMaterial = (hex: string): Cesium.Material =>
+    Cesium.Material.fromType("Color", {
+      color: Cesium.Color.fromCssColorString(hex).withAlpha(0.75),
+    });
+
+  const records = new Map<string, VehicleRecord>();
+  let lockedPickId: string | null = null;
+  let lockedKind: AssetKind | null = null;
+  let lockGen = 0;
+  let activeGlbModel: Cesium.Model | null = null;
+  let activeGlbUri: string | null = null;
+  let trackedLabel: Cesium.Label | null = null;
+  let trackedGuideLine: Cesium.Polyline | null = null;
+
+  const toTrackedAsset = (rec: VehicleRecord): TrackedAsset => ({
+    kind: rec.kind,
+    id: rec.id,
+    title: rec.title,
+    subtitle: rec.subtitle,
+    lat: rec.lat,
+    lon: rec.lon,
+    altM: rec.altM,
+    bearingDeg: rec.bearingDeg,
+    speedKmh: rec.speedKmh,
+    verticalFpm: rec.verticalFpm,
+    underground: rec.underground,
+    gradeLabel: rec.gradeLabel,
+    roadName: rec.roadName,
+    estimated: rec.estimated,
+    frozen: rec.frozen,
+    ageS: rec.ageS,
+  });
+
+  const removeActiveGlb = () => {
+    if (activeGlbModel) {
+      if (!viewer.isDestroyed()) viewer.scene.primitives.remove(activeGlbModel);
+      activeGlbModel = null;
+      activeGlbUri = null;
+    }
+    if (trackedLabel) {
+      trackedLabels.remove(trackedLabel);
+      trackedLabel = null;
+    }
+    if (trackedGuideLine) {
+      trackedGuides.remove(trackedGuideLine);
+      trackedGuideLine = null;
+    }
+  };
+
+  const unlockAsset = () => {
+    if (!lockedPickId && !activeGlbModel) return;
+    lockGen++;
+    const prevRec = lockedPickId ? records.get(lockedPickId) : undefined;
+    if (prevRec) {
+      prevRec.billboard.show = true;
+      prevRec.stem.show = true;
+    }
+    lockedPickId = null;
+    lockedKind = null;
+    removeActiveGlb();
+    setUndergroundXray(false);
+    applyF2VisualState();
+    viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+    onLockChange?.(null);
+  };
+
+  // Scratch objects for zero-allocation per-frame tracking & clamping
+  const chaseTargetScratch = new Cesium.Cartesian3();
+  const chaseModelPosScratch = new Cesium.Cartesian3();
+  const chaseLabelPosScratch = new Cesium.Cartesian3();
+  const chaseHprScratch = new Cesium.HeadingPitchRoll();
+  const chaseMatrixScratch = new Cesium.Matrix4();
+  const chaseOffsetScratch = new Cesium.HeadingPitchRange();
+
+  const evaluateLockedPose = (rec: VehicleRecord, perfNowMs: number) => {
+    let lat = rec.lat;
+    let lon = rec.lon;
+    let altM = rec.altM;
+    let bearingDeg = rec.bearingDeg;
+    let pitchRad = rec.pitchRad;
+
+    if (rec.kind === "aircraft" && rec.gpsTrack) {
+      const k = deadReckonGps(rec.gpsTrack, Date.now());
+      lat = k.lat;
+      lon = k.lon;
+      altM = rec.gpsTrack.onGround ? rec.groundH + 4 : Math.max(rec.groundH + 65, k.altM);
+      bearingDeg = k.bearingDeg;
+      pitchRad = !k.frozen && rec.verticalFpm ? clamp(rec.verticalFpm / 14_000, -0.18, 0.18) : 0;
+    } else if (rec.tickSpanMs > 0) {
+      const t = clamp((perfNowMs - rec.updatedMs) / rec.tickSpanMs, 0, 1);
+      lat = rec.prevLat + (rec.lat - rec.prevLat) * t;
+      lon = rec.prevLon + (rec.lon - rec.prevLon) * t;
+      altM = rec.prevAltM + (rec.altM - rec.prevAltM) * t;
+      bearingDeg = lerpAngleDeg(rec.prevBearingDeg, rec.bearingDeg, t);
+    }
+
+    return { lat, lon, altM, bearingDeg, pitchRad };
+  };
+
+  const updateTrackedGuideLine = (
+    lon: number,
+    lat: number,
+    altM: number,
+    bearingDeg: number,
+    accentHex: string,
+    isTrain: boolean,
+  ) => {
+    if (!isTrain) {
+      if (trackedGuideLine) {
+        trackedGuides.remove(trackedGuideLine);
+        trackedGuideLine = null;
+      }
+      return;
+    }
+    // Draw a crisp 220m rail corridor highlight aligned with the tracked MTR train so it pops through translucent F2
+    const rad = Cesium.Math.toRadians(bearingDeg);
+    const dLat = (Math.cos(rad) * 110) / 110_950;
+    const dLon = (Math.sin(rad) * 110) / (111_320 * Math.cos((lat * Math.PI) / 180));
+    const pA = Cesium.Cartesian3.fromDegrees(lon - dLon, lat - dLat, altM);
+    const pB = Cesium.Cartesian3.fromDegrees(lon + dLon, lat + dLat, altM);
+    if (!trackedGuideLine) {
+      trackedGuideLine = trackedGuides.add({
+        positions: [pA, pB],
+        width: 5.0,
+        material: Cesium.Material.fromType("Color", {
+          color: Cesium.Color.fromCssColorString(accentHex).withAlpha(0.95),
+        }),
+      });
+    } else {
+      trackedGuideLine.positions = [pA, pB];
+    }
+  };
+
+  const lockAsset = (kind: AssetKind, id: string): boolean => {
+    const pickId = formatVehiclePickId(kind, id);
+    const rec = records.get(pickId);
+    if (!rec) return false;
+
+    // Clicking the already-locked vehicle releases it
+    if (lockedPickId === pickId) {
+      unlockAsset();
+      return false;
+    }
+
+    // Release any previous lock cleanly before engaging the new one
+    if (lockedPickId) {
+      const prevRec = records.get(lockedPickId);
+      if (prevRec) {
+        prevRec.billboard.show = true;
+        prevRec.stem.show = true;
+      }
+      removeActiveGlb();
+    }
+
+    const gen = ++lockGen;
+    lockedPickId = pickId;
+    lockedKind = kind;
+    rec.billboard.show = false;
+    rec.stem.show = false;
+
+    // Requirement B: LandsD F2 becomes 80% transparent (opacity = 0.2) while tracking MTR
+    applyF2VisualState();
+    setUndergroundXray(kind === "train" && Boolean(rec.underground));
+
+    const spec = VEHICLE_GLB_SPECS[kind];
+    const pose = evaluateLockedPose(rec, performance.now());
+    Cesium.Cartesian3.fromDegrees(pose.lon, pose.lat, pose.altM, Cesium.Ellipsoid.WGS84, chaseModelPosScratch);
+    computeGlbModelMatrix(chaseModelPosScratch, pose.bearingDeg, pose.pitchRad, chaseHprScratch, chaseMatrixScratch);
+
+    // Compact floating callout right above the single active GLB (no HUD panel!)
+    const tagText = rec.estimated ? `${rec.title} [推算]` : rec.title;
+    Cesium.Cartesian3.fromDegrees(
+      pose.lon,
+      pose.lat,
+      pose.altM + (kind === "aircraft" ? 28 : 16),
+      Cesium.Ellipsoid.WGS84,
+      chaseLabelPosScratch,
+    );
+    trackedLabel = trackedLabels.add({
+      position: Cesium.Cartesian3.clone(chaseLabelPosScratch),
+      text: tagText,
+      font: "700 12px JetBrains Mono, sans-serif",
+      fillColor: Cesium.Color.WHITE,
+      outlineColor: Cesium.Color.BLACK,
+      outlineWidth: 3,
+      style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+      showBackground: true,
+      backgroundColor: Cesium.Color.fromCssColorString("#07101f").withAlpha(0.84),
+      backgroundPadding: new Cesium.Cartesian2(8, 4),
+      verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
+      pixelOffset: new Cesium.Cartesian2(0, -14),
+      disableDepthTestDistance: Number.POSITIVE_INFINITY,
+    });
+
+    updateTrackedGuideLine(pose.lon, pose.lat, pose.altM, pose.bearingDeg, rec.accentHex, kind === "train");
+
+    void Cesium.Model.fromGltfAsync({
+      url: spec.uri,
+      id: pickId,
+      modelMatrix: Cesium.Matrix4.clone(chaseMatrixScratch),
+      scale: spec.scale,
+      minimumPixelSize: spec.minimumPixelSize,
+      maximumScale: spec.maximumScale,
+      allowPicking: true,
+      silhouetteColor: kind === "train" ? Cesium.Color.fromCssColorString(rec.accentHex) : undefined,
+      silhouetteSize: kind === "train" ? 1.8 : 0,
+    })
+      .then((model) => {
+        if (viewer.isDestroyed() || gen !== lockGen || lockedPickId !== pickId) {
+          model.destroy();
+          return;
+        }
+        activeGlbModel = model;
+        activeGlbUri = spec.uri;
+        viewer.scene.primitives.add(model);
+      })
+      .catch((err) => {
+        console.warn(`[hkcm] Failed to load GLB ${spec.uri}:`, err);
+      });
+
+    onLockChange?.(toTrackedAsset(rec));
+    onNotice?.(
+      `${rec.title}${rec.estimated ? " [推算]" : ""} · 按 Esc 或再點擊取消追蹤`,
+    );
+    return true;
+  };
+
+  // Upsert helper for overview 2D billboards + short vertical drop stems (never loads GLB)
+  const upsertVehicleRecord = (opts: {
+    kind: AssetKind;
+    id: string;
+    title: string;
+    subtitle: string;
+    estimated: boolean;
+    lat: number;
+    lon: number;
+    altM: number;
+    groundH: number;
+    bearingDeg: number;
+    pitchRad: number;
+    speedKmh: number | null;
+    verticalFpm?: number;
+    underground?: boolean;
+    gradeLabel?: string;
+    roadName?: string;
+    lineCode?: string;
+    accentHex: string;
+    iconUrl: string;
+    iconWidth: number;
+    iconHeight: number;
+    stemBottomM: number;
+    stemTopM: number;
+    tickSpanMs: number;
+    frozen?: boolean;
+    ageS?: number;
+    gpsTrack?: GpsTrack;
+  }) => {
+    const pickId = formatVehiclePickId(opts.kind, opts.id);
+    const isLocked = lockedPickId === pickId;
+    const bbPos = Cesium.Cartesian3.fromDegrees(opts.lon, opts.lat, opts.stemTopM);
+    const stemPositions = [
+      Cesium.Cartesian3.fromDegrees(opts.lon, opts.lat, opts.stemBottomM),
+      bbPos,
+    ];
+    const nowMs = performance.now();
+    const existing = records.get(pickId);
+
+    if (existing) {
+      existing.prevLat = existing.lat;
+      existing.prevLon = existing.lon;
+      existing.prevAltM = existing.altM;
+      existing.prevBearingDeg = existing.bearingDeg;
+      existing.lat = opts.lat;
+      existing.lon = opts.lon;
+      existing.altM = opts.altM;
+      existing.groundH = opts.groundH;
+      existing.bearingDeg = opts.bearingDeg;
+      existing.pitchRad = opts.pitchRad;
+      existing.speedKmh = opts.speedKmh;
+      existing.verticalFpm = opts.verticalFpm;
+      existing.underground = opts.underground;
+      existing.gradeLabel = opts.gradeLabel;
+      existing.roadName = opts.roadName;
+      existing.lineCode = opts.lineCode;
+      existing.title = opts.title;
+      existing.subtitle = opts.subtitle;
+      existing.accentHex = opts.accentHex;
+      existing.frozen = opts.frozen;
+      existing.ageS = opts.ageS;
+      existing.gpsTrack = opts.gpsTrack;
+      existing.updatedMs = nowMs;
+      existing.tickSpanMs = opts.tickSpanMs;
+
+      existing.billboard.position = bbPos;
+      if (existing.billboard.image !== opts.iconUrl) {
+        existing.billboard.image = opts.iconUrl;
+      }
+      existing.billboard.show = !isLocked;
+      existing.stem.positions = stemPositions;
+      existing.stem.show = !isLocked;
+
+      if (isLocked && existing.kind === "train") {
+        setUndergroundXray(Boolean(existing.underground));
+      }
+      return;
+    }
+
+    const billboard = vehicleBillboards.add({
+      id: pickId,
+      position: bbPos,
+      image: opts.iconUrl,
+      width: opts.iconWidth,
+      height: opts.iconHeight,
+      verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
+      scaleByDistance: billboardScaleByDistance,
+      disableDepthTestDistance: Number.POSITIVE_INFINITY,
+      show: !isLocked,
+    });
+    const stem = vehicleStems.add({
+      id: pickId,
+      positions: stemPositions,
+      width: 1.5,
+      material: makeStemMaterial(opts.accentHex),
+      show: !isLocked,
+    });
+
+    records.set(pickId, {
+      pickId,
+      kind: opts.kind,
+      id: opts.id,
+      title: opts.title,
+      subtitle: opts.subtitle,
+      estimated: opts.estimated,
+      lat: opts.lat,
+      lon: opts.lon,
+      altM: opts.altM,
+      groundH: opts.groundH,
+      bearingDeg: opts.bearingDeg,
+      pitchRad: opts.pitchRad,
+      speedKmh: opts.speedKmh,
+      verticalFpm: opts.verticalFpm,
+      underground: opts.underground,
+      gradeLabel: opts.gradeLabel,
+      roadName: opts.roadName,
+      lineCode: opts.lineCode,
+      accentHex: opts.accentHex,
+      frozen: opts.frozen,
+      ageS: opts.ageS,
+      gpsTrack: opts.gpsTrack,
+      prevLat: opts.lat,
+      prevLon: opts.lon,
+      prevAltM: opts.altM,
+      prevBearingDeg: opts.bearingDeg,
+      updatedMs: nowMs,
+      tickSpanMs: opts.tickSpanMs,
+      billboard,
+      stem,
+    });
+  };
+
+  const pruneKindRecords = (kind: AssetKind, keepPickIds: Set<string>) => {
+    for (const [pickId, rec] of records.entries()) {
+      if (rec.kind !== kind || keepPickIds.has(pickId)) continue;
+      if (lockedPickId === pickId) unlockAsset();
+      vehicleBillboards.remove(rec.billboard);
+      vehicleStems.remove(rec.stem);
+      records.delete(pickId);
+    }
+  };
+
+  // --- Feed 1: Harbour Ferries ([推算], from harbour_fairways.ts) ---
+  const paintFerries = () => {
+    if (viewer.isDestroyed()) return;
+    const simNow = Date.now() + clockOffsetMin * 60_000;
+    const ferries: EstimatedFerry[] = estimateHarbourFerries(simNow);
+    const keep = new Set<string>();
+    const spec = VEHICLE_GLB_SPECS.ferry;
+    for (const f of ferries) {
+      const pickId = formatVehiclePickId("ferry", f.id);
+      keep.add(pickId);
+      const seaH = 3.5;
+      upsertVehicleRecord({
+        kind: "ferry",
+        id: f.id,
+        title: `${f.operator.tc} · ${f.name.tc}`,
+        subtitle: `${f.operator.tc} · ${f.name.tc} [推算]`,
+        estimated: true,
+        lat: f.lat,
+        lon: f.lon,
+        altM: seaH,
+        groundH: seaH,
+        bearingDeg: f.bearingDeg,
+        pitchRad: 0,
+        speedKmh: 22,
+        accentHex: f.color,
+        iconUrl: makeFerryMonitorIcon(f.operator.tc, f.color),
+        iconWidth: 64,
+        iconHeight: 29,
+        stemBottomM: seaH,
+        stemTopM: seaH + spec.stemHeightM,
+        tickSpanMs: 2000,
+      });
+    }
+    pruneKindRecords("ferry", keep);
+  };
+  paintFerries();
+  const ferryTimer = window.setInterval(paintFerries, 2000);
+
+  // --- Feed 2: Aircraft (ADS-B, Tier-1 measured GPS) ---
+  const updateAircraft = (tracks: GpsTrack[]) => {
+    if (viewer.isDestroyed()) return;
+    const nowMs = Date.now();
+    const keep = new Set<string>();
+    const spec = VEHICLE_GLB_SPECS.aircraft;
+    for (const tr of tracks) {
+      const pos = deadReckonGps(tr, nowMs);
+      if (!isInHkLiveBounds(pos.lat, pos.lon)) continue;
+      const pickId = formatVehiclePickId("aircraft", tr.id);
+      keep.add(pickId);
+      const gH = sampleCachedGroundM(pos.lon, pos.lat);
+      const altM = tr.onGround ? gH + 4 : Math.max(gH + 65, pos.altM);
+      const pitchRad = !pos.frozen && tr.verticalFpm ? clamp(tr.verticalFpm / 14_000, -0.18, 0.18) : 0;
+      const altBadge = formatAircraftAltBadge(tr.altFt, tr.onGround);
+      upsertVehicleRecord({
+        kind: "aircraft",
+        id: tr.id,
+        title: `✈ ${tr.id} · ${altBadge}`,
+        subtitle: tr.onGround ? "香港國際機場地面" : `${altBadge} · ${Math.round(tr.speedKt * 1.852)} km/h`,
+        estimated: false,
+        lat: pos.lat,
+        lon: pos.lon,
+        altM,
+        groundH: gH,
+        bearingDeg: pos.bearingDeg,
+        pitchRad,
+        speedKmh: Math.round(tr.speedKt * 1.852),
+        verticalFpm: tr.verticalFpm,
+        accentHex: pos.frozen ? "#94a3b8" : "#38bdf8",
+        iconUrl: makeAircraftMonitorIcon(tr.id, altBadge, pos.frozen),
+        iconWidth: 66,
+        iconHeight: 29,
+        stemBottomM: Math.max(gH + 2, altM - spec.stemHeightM),
+        stemTopM: altM,
+        tickSpanMs: 1500,
+        frozen: pos.frozen,
+        ageS: pos.ageS,
+        gpsTrack: tr,
+      });
+    }
+    pruneKindRecords("aircraft", keep);
+  };
+
+  // --- Feed 3: MTR Trains ([推算], from MTR ETA schedules + curved OSM track + elevation classification) ---
+  const updateTrains = (trains: Transit3dVehicle[]) => {
+    if (viewer.isDestroyed()) return;
+    const keep = new Set<string>();
+    const spec = VEHICLE_GLB_SPECS.train;
+    for (const tr of trains) {
+      if (!isInHkLiveBounds(tr.lat, tr.lon)) continue;
+      const pickId = formatVehiclePickId("train", tr.id);
+      keep.add(pickId);
+      const isUg = Boolean(tr.underground);
+      const gH = sampleCachedGroundM(tr.lon, tr.lat);
+      const rel = tr.altM ?? 3.5;
+      const trainAltM = isUg ? gH - 16 : rel >= 30 ? Math.max(gH + 8, rel) : gH + rel;
+      const lineCode = parseMtrLineCode(tr.title, tr.lineCode);
+      const lineHex = isUg ? "#38bdf8" : mtrLineColor(lineCode);
+      // Place overview billboard visibly above buildings/street so both surface and underground trains are clickable
+      const stemBottomM = isUg ? gH + 2 : trainAltM + 2;
+      const stemTopM = isUg ? gH + spec.stemHeightM + 14 : trainAltM + spec.stemHeightM;
+      upsertVehicleRecord({
+        kind: "train",
+        id: tr.id,
+        title: tr.title,
+        subtitle: tr.subtitle,
+        estimated: true,
+        lat: tr.lat,
+        lon: tr.lon,
+        altM: trainAltM,
+        groundH: gH,
+        bearingDeg: tr.bearingDeg,
+        pitchRad: 0,
+        speedKmh: tr.speedKmh ?? 55,
+        underground: isUg,
+        gradeLabel: tr.gradeLabel,
+        lineCode,
+        accentHex: lineHex,
+        iconUrl: makeMtrMonitorIcon(lineCode, isUg),
+        iconWidth: 68,
+        iconHeight: 29,
+        stemBottomM,
+        stemTopM,
+        tickSpanMs: 1500,
+      });
+    }
+    pruneKindRecords("train", keep);
+  };
+
+  // --- Feed 4: HK Buses ([推算], KMB/CTB/LWB ETA road-snapped positions) ---
+  const updateBuses = (buses: Transit3dVehicle[]) => {
+    if (viewer.isDestroyed()) return;
+    const keep = new Set<string>();
+    const spec = VEHICLE_GLB_SPECS.bus;
+    for (const b of buses.slice(0, 120)) {
+      if (!isInHkLiveBounds(b.lat, b.lon)) continue;
+      const pickId = formatVehiclePickId("bus", b.id);
+      keep.add(pickId);
+      const gH = sampleCachedGroundM(b.lon, b.lat);
+      const { operator, route } = parseBusTitle(b.title, b.operator, b.route);
+      const opStyle = busOperatorStyle(operator);
+      const busAltM = gH + 1.6;
+      upsertVehicleRecord({
+        kind: "bus",
+        id: b.id,
+        title: b.title,
+        subtitle: b.subtitle,
+        estimated: true,
+        lat: b.lat,
+        lon: b.lon,
+        altM: busAltM,
+        groundH: gH,
+        bearingDeg: b.bearingDeg,
+        pitchRad: 0,
+        speedKmh: b.speedKmh ?? 28,
+        roadName: b.roadName,
+        accentHex: opStyle.bg,
+        iconUrl: makeBusMonitorIcon(operator, route),
+        iconWidth: 66,
+        iconHeight: 29,
+        stemBottomM: busAltM,
+        stemTopM: busAltM + spec.stemHeightM,
+        tickSpanMs: 1500,
+      });
+    }
+    pruneKindRecords("bus", keep);
+  };
+
+  const getAssetsByKind = (kind: AssetKind): TrackedAsset[] => {
+    const out: TrackedAsset[] = [];
+    for (const rec of records.values()) {
+      if (rec.kind === kind) out.push(toTrackedAsset(rec));
+    }
+    return out;
+  };
+
+  // Refresh cached terrain heights once terrain tiles finish streaming (debounced, off hot-path)
+  let tileClearTimer = 0;
+  const stopTileProgress = viewer.scene.globe.tileLoadProgressEvent.addEventListener((remaining: number) => {
+    if (remaining === 0 && !viewer.isDestroyed()) {
+      window.clearTimeout(tileClearTimer);
+      tileClearTimer = window.setTimeout(() => {
+        groundHeightCache.clear();
+      }, 400);
+    }
+  });
+
   // Load ONLY LandsD Open3D HK F2 textured 3D mesh (native LOD handles both far & close views).
-  // LandsD F2 mesh elevations already align with Esri Terrain3D at 0 m offset (no geoid shift).
   const f2Url = await resolveF2TilesetUrl();
   if (f2Url) {
     try {
@@ -255,8 +1130,8 @@ export async function mountCesiumTwin(
       });
       if (!viewer.isDestroyed()) {
         f2Tileset = ts;
-        ts.customShader = f2AtmosphereShader;
         viewer.scene.primitives.add(ts);
+        applyF2VisualState();
         applySolarSceneTuning(new Date(Date.now() + clockOffsetMin * 60_000));
       }
     } catch (err) {
@@ -269,8 +1144,51 @@ export async function mountCesiumTwin(
     onNotice?.("地政總署 F2 實景 3D 圖磚暫不可用（需連接 Worker /config/3d）");
   }
 
+  // Click picking on 2D vehicle icons & the single active 3D GLB model:
+  //   - Click a vehicle icon -> load GLB + hide icon + god's-eye chase
+  //   - Click the active GLB again -> release
+  //   - Click empty scene while locked -> release
+  const pickHandler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
+  pickHandler.setInputAction((click: Cesium.ScreenSpaceEventHandler.PositionedEvent) => {
+    const picked = viewer.scene.pick(click.position);
+    const parsed = parseVehiclePickId(picked?.id);
+    if (parsed) {
+      lockAsset(parsed.kind, parsed.id);
+      return;
+    }
+    if (activeGlbModel && picked?.primitive === activeGlbModel) {
+      unlockAsset();
+      return;
+    }
+    if (lockedPickId) {
+      unlockAsset();
+    }
+  }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+
+  // Hover cursor feedback when pointing over a clickable vehicle billboard/model (throttled ~80ms)
+  let lastHoverMs = 0;
+  pickHandler.setInputAction((movement: Cesium.ScreenSpaceEventHandler.MotionEvent) => {
+    const now = performance.now();
+    if (now - lastHoverMs < 80) return;
+    lastHoverMs = now;
+    const picked = viewer.scene.pick(movement.endPosition);
+    const hitVehicle =
+      parseVehiclePickId(picked?.id) !== null ||
+      (activeGlbModel !== null && picked?.primitive === activeGlbModel);
+    viewer.scene.canvas.style.cursor = hitVehicle ? "pointer" : "";
+  }, Cesium.ScreenSpaceEventType.MOUSE_MOVE);
+
+  // Esc key releases any active vehicle lock & restores icon + F2 opacity
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "Escape" && lockedPickId) {
+      e.preventDefault();
+      unlockAsset();
+    }
+  };
+  document.addEventListener("keydown", onKeyDown);
+
   // Clamp camera position smoothly within Hong Kong territory before every rendered frame
-  // (reusable scratch objects -> zero per-frame allocations).
+  // (reusable scratch objects -> zero per-frame allocations, zero globe.getHeight()!).
   const clampDestScratch = new Cesium.Cartesian3();
   const enforceHkBounds = () => {
     const cam = viewer.camera;
@@ -291,17 +1209,62 @@ export async function mountCesiumTwin(
     });
   };
 
-  // Hard HK camera envelope enforcement before every rendered frame
+  // Smooth God's-Eye single-vehicle chase + hard HK camera envelope enforcement (ZERO globe.getHeight()!)
   const stopPreRender = viewer.scene.preRender.addEventListener(() => {
+    if (lockedPickId) {
+      const rec = records.get(lockedPickId);
+      if (rec) {
+        const pose = evaluateLockedPose(rec, performance.now());
+        Cesium.Cartesian3.fromDegrees(pose.lon, pose.lat, pose.altM, Cesium.Ellipsoid.WGS84, chaseModelPosScratch);
+
+        if (activeGlbModel) {
+          computeGlbModelMatrix(
+            chaseModelPosScratch,
+            pose.bearingDeg,
+            pose.pitchRad,
+            chaseHprScratch,
+            chaseMatrixScratch,
+          );
+          Cesium.Matrix4.clone(chaseMatrixScratch, activeGlbModel.modelMatrix);
+        }
+        if (trackedLabel) {
+          Cesium.Cartesian3.fromDegrees(
+            pose.lon,
+            pose.lat,
+            pose.altM + (rec.kind === "aircraft" ? 28 : 16),
+            Cesium.Ellipsoid.WGS84,
+            chaseLabelPosScratch,
+          );
+          trackedLabel.position = chaseLabelPosScratch;
+        }
+        if (rec.kind === "train") {
+          updateTrackedGuideLine(pose.lon, pose.lat, pose.altM, pose.bearingDeg, rec.accentHex, true);
+        }
+
+        const safeLat = clamp(pose.lat, HK_CORE_BOUNDS.minLat, HK_CORE_BOUNDS.maxLat);
+        const safeLon = clamp(pose.lon, HK_CORE_BOUNDS.minLon, HK_CORE_BOUNDS.maxLon);
+        Cesium.Cartesian3.fromDegrees(safeLon, safeLat, pose.altM, Cesium.Ellipsoid.WGS84, chaseTargetScratch);
+
+        const chase = computeGodsEyeChaseParams(rec.kind, pose.bearingDeg, Boolean(rec.underground));
+        chaseOffsetScratch.heading = Cesium.Math.toRadians(chase.headingDeg);
+        chaseOffsetScratch.pitch = Cesium.Math.toRadians(chase.pitchDeg);
+        chaseOffsetScratch.range = chase.rangeM;
+
+        viewer.camera.lookAt(chaseTargetScratch, chaseOffsetScratch);
+        // Immediately restore IDENTITY transform so enforceHkBounds() & world camera ops stay safe
+        viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+      }
+    }
     enforceHkBounds();
   });
 
   const flyToPose = (pose: CameraPose, durationS = 1.1) => {
+    if (lockedPickId) unlockAsset();
     const safePose = clampHkTargetPose(pose);
     viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
     const pitchRad = Cesium.Math.toRadians(Math.max(-88, Math.min(-18, -90 + safePose.pitch)));
     const headingRad = Cesium.Math.toRadians(safePose.bearing);
-    const targetH = sampleFlyTargetGroundM(safePose.lon, safePose.lat) + 25;
+    const targetH = sampleCachedGroundM(safePose.lon, safePose.lat) + 25;
     const target = Cesium.Cartesian3.fromDegrees(safePose.lon, safePose.lat, targetH);
     viewer.camera.flyToBoundingSphere(new Cesium.BoundingSphere(target, 10), {
       duration: durationS,
@@ -330,15 +1293,55 @@ export async function mountCesiumTwin(
   const setClockOffsetMinutes = (offsetMin: number) => {
     clockOffsetMin = offsetMin;
     syncClock();
+    paintFerries();
+  };
+
+  const countByKind = () => {
+    let aircraft = 0;
+    let ferry = 0;
+    let train = 0;
+    let bus = 0;
+    for (const r of records.values()) {
+      if (r.kind === "aircraft") aircraft++;
+      else if (r.kind === "ferry") ferry++;
+      else if (r.kind === "train") train++;
+      else bus++;
+    }
+    return { aircraft, ferry, train, bus, total: records.size };
   };
 
   const handle: CesiumTwinHandle = {
     flyToPose,
     getPose,
     setClockOffsetMinutes,
+    setAtmosphere: (atmo) => rainCtrl.setAtmosphere(atmo),
+    setLiveTrafficRoads,
+    setRoadSpeedVisible,
+    isRoadSpeedVisible: () => roadSpeedVisible,
+    setRainOverride: (mode) => rainCtrl.setOverride(mode),
+    isRainActive: () => rainCtrl.isActive(),
+    getRainState: () => rainCtrl.getState(),
+    updateAircraft,
+    updateTrains,
+    updateBuses,
+    getAssetsByKind,
+    lockAsset,
+    unlockAsset,
+    getLockedAsset: () => {
+      if (!lockedPickId) return null;
+      const r = records.get(lockedPickId);
+      return r ? toTrackedAsset(r) : null;
+    },
     dispose() {
+      document.removeEventListener("keydown", onKeyDown);
+      pickHandler.destroy();
       stopPreRender();
+      stopTileProgress();
+      window.clearTimeout(tileClearTimer);
       window.clearInterval(clockSyncTimer);
+      window.clearInterval(ferryTimer);
+      removeActiveGlb();
+      rainCtrl.dispose();
       waterHandle?.dispose();
       if (!viewer.isDestroyed()) viewer.destroy();
     },
@@ -347,6 +1350,8 @@ export async function mountCesiumTwin(
   (window as unknown as Record<string, unknown>)["__cesiumTwin"] = {
     hasF2TexturedMesh: () => Boolean(f2Tileset),
     f2Url: () => f2Url,
+    f2Opacity: () => f2Opacity,
+    undergroundXray: () => undergroundXrayActive,
     hasTerrain: () => !(viewer.terrainProvider instanceof Cesium.EllipsoidTerrainProvider),
     hasWater: () => Boolean(waterHandle),
     sunElevationDeg: () => waterHandle?.getSunElevationDeg() ?? null,
@@ -361,6 +1366,38 @@ export async function mountCesiumTwin(
     clockIso: () => Cesium.JulianDate.toIso8601(viewer.clock.currentTime),
     setClockOffsetMinutes,
     flyToPose,
+    // Live 3D streams inspection & QA hooks
+    vehicleCounts: countByKind,
+    billboardCount: () => vehicleBillboards.length,
+    visibleBillboardCount: () => {
+      let n = 0;
+      for (let i = 0; i < vehicleBillboards.length; i++) {
+        if (vehicleBillboards.get(i).show) n++;
+      }
+      return n;
+    },
+    activeGlbModel: () => activeGlbUri,
+    lockedAsset: () => handle.getLockedAsset(),
+    getAssetsByKind,
+    lockAsset,
+    unlockAsset,
+    roadSpeedVisible: () => roadSpeedVisible,
+    roadSpeedCount: () => drawnRoadSegments,
+    setRoadSpeedVisible,
+    isRainActive: () => rainCtrl.isActive(),
+    getRainState: () => rainCtrl.getState(),
+    setRainOverride: (mode: boolean | number | null) => rainCtrl.setOverride(mode),
+    projectAssetToScreen: (kind: AssetKind, id: string): { x: number; y: number } | null => {
+      const rec = records.get(formatVehiclePickId(kind, id));
+      if (!rec) return null;
+      const worldPos = rec.billboard.show
+        ? rec.billboard.position
+        : Cesium.Cartesian3.fromDegrees(rec.lon, rec.lat, rec.altM);
+      const win = Cesium.SceneTransforms.worldToWindowCoordinates(viewer.scene, worldPos);
+      if (!win) return null;
+      return { x: Math.round(win.x), y: Math.round(win.y) };
+    },
+    glRenderer: () => glRenderer,
   };
 
   terrainProvider.errorEvent?.addEventListener((e: unknown) => {

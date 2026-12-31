@@ -18,7 +18,7 @@ file is a licence requirement, not a courtesy.
 
 ### HKSAR Government open data (data.gov.hk terms) — attribution required
 
-168 source(s).
+167 source(s).
 
 | Source | Name | URL |
 |---|---|---|
@@ -157,7 +157,6 @@ file is a licence requirement, not a courtesy.
 | `mardep_typhoon_shelters` | Marine Department Typhoon Shelters (CSDI) | [link](https://portal.csdi.gov.hk/server/rest/services/common/mardep_rcd_1730971403590_9667/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson) |
 | `mardep_vessel_arrivals` | Marine Department Vessel Arrivals / Departures (20 min) | [link](https://www.mardep.gov.hk/e_files/en/opendata/RN0010.XML) |
 | `mtr_bus_eta` | MTR Feeder Bus — Next Bus | [link](https://rt.data.gov.hk/v1/transport/mtr/bus/getSchedule) |
-| `mtr_lines` | MTR lines (reference) | data/mtr_lines.json |
 | `mtr_next_train` | MTR Next Train | [link](https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php?line=ISL&sta=ADM) |
 | `mtr_trains` | MTR train positions (estimated) | [link](https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php?line=ISL&sta=ADM) |
 | `ogcio_carpark_vacancy` | Real-time Car Park Vacancy (one-stop consolidated version) | [link](https://api.data.gov.hk/v1/carpark-info-vacancy) |
@@ -294,6 +293,14 @@ file is a licence requirement, not a courtesy.
 | Source | Name | URL |
 |---|---|---|
 | `nasa_eonet` | NASA EONET Natural Events | [link](https://eonet.gsfc.nasa.gov/api/v3/events/geojson?bbox=113.7,22.0,114.5,22.7&status=open) |
+
+### OpenStreetMap contributors — ODbL 1.0 (https://www.openstreetmap.org/copyright)
+
+1 source(s).
+
+| Source | Name | URL |
+|---|---|---|
+| `mtr_lines` | MTR lines (© OpenStreetMap contributors, ODbL) | data/mtr_lines.json |
 
 ### USGS — public domain (US Government work)
 

@@ -250,11 +250,11 @@
     "tc": "港鐵路線",
     "en": "MTR lines"
    },
-   "popup": null,
+   "popup": "mtr_line_popup",
    "filters": {
     "scope": "hk"
    },
-   "_comment": "Reference geometry for the MTR: one LineString per heavy-rail line (plus the 落馬洲 / 康城 spurs), generated from data/mtr_stations.json by hand (see the file). `geom: line` draws through overlays.ts lineLayer with the official line colour carried per feature. OFF by default — it is a backdrop the reader turns on when they want to read the train layer against the network."
+   "_comment": "Curved heavy-rail alignments for all 10 MTR lines (plus the 落馬洲 / 康城 spurs), built from OpenStreetMap subway route relations via scripts/build_mtr_lines.py (© OpenStreetMap contributors, ODbL 1.0). `geom: line` draws through overlays.ts lineLayer with MapLibre source attribution and click popup crediting OpenStreetMap ODbL. OFF by default."
   },
   {
    "id": "aqhi_stations",

@@ -43,6 +43,7 @@ export interface SourceDef {
   auth?: string;
   cadence?: string;
   fetch: "browser" | "proxy" | "n/a";
+  license?: string;
   notes?: string;
   candidates?: string[];
   todo?: boolean;

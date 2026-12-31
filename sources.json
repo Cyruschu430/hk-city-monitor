@@ -1232,8 +1232,8 @@
     {
       "id": "mtr_lines",
       "group": "transport",
-      "name": "港鐵路綫（參考）",
-      "name_en": "MTR lines (reference)",
+      "name": "港鐵路綫（OpenStreetMap ODbL）",
+      "name_en": "MTR lines (© OpenStreetMap contributors, ODbL)",
       "type": "geojson",
       "url": "data/mtr_lines.json",
       "auth": "none",
@@ -1241,8 +1241,8 @@
       "todo": false,
       "fetch": "browser",
       "cost": "free",
-      "license": "HKSAR Government open data (data.gov.hk terms) — attribution required",
-      "notes": "Reference geometry generated from data/mtr_stations.json (the publisher's own lines-and-stations CSV): one LineString per heavy-rail line plus the Lok Ma Chau and LOHAS Park spurs, with the official line colour carried per feature. Static reference — see the file."
+      "license": "OpenStreetMap contributors — ODbL 1.0 (https://www.openstreetmap.org/copyright)",
+      "notes": "Curved heavy-rail alignments for all 10 MTR lines plus the Lok Ma Chau and LOHAS Park spurs, built from OpenStreetMap subway route relations via scripts/build_mtr_lines.py (© OpenStreetMap contributors, ODbL 1.0). Official MTR line colours applied per feature."
     },
     {
       "id": "hkia_flights",

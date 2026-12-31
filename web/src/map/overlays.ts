@@ -1838,7 +1838,17 @@ async function lineLayer(map: maplibregl.Map, def: LayerDefRaw, args: LayerArgs)
 
   const id = `${PREFIX}${def.id}`;
   if (stale(args, gen)) throw new Error("obsolete layer request");
-  map.addSource(id, { type: "geojson", data });
+  const isOsm = /openstreetmap|odbl/i.test(`${src.license ?? ""} ${src.name_en ?? ""} ${def.id === "mtr_lines" ? "openstreetmap" : ""}`);
+  const attribution = isOsm
+    ? '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors (ODbL)</a>'
+    : src.license
+      ? src.license
+      : undefined;
+  map.addSource(id, {
+    type: "geojson",
+    data,
+    ...(attribution ? { attribution } : {}),
+  });
   map.addLayer({
     id: `${id}-line`,
     type: "line",
@@ -1855,6 +1865,38 @@ async function lineLayer(map: maplibregl.Map, def: LayerDefRaw, args: LayerArgs)
     },
   });
   if (def.popup === "trail_popup") trailPopup(map, `${id}-line`);
+  else if (def.popup === "mtr_line_popup") mtrLinePopup(map, `${id}-line`);
+}
+
+/** MTR line popup: bilingual line name + mandatory OpenStreetMap ODbL credit. */
+function mtrLinePopup(map: maplibregl.Map, layerId: string): void {
+  const esc = (s: unknown) =>
+    String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string);
+  map.on("click", layerId, (e) => {
+    const f = e.features?.[0];
+    if (!f) return;
+    const p = (f.properties ?? {}) as Record<string, unknown>;
+    const tc = lang() === "tc";
+    const name = tc
+      ? String(p["name_tc"] || p["name_en"] || p["line"] || "")
+      : String(p["name_en"] || p["name_tc"] || p["line"] || "");
+    const color = String(p["color"] ?? "#22d3ee");
+    new maplibregl.Popup({ closeButton: true, className: "cam-popup", maxWidth: "300px" })
+      .setLngLat(e.lngLat)
+      .setHTML(
+        `<div class="attr-popup">` +
+          `<div style="display:flex;align-items:center;gap:6px">` +
+          `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${esc(color)}"></span>` +
+          `<b>${esc(name)}</b></div>` +
+          `<div style="color:var(--night-dim);font-size:11px;margin-top:5px">` +
+          `${tc ? "路綫幾何來源：" : "Track geometry: "}` +
+          `<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors (ODbL 1.0)</a>` +
+          `</div></div>`,
+      )
+      .addTo(map);
+  });
+  map.on("mouseenter", layerId, () => (map.getCanvas().style.cursor = "pointer"));
+  map.on("mouseleave", layerId, () => (map.getCanvas().style.cursor = ""));
 }
 
 export async function applyVerticalLayers(map: maplibregl.Map, defs: LayerDefRaw[], args: LayerArgs): Promise<string[]> {

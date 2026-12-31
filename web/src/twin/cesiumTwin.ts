@@ -156,10 +156,14 @@ export async function mountCesiumTwin(
   // A dim top-down skyglow/moonlight keeps the night city readable while the sun still
   // drives the lit daytime scene exactly.
   const nightLight = new Cesium.DirectionalLight({
-    direction: Cesium.Cartesian3.normalize(
-      new Cesium.Cartesian3(-1.0, 0.35, -1.6),
-      new Cesium.Cartesian3(),
-    ),
+    // Local-down at Victoria Harbour (ECEF), tilted slightly off vertical so slopes read.
+    direction: (() => {
+      const up = Cesium.Cartesian3.normalize(Cesium.Cartesian3.fromDegrees(114.17, 22.29, 0), new Cesium.Cartesian3());
+      return Cesium.Cartesian3.normalize(
+        new Cesium.Cartesian3(-up.x * 1.0 + 0.22, -up.y * 1.0 - 0.12, -up.z * 1.0 + 0.18),
+        new Cesium.Cartesian3(),
+      );
+    })(),
     color: Cesium.Color.fromCssColorString("#9fb8e8"),
     intensity: 0,
   });

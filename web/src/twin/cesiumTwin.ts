@@ -24,8 +24,10 @@ import { deadReckonGps, type GpsTrack } from "../core/kinetics.ts";
 import type { AssetKind, CameraPose, TrackedAsset, TwinAtmosphere } from "../core/twinStore.ts";
 import { estimateHarbourFerries, type EstimatedFerry } from "../data/harbour_fairways.ts";
 import { addHkWater, type HkWaterHandle } from "./hkWater.ts";
+import type { WaterQualityOverride } from "./hkWaterSim.ts";
+import { addHkLandmarks, type HkLandmarksHandle } from "./hkLandmarks.ts";
 import { createHkTerrainProvider, WORLD_TERRAIN_URL } from "./hkTerrain.ts";
-import { computeSceneSolarLighting, computeSolarAngles } from "./hkSun.ts";
+import { computeSceneAtmosphere, computeSceneSolarLighting, computeSolarAngles } from "./hkSun.ts";
 import { createHkRainEffect, type HkRainState } from "./hkRain.ts";
 import {
   HK_3D_CAMERA_BOUNDS,
@@ -220,7 +222,8 @@ export async function mountCesiumTwin(
   viewer.scene.postProcessStages.fxaa.enabled = !isSoftwareGl;
   viewer.scene.postProcessStages.bloom.enabled = false;
   viewer.scene.fog.enabled = true;
-  viewer.scene.fog.density = 0.00009;
+  viewer.scene.fog.density = 0.000054;
+  viewer.scene.fog.minimumBrightness = 0.08;
   viewer.scene.fog.screenSpaceErrorFactor = 2.0;
 
   if (!viewer.scene.sun) viewer.scene.sun = new Cesium.Sun();
@@ -296,11 +299,27 @@ export async function mountCesiumTwin(
 
   let clockOffsetMin = 0;
   let waterHandle: HkWaterHandle | null = null;
+  let landmarksHandle: HkLandmarksHandle | null = null;
+  let latestAtmosphere: TwinAtmosphere | null = null;
+
+  // Lightweight HKO-driven rain post-process (zero allocation when dry!)
+  const rainCtrl = createHkRainEffect(viewer);
 
   // Two pre-built LandsD F2 CustomShaders:
-  //   1) Opaque pass (normal browsing, opacity = 1.0) — preserves crisp depth buffering
-  //   2) Translucent pass (MTR tracking X-ray, opacity = 0.2 -> 80% transparent) so trains are clearly visible
+  //   1) Opaque pass (normal browsing, opacity = 1.0) — subtle hemisphere/sun relief, street-canyon
+  //      contact AO, crisp architectural micro-contrast, and distant-only (>3.8 km) HK aerial perspective.
+  //   2) Translucent pass (MTR tracking X-ray, opacity = 0.2 -> 80% transparent) so trains pop cleanly.
+  const hkEllipsoidRadiusM = Cesium.Cartesian3.magnitude(
+    Cesium.Cartesian3.fromDegrees(114.1675, 22.2905, 0),
+  );
   const f2TintVec = new Cesium.Cartesian3(1.0, 1.0, 1.0);
+  const f2SunDirEC = new Cesium.Cartesian3(0.3, 0.5, 0.8);
+  const f2HazeColorVec = new Cesium.Cartesian3(0.56, 0.72, 0.86);
+  const f2SunWorldScratch = new Cesium.Cartesian3(0, 0, 1);
+  const f2SunInertialScratch = new Cesium.Cartesian3();
+  const f2RotScratch = new Cesium.Matrix3();
+  const f2ViewRotScratch = new Cesium.Matrix3();
+
   const f2OpaqueShader = new Cesium.CustomShader({
     mode: Cesium.CustomShaderMode.MODIFY_MATERIAL,
     translucencyMode: Cesium.CustomShaderTranslucencyMode.OPAQUE,
@@ -309,10 +328,66 @@ export async function mountCesiumTwin(
         type: Cesium.UniformType.VEC3,
         value: f2TintVec,
       },
+      u_sunDirEC: {
+        type: Cesium.UniformType.VEC3,
+        value: f2SunDirEC,
+      },
+      u_hazeColor: {
+        type: Cesium.UniformType.VEC3,
+        value: f2HazeColorVec,
+      },
+      u_hazeStrength: {
+        type: Cesium.UniformType.FLOAT,
+        value: 0.14,
+      },
+      u_dayFactor: {
+        type: Cesium.UniformType.FLOAT,
+        value: 1.0,
+      },
+      u_hkRadius: {
+        type: Cesium.UniformType.FLOAT,
+        value: hkEllipsoidRadiusM,
+      },
     },
     fragmentShaderText: `
       void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
-        material.diffuse *= u_tint;
+        vec3 posEC = fsInput.attributes.positionEC;
+        vec3 posWC = fsInput.attributes.positionWC;
+        vec3 crossN = cross(dFdx(posEC), dFdy(posEC));
+        float nLen = length(crossN);
+        vec3 nEC = nLen > 1e-6 ? (crossN / nLen) : vec3(0.0, 0.0, 1.0);
+        vec3 viewDir = normalize(-posEC);
+        if (dot(nEC, viewDir) < 0.0) nEC = -nEC;
+
+        vec3 upEC = normalize(czm_viewRotation * normalize(posWC));
+        float upDot = clamp(dot(nEC, upEC), -1.0, 1.0);
+        float sunDot = clamp(dot(nEC, normalize(u_sunDirEC)), 0.0, 1.0);
+
+        // Subtle hemisphere sky/ground bounce + gentle solar facade relief (never darkens F2)
+        float hemi = mix(0.92, 1.04, upDot * 0.5 + 0.5);
+        float sunRelief = mix(0.95, 1.07, sunDot);
+        float lightMod = hemi * mix(1.0, sunRelief, u_dayFactor);
+
+        // Grounded street-canyon & overhang contact AO (keeps skyscrapers anchored along harbour)
+        float altM = max(0.0, length(posWC) - u_hkRadius);
+        float verticalWall = 1.0 - abs(upDot);
+        float baseAo = mix(1.0 - 0.10 * verticalWall, 1.0, smoothstep(2.0, 28.0, altM));
+        float overhangAo = mix(0.89, 1.0, smoothstep(-0.35, 0.05, upDot));
+        float contactAo = baseAo * overhangAo;
+
+        vec3 col = material.diffuse * u_tint * lightMod * contactAo;
+
+        // Crisp architectural micro-contrast in daylight; preserve bright facade accents at night
+        vec3 crisp = col * col * (3.0 - 2.0 * col);
+        col = mix(col, crisp, 0.09 * u_dayFactor);
+        float lum = dot(material.diffuse, vec3(0.299, 0.587, 0.114));
+        float nightAccent = smoothstep(0.58, 0.92, lum) * (1.0 - u_dayFactor);
+        col += vec3(0.14, 0.11, 0.07) * nightAccent;
+
+        // Distant-only (>3.8 km) subtropical HK aerial perspective (zero gray washout on F2 skyline)
+        float distM = length(posEC);
+        float farHaze = smoothstep(3800.0, 22000.0, distM) * u_hazeStrength;
+        material.diffuse = clamp(mix(col, u_hazeColor, farHaze), 0.0, 1.0);
       }
     `,
   });
@@ -364,11 +439,28 @@ export async function mountCesiumTwin(
       viewer.scene.globe.translucency.backFaceAlpha = 0.28;
     }
     waterHandle?.setVisible(!on);
+    landmarksHandle?.setVisible(!on);
   };
+
+  const updateF2SunWorld = (jd: Cesium.JulianDate) => {
+    const rot =
+      Cesium.Transforms.computeIcrfToFixedMatrix(jd, f2RotScratch) ??
+      Cesium.Transforms.computeTemeToPseudoFixedMatrix(jd, f2RotScratch);
+    Cesium.Simon1994PlanetaryPositions.computeSunPositionInEarthInertialFrame(jd, f2SunInertialScratch);
+    Cesium.Matrix3.multiplyByVector(rot, f2SunInertialScratch, f2SunWorldScratch);
+    Cesium.Cartesian3.normalize(f2SunWorldScratch, f2SunWorldScratch);
+  };
+
+  let lastAtmoSummary = computeSceneAtmosphere(30, null, 0);
 
   const applySolarSceneTuning = (simDate: Date) => {
     const sunElDeg = waterHandle ? waterHandle.getSunElevationDeg() : computeSolarAngles(simDate).elevationDeg;
     const lighting = computeSceneSolarLighting(sunElDeg);
+    const rainState = rainCtrl.getState();
+    const rainIntensity = rainState.active ? rainState.intensity : 0;
+    const atmoProfile = computeSceneAtmosphere(sunElDeg, latestAtmosphere?.visibilityKm ?? null, rainIntensity);
+    lastAtmoSummary = atmoProfile;
+
     sunLight.color.red = lighting.sunLightColor.r;
     sunLight.color.green = lighting.sunLightColor.g;
     sunLight.color.blue = lighting.sunLightColor.b;
@@ -377,17 +469,39 @@ export async function mountCesiumTwin(
     nightLight.intensity = lighting.nightLightIntensity;
     viewer.scene.light = lighting.sunLightIntensity > 0.02 ? sunLight : nightLight;
 
+    // Cohesive HK atmospheric depth & terrain/F2 luminance matching
+    viewer.scene.fog.density = atmoProfile.fogDensity;
+    viewer.scene.fog.minimumBrightness = atmoProfile.fogMinBrightness;
+    if (viewer.scene.skyAtmosphere) {
+      viewer.scene.skyAtmosphere.hueShift = atmoProfile.skyHueShift;
+      viewer.scene.skyAtmosphere.saturationShift = atmoProfile.skySaturationShift;
+      viewer.scene.skyAtmosphere.brightnessShift = atmoProfile.skyBrightnessShift;
+    }
+    baseImageryLayer.brightness = atmoProfile.imageryBrightness;
+    baseImageryLayer.contrast = atmoProfile.imageryContrast;
+    baseImageryLayer.saturation = atmoProfile.imagerySaturation;
+
     f2TintVec.x = lighting.f2Tint.r;
     f2TintVec.y = lighting.f2Tint.g;
     f2TintVec.z = lighting.f2Tint.b;
+    f2HazeColorVec.x = atmoProfile.hazeColor.r;
+    f2HazeColorVec.y = atmoProfile.hazeColor.g;
+    f2HazeColorVec.z = atmoProfile.hazeColor.b;
+
     f2OpaqueShader.setUniform("u_tint", f2TintVec);
+    f2OpaqueShader.setUniform("u_hazeColor", f2HazeColorVec);
+    f2OpaqueShader.setUniform("u_hazeStrength", atmoProfile.hazeStrength);
+    f2OpaqueShader.setUniform("u_dayFactor", lighting.dayFactor);
     f2TranslucentShader.setUniform("u_tint", f2TintVec);
+
+    waterHandle?.setRainIntensity(rainIntensity);
   };
 
   const syncClock = () => {
     const simDate = new Date(Date.now() + clockOffsetMin * 60_000);
     const jd = Cesium.JulianDate.fromDate(simDate);
     viewer.clock.currentTime = jd;
+    updateF2SunWorld(jd);
     waterHandle?.syncSun(jd);
     applySolarSceneTuning(simDate);
   };
@@ -400,7 +514,7 @@ export async function mountCesiumTwin(
     }
   }, 15_000);
 
-  // Photorealistic dynamic-wave Hong Kong ocean water synchronized to the real astronomical sun/moon
+  // Photorealistic dynamic-wave Hong Kong ocean water synchronized to the real astronomical sun/moon & hkRain
   void addHkWater(viewer).then((wh) => {
     if (!wh || viewer.isDestroyed()) {
       wh?.dispose();
@@ -408,12 +522,11 @@ export async function mountCesiumTwin(
     }
     waterHandle = wh;
     waterHandle.syncSun(viewer.clock.currentTime);
+    const rainState = rainCtrl.getState();
+    waterHandle.setRainIntensity(rainState.active ? rainState.intensity : 0);
     if (undergroundXrayActive) waterHandle.setVisible(false);
     applySolarSceneTuning(new Date(Date.now() + clockOffsetMin * 60_000));
   });
-
-  // Lightweight HKO-driven rain post-process (zero allocation when dry!)
-  const rainCtrl = createHkRainEffect(viewer);
 
   // ---- Requirement C: TD Live Road Speed Ground-Clamped Overlay ----
   let roadSpeedVisible = true;
@@ -1144,9 +1257,10 @@ export async function mountCesiumTwin(
     onNotice?.("地政總署 F2 實景 3D 圖磚暫不可用（需連接 Worker /config/3d）");
   }
 
-  // Click picking on 2D vehicle icons & the single active 3D GLB model:
+  // Click picking on 2D vehicle icons, the single active 3D GLB model, and 3D glass landmark billboards:
   //   - Click a vehicle icon -> load GLB + hide icon + god's-eye chase
   //   - Click the active GLB again -> release
+  //   - Click a 3D landmark glass label -> fly smoothly to its viewpoint / calibrated pose
   //   - Click empty scene while locked -> release
   const pickHandler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
   pickHandler.setInputAction((click: Cesium.ScreenSpaceEventHandler.PositionedEvent) => {
@@ -1160,22 +1274,26 @@ export async function mountCesiumTwin(
       unlockAsset();
       return;
     }
+    if (landmarksHandle?.handlePick(picked?.id)) {
+      return;
+    }
     if (lockedPickId) {
       unlockAsset();
     }
   }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
 
-  // Hover cursor feedback when pointing over a clickable vehicle billboard/model (throttled ~80ms)
+  // Hover cursor feedback when pointing over a clickable vehicle billboard/model or landmark pill (throttled ~80ms)
   let lastHoverMs = 0;
   pickHandler.setInputAction((movement: Cesium.ScreenSpaceEventHandler.MotionEvent) => {
     const now = performance.now();
     if (now - lastHoverMs < 80) return;
     lastHoverMs = now;
     const picked = viewer.scene.pick(movement.endPosition);
-    const hitVehicle =
+    const hitInteractive =
       parseVehiclePickId(picked?.id) !== null ||
-      (activeGlbModel !== null && picked?.primitive === activeGlbModel);
-    viewer.scene.canvas.style.cursor = hitVehicle ? "pointer" : "";
+      (activeGlbModel !== null && picked?.primitive === activeGlbModel) ||
+      Boolean(landmarksHandle?.isLandmarkPick(picked?.id));
+    viewer.scene.canvas.style.cursor = hitInteractive ? "pointer" : "";
   }, Cesium.ScreenSpaceEventType.MOUSE_MOVE);
 
   // Esc key releases any active vehicle lock & restores icon + F2 opacity
@@ -1255,6 +1373,13 @@ export async function mountCesiumTwin(
         viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
       }
     }
+    // Keep F2 solar relief aligned with real astronomical sun in eye space (zero allocations)
+    if (f2Tileset && f2Opacity >= 0.99) {
+      Cesium.Matrix4.getMatrix3(viewer.camera.viewMatrix, f2ViewRotScratch);
+      Cesium.Matrix3.multiplyByVector(f2ViewRotScratch, f2SunWorldScratch, f2SunDirEC);
+      Cesium.Cartesian3.normalize(f2SunDirEC, f2SunDirEC);
+      f2OpaqueShader.setUniform("u_sunDirEC", f2SunDirEC);
+    }
     enforceHkBounds();
   });
 
@@ -1271,6 +1396,11 @@ export async function mountCesiumTwin(
       offset: new Cesium.HeadingPitchRange(headingRad, pitchRad, safePose.altitudeM),
     });
   };
+
+  // 3D-only glass landmark billboards with leader pins, LOD, toolbar safe-zone & click-to-fly
+  landmarksHandle = addHkLandmarks(viewer, (pose) => {
+    flyToPose(pose, 1.25);
+  });
 
   const getPose = (): CameraPose => {
     const c = viewer.camera.positionCartographic;
@@ -1314,11 +1444,18 @@ export async function mountCesiumTwin(
     flyToPose,
     getPose,
     setClockOffsetMinutes,
-    setAtmosphere: (atmo) => rainCtrl.setAtmosphere(atmo),
+    setAtmosphere: (atmo) => {
+      latestAtmosphere = atmo;
+      rainCtrl.setAtmosphere(atmo);
+      applySolarSceneTuning(new Date(Date.now() + clockOffsetMin * 60_000));
+    },
     setLiveTrafficRoads,
     setRoadSpeedVisible,
     isRoadSpeedVisible: () => roadSpeedVisible,
-    setRainOverride: (mode) => rainCtrl.setOverride(mode),
+    setRainOverride: (mode) => {
+      rainCtrl.setOverride(mode);
+      applySolarSceneTuning(new Date(Date.now() + clockOffsetMin * 60_000));
+    },
     isRainActive: () => rainCtrl.isActive(),
     getRainState: () => rainCtrl.getState(),
     updateAircraft,
@@ -1341,6 +1478,7 @@ export async function mountCesiumTwin(
       window.clearInterval(clockSyncTimer);
       window.clearInterval(ferryTimer);
       removeActiveGlb();
+      landmarksHandle?.dispose();
       rainCtrl.dispose();
       waterHandle?.dispose();
       if (!viewer.isDestroyed()) viewer.destroy();
@@ -1354,6 +1492,15 @@ export async function mountCesiumTwin(
     undergroundXray: () => undergroundXrayActive,
     hasTerrain: () => !(viewer.terrainProvider instanceof Cesium.EllipsoidTerrainProvider),
     hasWater: () => Boolean(waterHandle),
+    waterQualityMode: () => waterHandle?.getQualityMode() ?? null,
+    setWaterQualityOverride: (mode: WaterQualityOverride) => waterHandle?.setQualityOverride(mode),
+    waterFpsEstimate: () => waterHandle?.getFpsEstimate() ?? null,
+    waterRainIntensity: () => waterHandle?.getRainIntensity() ?? 0,
+    landmarkCount: () => landmarksHandle?.count() ?? 0,
+    visibleLandmarkIds: () => landmarksHandle?.getVisibleIds() ?? [],
+    clickLandmark: (id: string) => Boolean(landmarksHandle?.clickById(id)),
+    projectLandmarkToScreen: (id: string) => landmarksHandle?.projectToScreen(id) ?? null,
+    atmosphereSummary: () => ({ ...lastAtmoSummary }),
     sunElevationDeg: () => waterHandle?.getSunElevationDeg() ?? null,
     globeLighting: () => viewer.scene.globe.enableLighting,
     sunShown: () => Boolean(viewer.scene.sun?.show),
@@ -1386,7 +1533,10 @@ export async function mountCesiumTwin(
     setRoadSpeedVisible,
     isRainActive: () => rainCtrl.isActive(),
     getRainState: () => rainCtrl.getState(),
-    setRainOverride: (mode: boolean | number | null) => rainCtrl.setOverride(mode),
+    setRainOverride: (mode: boolean | number | null) => {
+      rainCtrl.setOverride(mode);
+      applySolarSceneTuning(new Date(Date.now() + clockOffsetMin * 60_000));
+    },
     projectAssetToScreen: (kind: AssetKind, id: string): { x: number; y: number } | null => {
       const rec = records.get(formatVehiclePickId(kind, id));
       if (!rec) return null;

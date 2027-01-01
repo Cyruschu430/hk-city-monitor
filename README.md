@@ -275,6 +275,15 @@ Shipped:
 
 Next (prioritised in [`docs/ENHANCEMENTS.md`](docs/ENHANCEMENTS.md), with the reasoning in [`docs/CITY_BRAIN.md`](docs/CITY_BRAIN.md)):
 
+### Roadmap to v3 — 4D
+
+![HK City Monitor roadmap to v3](docs/hkcm-roadmap-v3.png)
+
+- **v1 — 2D: the live desk.** Ten scenario modes over 217 live sources: playful and glanceable.
+- **v2 — 3D: the digital twin.** CesiumJS over the Lands Department Open3D HK model, real sun, live vehicles, traffic flow, tunnels and landmarks.
+- **v3 — 4D: the city through time.** The same surfaces with a year axis: annual reports as data (crime 2014–2025, air quality, property, census), replay and compare years, analytics as an API / MCP.
+
+
 - **P0** — watchlist notifications, provenance drawer, public API documentation and embed mode, data.gov.hk Open Data Applications submission.
 - **P1** — timeline replay, performance budget, real-browser E2E in CI, accessibility, mobile layout, i18n, CSP hardening, observability.
 - **Feedback queue** — breaking-news impact view (and its effect on nearby transport), social-media monitoring study, Cloudflare Workers AI study, mobile app.

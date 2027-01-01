@@ -45,6 +45,23 @@ The same map and the same 217 sources, rearranged around one concrete question a
 
 Modes are data, not code: `data/verticals.json` decides which modes exist, and which panels and layers each one shows.
 
+### A 3D digital twin of Hong Kong
+
+`?view=3d` opens the same data over a CesiumJS scene (lazy-loaded, so the 2D dashboard stays light) built on the Lands Department Open3D HK textured building model, Esri World Imagery and terrain, with the camera kept inside Hong Kong.
+
+- **Light and weather follow the clock** — the real solar position drives the sun, sky and water; after sunset the city lights come on (procedural window lights on the building mesh and street-lamp glow sampled along the road network), and golden-hour / blue-hour skies are tuned rather than guessed.
+- **Water** — a custom ocean shader with rolling swell, sun glitter and rain ripples that follows the live sun; it degrades to a cheaper surface automatically if the frame rate drops below 45 fps.
+- **Live layers** — aircraft, ferries, MTR trains and buses are drawn as crisp DOM/SVG medallions; clicking one loads a shared glTF model and the camera follows it. Tracking an MTR train fades the buildings to 20% opacity so the tunnel alignment can be read. The MTR network itself is drawn as 3D track (solid above ground, dashed in tunnel).
+- **Traffic** — the Transport Department speed map becomes streaming lines coloured by speed, placed at cached terrain height, with tunnels dropped from the ground layer so they never drape over hillsides.
+- **Traffic intelligence** — live journey times at the three cross-harbour crossings and queue times at the eight land boundary control points, as 3D badges, pillars and labels.
+- **Landmarks and cameras** — glass landmark labels fly the camera to a viewpoint; CCTV camera billboards are opt-in from the toolbar and open the same snapshot panel as the 2D map.
+
+| Day | Night |
+| --- | --- |
+| ![3D digital twin, Victoria Harbour by day](docs/screenshots/3d-harbour-day.jpg) | ![3D digital twin, Victoria Harbour at night](docs/screenshots/3d-harbour-night.jpg) |
+
+*Victoria Harbour from the 3D twin — daylight, and after sunset with city lights and the cross-harbour journey-time badges (Kowloon side at night: [screenshot](docs/screenshots/3d-kowloon-night.jpg)).*
+
 ### Derived layers, always labelled as estimates
 
 Some useful questions are not answered by any single feed. A small set of **derived layers** combines feeds that are already public and says so on the face of every value:

@@ -1,0 +1,11 @@
+{
+  "data/aed.json": "2027-01-01",
+  "data/bus_routes.json": "2027-01-01",
+  "data/bus_stops.json": "2027-01-01",
+  "data/carpark_info.json": "2027-01-01",
+  "data/ev_chargers.geojson": "2027-01-01",
+  "data/hiking_trails.geojson": "2027-01-01",
+  "data/lcsd_facilities.geojson": "2027-01-01",
+  "data/parking_meters.geojson": "2027-01-01",
+  "data/smartplay_activities.json": "2027-01-01"
+}

@@ -25,15 +25,51 @@ cd "$DIR" || exit 1
 PY=${PYTHON:-python3}
 rc=0
 
+OK=""
 for c in build_bus_data build_lcsd build_meters build_carpark_info build_hiking_trails \
          build_ev_chargers build_aed build_smartplay; do
-  if ! "$PY" "scripts/$c.py"; then
+  if "$PY" "scripts/$c.py"; then
+    OK="$OK $c"
+  else
     echo "FAIL $c — it kept its previous file; the published copy keeps its own timestamp"
     rc=1
   fi
 done
 
-CHANGED=$(git status --porcelain data/ | awk '{print $2}' | grep -E '\.(json|geojson)$' || true)
+# A builder that exits 0 fetched its snapshots today even when the bytes did not move, and an
+# unchanged file is never committed — so record the fetch day or the age gate reads the last
+# change as the last fetch and calls current data STALE.
+"$PY" - "$OK" <<'PY'
+import json, sys
+from datetime import date
+
+OWNER = {
+    "build_bus_data": ("data/bus_routes.json", "data/bus_stops.json"),
+    "build_lcsd": ("data/lcsd_facilities.geojson",),
+    "build_meters": ("data/parking_meters.geojson",),
+    "build_carpark_info": ("data/carpark_info.json",),
+    "build_hiking_trails": ("data/hiking_trails.geojson",),
+    "build_ev_chargers": ("data/ev_chargers.geojson",),
+    "build_aed": ("data/aed.json",),
+    "build_smartplay": ("data/smartplay_activities.json",),
+}
+PATH = "data/refresh_stamps.json"
+try:
+    with open(PATH, encoding="utf-8") as fh:
+        stamps = json.load(fh)
+except (OSError, ValueError):
+    stamps = {}
+today = date.today().isoformat()
+for builder in sys.argv[1].split():
+    for name in OWNER.get(builder, ()):
+        stamps[name] = today
+with open(PATH, "w", encoding="utf-8") as fh:
+    json.dump(stamps, fh, indent=2, sort_keys=True)
+    fh.write("\n")
+PY
+
+CHANGED=$(git status --porcelain data/ | awk '{print $2}' \
+  | grep -E '\.(json|geojson)$' | grep -v '^data/refresh_stamps\.json$' || true)
 if [ -z "$CHANGED" ]; then
   echo "no snapshot changed; nothing to publish"
   exit $rc

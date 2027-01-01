@@ -5,6 +5,11 @@ WHY COMMIT DATES AND NOT MTIME. A CI checkout writes every file at checkout time
 "everything is fresh" in exactly the place the check runs. The commit date of the file is the only
 timestamp that survives a clone.
 
+WHY A FETCH STAMP ON TOP OF THE COMMIT DATE. A builder that ran and got byte-identical data leaves
+no commit behind, so the commit date ages while the data is current (LCSD venues do not change for
+weeks). snapshot_cycle.sh writes data/refresh_stamps.json on every builder that exits 0; the newer
+of the two dates is the last successful fetch.
+
 WHY THIS EXISTS AT ALL. The snapshots used to change only when somebody ran a builder by hand,
 which meant a panel could be correct on the day it shipped and wrong a fortnight later with nothing
 reporting it. scripts/snapshot_cycle.sh now refreshes them daily; this is the half that notices
@@ -46,11 +51,31 @@ def last_commit_date(path: str) -> date | None:
     return datetime.strptime(out, "%Y-%m-%d").date()
 
 
+STAMPS_PATH = "data/refresh_stamps.json"
+
+
+def last_stamp_date(path: str) -> date | None:
+    try:
+        with open(STAMPS_PATH, encoding="utf-8") as fh:
+            stamps = json.load(fh)
+        return datetime.strptime(stamps[path], "%Y-%m-%d").date()
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def snapshot_date(path: str) -> date | None:
+    commit = last_commit_date(path)
+    stamp = last_stamp_date(path)
+    if stamp is not None and (commit is None or stamp > commit):
+        return stamp
+    return commit
+
+
 def main() -> int:
     today = date.today()
     stale, missing = [], []
     for path, limit in MAX_AGE_DAYS.items():
-        d = last_commit_date(path)
+        d = snapshot_date(path)
         if d is None:
             missing.append(path)
             continue

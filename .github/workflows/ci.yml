@@ -57,6 +57,9 @@ jobs:
       - name: Reference snapshots are inside their cadence
         run: python3 scripts/check_snapshot_age.py
 
+      - name: A fetch stamp keeps an unchanged snapshot fresh
+        run: python3 scripts/test_check_snapshot_age.py
+
   # The deliverable is the site, so the deploy is the last step of the same run — pushed to master
   # and gated on `check`, so a red commit never reaches the public URL. Cloudflare Pages rather than
   # GitHub Pages: the edge worker and the `live-data` branch are already on that account, and

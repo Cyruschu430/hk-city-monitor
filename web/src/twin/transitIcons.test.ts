@@ -35,6 +35,13 @@ import { clampPointOffshore, distanceToHkLandM, isPointOnHkLand } from "../data/
 import { samplePolyline } from "../core/kinetics.ts";
 import { buildPreparedMtrTrackSegments } from "./mtrRailway3dData.ts";
 import { formatCctvPickId, parseCctvPickId } from "./cctv3d.ts";
+import {
+  VEHICLE_DOM_ICON_SIZES,
+  buildVehicleIconSvg,
+  computeVehicleDomPlacement,
+  resolveVehicleVisualSpec,
+  vehicleVisualKey,
+} from "./vehicleDomIcons.ts";
 import type { MtrStationsData } from "../lib/parsers.ts";
 import { encodeTwinUrl, readInitialTwinState } from "../core/twinStore.ts";
 import { VIEWPOINTS } from "../data/viewpoints.ts";
@@ -574,5 +581,68 @@ assert.equal(parseCctvPickId(null), null);
 const cctv3dCode = stripComments(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "cctv3d.ts"), "utf8"));
 assert.ok(!cctv3dCode.includes("globe.getHeight("), "cctv3d.ts must never call globe.getHeight()");
 assert.ok(!cctv3dCode.includes("preRender"), "cctv3d.ts must not run per-frame preRender loops");
+
+// 19) 3D Vehicle DOM overlay: inline SVG silhouettes, glass medallion specs, pixel-snapped placement, no double billboard layer
+for (const kind of ["aircraft", "ferry", "train", "bus"] as const) {
+  const sz = VEHICLE_DOM_ICON_SIZES[kind];
+  assert.ok(sz.width >= 24 && sz.width <= 32, `${kind} DOM icon width must stay compact & legible (got ${sz.width})`);
+  assert.ok(sz.height >= 24 && sz.height <= 32, `${kind} DOM icon height must stay compact & legible (got ${sz.height})`);
+  assert.equal(sz.totalHeight, sz.height + sz.caretPx);
+  const svg = buildVehicleIconSvg(kind);
+  assert.ok(svg.startsWith("<svg ") && svg.endsWith("</svg>"), `${kind} must render inline SVG`);
+  assert.ok(!svg.includes("<canvas") && !svg.includes("data:image"), `${kind} must never embed raster/canvas`);
+}
+// All 4 vehicle types must have distinct inline SVG silhouettes
+const uniqueSvgs = new Set([
+  buildVehicleIconSvg("aircraft"),
+  buildVehicleIconSvg("ferry"),
+  buildVehicleIconSvg("train"),
+  buildVehicleIconSvg("bus"),
+]);
+assert.equal(uniqueSvgs.size, 4, "aircraft, ferry, train, and bus must have 4 distinct inline SVG silhouettes");
+
+// Visual specs & cache keys distinguish live/frozen aircraft, underground/surface MTR, and bus operators
+const acLive = resolveVehicleVisualSpec({ kind: "aircraft", frozen: false });
+const acFrozen = resolveVehicleVisualSpec({ kind: "aircraft", frozen: true });
+assert.equal(acLive.accentHex, "#38bdf8");
+assert.equal(acFrozen.accentHex, "#94a3b8");
+assert.notEqual(vehicleVisualKey(acLive), vehicleVisualKey(acFrozen));
+
+const mtrSurf = resolveVehicleVisualSpec({ kind: "train", lineCode: "ISL", underground: false });
+const mtrUg = resolveVehicleVisualSpec({ kind: "train", lineCode: "ISL", underground: true });
+assert.equal(mtrSurf.innerFillHex, "#0071ce");
+assert.equal(mtrUg.innerFillHex, "#0071ce");
+assert.equal(mtrUg.rimHex, "#38bdf8");
+assert.equal(mtrUg.underground, true);
+assert.notEqual(vehicleVisualKey(mtrSurf), vehicleVisualKey(mtrUg));
+
+const busKmb = resolveVehicleVisualSpec({ kind: "bus", operator: "KMB" });
+const busCtb = resolveVehicleVisualSpec({ kind: "bus", operator: "CTB" });
+assert.equal(busKmb.innerFillHex, "#dc2626");
+assert.equal(busCtb.innerFillHex, "#1d4ed8");
+assert.equal(busCtb.rimHex, "#facc15");
+assert.notEqual(vehicleVisualKey(busKmb), vehicleVisualKey(busCtb));
+
+// Device-pixel snapped DOM placement (bottom caret meets stem tip, zero CSS scale)
+const vehPlace1x = computeVehicleDomPlacement(400.4, 300.2, 28, 32, 0.88, 1);
+assert.equal(vehPlace1x.leftPx, 386);
+assert.equal(vehPlace1x.topPx, 268);
+assert.equal(vehPlace1x.transform, "translate3d(386px, 268px, 0)");
+assert.equal(vehPlace1x.transform.includes("scale"), false);
+assert.equal(vehPlace1x.opacity, 0.88);
+const vehPlace2x = computeVehicleDomPlacement(400.26, 300.26, 25, 29, 0.3, 2);
+assert.equal(vehPlace2x.leftPx, 388);
+assert.equal(vehPlace2x.topPx, 271.5);
+assert.equal(vehPlace2x.opacity, 0.45, "minimum DOM icon opacity must clamp cleanly at 0.45");
+
+// Guardrail: cesiumTwin.ts must use DOM overlay with zero duplicate vehicle BillboardCollection
+const cesiumTwinCode = stripComments(cesiumTwinSrc);
+assert.ok(cesiumTwinCode.includes("createVehicleDomOverlay("), "cesiumTwin.ts must mount createVehicleDomOverlay");
+assert.ok(!cesiumTwinCode.includes("new Cesium.BillboardCollection"), "cesiumTwin.ts must not render duplicate vehicle billboards");
+const vehicleOverlayCode = stripComments(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "vehicleDomOverlay.ts"), "utf8"),
+);
+assert.ok(vehicleOverlayCode.includes("worldToWindowCoordinates"), "vehicleDomOverlay.ts must project via worldToWindowCoordinates");
+assert.ok(!vehicleOverlayCode.includes("globe.getHeight("), "vehicleDomOverlay.ts must never call globe.getHeight()");
 
 console.log("transitIcons.test.ts: ALL PASS");

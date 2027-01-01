@@ -1,9 +1,9 @@
-// transitIcons.ts — 2D live-tracking monitor icons (HK Bus / KMB & MTR) and
-// glowing/flashing incident beacon sprites for the 3D Digital Twin.
+// transitIcons.ts — Crisp HiDPI 2D silhouette billboard sprites (aircraft, ferry, MTR train,
+// HK bus, TD/HKO CCTV) and incident beacon sprites for the 3D Digital Twin.
 //
-// Buses and MTR trains render as crisp, instantly readable 2D tracking-monitor
-// icons (operator livery + route/line badge) rather than 3D .glb meshes, while
-// live incidents pulse and flash with luminous radial halos.
+// Vehicle & CCTV sprites are rendered at high resolution (120 px × DPR, zero upscaling)
+// with four immediately distinct silhouettes + colour palettes and ZERO baked text
+// (rich metadata lives in hover tooltips and click interactions).
 
 export interface BusOperatorStyle {
   code: string;
@@ -33,6 +33,29 @@ export const MTR_LINE_COLORS: Record<string, string> = {
   SIL: "#bac429",
   DRL: "#f173ac",
 };
+
+/** Logical canvas base size (px) multiplied by DPR (clamped 1..2) for razor-sharp WebGL billboards. */
+export const VEHICLE_ICON_BASE_PX = 120;
+export const VEHICLE_ICON_BASE_H = 132;
+
+/** Crisp on-screen CSS pixel sizes (before scaleByDistance) for 3D vehicle & CCTV billboards. */
+export const VEHICLE_ICON_DISPLAY_SIZE = {
+  aircraft: { width: 42, height: 46 },
+  ferry: { width: 42, height: 46 },
+  train: { width: 40, height: 44 },
+  bus: { width: 38, height: 42 },
+  cctv: { width: 36, height: 40 },
+} as const;
+
+export function resolveSpriteDpr(explicitDpr?: number): number {
+  const raw =
+    explicitDpr !== undefined
+      ? explicitDpr
+      : typeof window !== "undefined" && Number.isFinite(window.devicePixelRatio)
+        ? window.devicePixelRatio
+        : 1;
+  return Math.max(1, Math.min(2, Math.ceil(raw)));
+}
 
 export function busOperatorStyle(operator?: string): BusOperatorStyle {
   const key = (operator ?? "KMB").trim().toUpperCase();
@@ -79,9 +102,8 @@ export interface IncidentPulseState {
 /** Deterministic pulse & flash kinematics for live incident beacons. */
 export function incidentPulseState(timeMs: number, phaseOffsetRad = 0, focused = false): IncidentPulseState {
   const tSec = timeMs / 1000;
-  // Crisp ~1.35 Hz pulse wave so live incidents visibly glow and flash without harsh strobe.
   const wave = 0.5 + 0.5 * Math.sin(tSec * Math.PI * 2.7 + phaseOffsetRad);
-  const ripple = ((tSec * 0.65 + phaseOffsetRad / (Math.PI * 2)) % 1 + 1) % 1;
+  const ripple = (((tSec * 0.65 + phaseOffsetRad / (Math.PI * 2)) % 1) + 1) % 1;
   return {
     wave,
     ripple,
@@ -97,9 +119,10 @@ const busIconCache = new Map<string, string>();
 const mtrIconCache = new Map<string, string>();
 const aircraftIconCache = new Map<string, string>();
 const ferryIconCache = new Map<string, string>();
+const cctvIconCache = new Map<string, string>();
 const glowIconCache = new Map<string, string>();
 
-/** Shorten a ferry operator name for compact 2D billboard pills. */
+/** Shorten a ferry operator name for compact hover/tooltip badges. */
 export function shortFerryOperator(operator?: string): string {
   const s = (operator ?? "渡輪").trim();
   if (/天星|star/i.test(s)) return "天星";
@@ -109,7 +132,7 @@ export function shortFerryOperator(operator?: string): string {
   return s.slice(0, 4) || "渡輪";
 }
 
-/** Format aircraft altitude for compact 2D billboard pills (e.g. FL120 or 地面). */
+/** Format aircraft altitude for hover tooltips (e.g. FL120 or GND). */
 export function formatAircraftAltBadge(altFt: number | null | undefined, onGround = false): string {
   if (onGround) return "GND";
   if (typeof altFt === "number" && Number.isFinite(altFt) && altFt > 0) {
@@ -118,364 +141,388 @@ export function formatAircraftAltBadge(altFt: number | null | undefined, onGroun
   return "ADS-B";
 }
 
+function createHiDpiSpriteCanvas(dpr: number): {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D | null;
+} {
+  const canvas = document.createElement("canvas");
+  canvas.width = VEHICLE_ICON_BASE_PX * dpr;
+  canvas.height = VEHICLE_ICON_BASE_H * dpr;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.scale(dpr, dpr);
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+  }
+  return { canvas, ctx };
+}
+
+function drawPointerTip(ctx: CanvasRenderingContext2D, accent: string): void {
+  ctx.beginPath();
+  ctx.moveTo(49, 108);
+  ctx.lineTo(71, 108);
+  ctx.lineTo(60, 126);
+  ctx.closePath();
+  ctx.fillStyle = accent;
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = "rgba(4, 10, 20, 0.9)";
+  ctx.stroke();
+}
+
 /**
- * Draw a crisp 2D live-tracking aircraft monitor icon (ADS-B cyan badge + callsign + altitude).
- * Cached by callsign + altBand + frozen state so updates incur zero canvas allocations.
+ * High-res 2D aircraft billboard sprite (sky-cyan radar circle + crisp jet silhouette, ZERO text).
+ * Cached by live/frozen + DPR so frame updates allocate zero canvases.
  */
-export function makeAircraftMonitorIcon(callsign: string, altBadge = "ADS-B", frozen = false): string {
-  const cleanId = (callsign.trim() || "AC").slice(0, 7).toUpperCase();
-  const cleanAlt = altBadge.slice(0, 6);
-  const key = `${cleanId}:${cleanAlt}:${frozen ? "1" : "0"}`;
+export function makeAircraftMonitorIcon(_callsign?: string, _altBadge?: string, frozen = false): string {
+  const dpr = resolveSpriteDpr();
+  const key = `${frozen ? "frozen" : "live"}:${dpr}`;
   const cached = aircraftIconCache.get(key);
   if (cached) return cached;
 
-  const w = 132;
-  const h = 58;
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext("2d");
+  const { canvas, ctx } = createHiDpiSpriteCanvas(dpr);
   if (ctx) {
     const accent = frozen ? "#94a3b8" : "#38bdf8";
-    const badgeBg = frozen ? "#475569" : "#0284c7";
+    const fillInner = frozen ? "#334155" : "#0369a1";
 
+    drawPointerTip(ctx, accent);
+
+    // Outer shadow + obsidian circular radar medallion
     ctx.save();
-    ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
-    ctx.shadowBlur = 6;
-    ctx.shadowOffsetY = 2;
+    ctx.shadowColor = "rgba(0, 0, 0, 0.65)";
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 3;
     ctx.beginPath();
-    ctx.roundRect(4, 4, w - 8, 42, 12);
-    ctx.fillStyle = "rgba(7, 15, 28, 0.92)";
+    ctx.arc(60, 58, 50, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(6, 15, 28, 0.94)";
     ctx.fill();
     ctx.restore();
 
+    // Inner sky-blue disc + bright accent ring
     ctx.beginPath();
-    ctx.roundRect(4, 4, w - 8, 42, 12);
-    ctx.lineWidth = 2.5;
+    ctx.arc(60, 58, 43, 0, Math.PI * 2);
+    ctx.fillStyle = fillInner;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(60, 58, 49, 0, Math.PI * 2);
+    ctx.lineWidth = 5;
     ctx.strokeStyle = accent;
     ctx.stroke();
 
-    // Pointer triangle
-    ctx.beginPath();
-    ctx.moveTo(w / 2 - 7, 46);
-    ctx.lineTo(w / 2 + 7, 46);
-    ctx.lineTo(w / 2, 55);
-    ctx.closePath();
-    ctx.fillStyle = accent;
-    ctx.fill();
-
-    // Left sky-blue badge with white airliner silhouette
-    ctx.beginPath();
-    ctx.roundRect(7, 7, 36, 36, 9);
-    ctx.fillStyle = badgeBg;
-    ctx.fill();
-
+    // Crisp top-down swept-wing jet airliner silhouette
     ctx.fillStyle = "#ffffff";
     ctx.beginPath();
-    // Top-down airliner silhouette centered at (25, 25)
-    ctx.moveTo(25, 11);
-    ctx.lineTo(27.5, 19);
-    ctx.lineTo(38, 25);
-    ctx.lineTo(38, 28);
-    ctx.lineTo(27.5, 25.5);
-    ctx.lineTo(27, 33);
-    ctx.lineTo(31, 36.5);
-    ctx.lineTo(31, 38.5);
-    ctx.lineTo(25, 36.5);
-    ctx.lineTo(19, 38.5);
-    ctx.lineTo(19, 36.5);
-    ctx.lineTo(23, 33);
-    ctx.lineTo(22.5, 25.5);
-    ctx.lineTo(12, 28);
-    ctx.lineTo(12, 25);
-    ctx.lineTo(22.5, 19);
+    ctx.moveTo(60, 22);
+    ctx.lineTo(65.5, 42);
+    ctx.lineTo(92, 57);
+    ctx.lineTo(92, 64);
+    ctx.lineTo(65.5, 57.5);
+    ctx.lineTo(64.5, 76);
+    ctx.lineTo(75, 84);
+    ctx.lineTo(75, 89.5);
+    ctx.lineTo(60, 84.5);
+    ctx.lineTo(45, 89.5);
+    ctx.lineTo(45, 84);
+    ctx.lineTo(55.5, 76);
+    ctx.lineTo(54.5, 57.5);
+    ctx.lineTo(28, 64);
+    ctx.lineTo(28, 57);
+    ctx.lineTo(54.5, 42);
     ctx.closePath();
     ctx.fill();
-
-    ctx.fillStyle = frozen ? "#cbd5e1" : "#7dd3fc";
-    ctx.font = "700 10px JetBrains Mono, monospace";
-    ctx.textBaseline = "top";
-    ctx.fillText(frozen ? `${cleanAlt} 舊` : cleanAlt, 49, 9);
-
-    ctx.fillStyle = "#ffffff";
-    ctx.font = cleanId.length > 5 ? "800 14px JetBrains Mono, sans-serif" : "800 16px JetBrains Mono, sans-serif";
-    ctx.textBaseline = "bottom";
-    ctx.fillText(cleanId, 49, 41);
   }
 
-  const url = c.toDataURL("image/png");
-  if (aircraftIconCache.size > 160) aircraftIconCache.clear();
+  const url = canvas.toDataURL("image/png");
   aircraftIconCache.set(key, url);
   return url;
 }
 
 /**
- * Draw a crisp 2D live-tracking harbour ferry monitor icon (operator colour + vessel silhouette + 推算 badge).
- * Cached by operator + colour so updates incur zero canvas allocations.
+ * High-res 2D harbour ferry billboard sprite (emerald/fairway octagonal badge + boat silhouette + waves, ZERO text).
  */
-export function makeFerryMonitorIcon(operator: string, colorHex = "#10b981"): string {
-  const shortOp = shortFerryOperator(operator);
-  const key = `${shortOp}:${colorHex.toLowerCase()}`;
+export function makeFerryMonitorIcon(_operator?: string, colorHex = "#10b981"): string {
+  const dpr = resolveSpriteDpr();
+  const key = `${colorHex.toLowerCase()}:${dpr}`;
   const cached = ferryIconCache.get(key);
   if (cached) return cached;
 
-  const w = 128;
-  const h = 58;
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext("2d");
+  const { canvas, ctx } = createHiDpiSpriteCanvas(dpr);
   if (ctx) {
+    drawPointerTip(ctx, colorHex);
+
+    // Rounded hexagonal / nautical shield container
     ctx.save();
-    ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
-    ctx.shadowBlur = 6;
-    ctx.shadowOffsetY = 2;
+    ctx.shadowColor = "rgba(0, 0, 0, 0.65)";
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 3;
     ctx.beginPath();
-    ctx.roundRect(4, 4, w - 8, 42, 12);
-    ctx.fillStyle = "rgba(6, 20, 24, 0.92)";
+    ctx.roundRect(10, 8, 100, 100, 30);
+    ctx.fillStyle = "rgba(5, 22, 24, 0.94)";
     ctx.fill();
     ctx.restore();
 
     ctx.beginPath();
-    ctx.roundRect(4, 4, w - 8, 42, 12);
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = colorHex;
+    ctx.roundRect(17, 15, 86, 86, 23);
+    ctx.fillStyle = colorHex;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.roundRect(10, 8, 100, 100, 30);
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = "#ecfdf5";
     ctx.stroke();
 
-    ctx.beginPath();
-    ctx.moveTo(w / 2 - 7, 46);
-    ctx.lineTo(w / 2 + 7, 46);
-    ctx.lineTo(w / 2, 55);
-    ctx.closePath();
-    ctx.fillStyle = colorHex;
-    ctx.fill();
-
-    // Left coloured badge with white Star Ferry silhouette
-    ctx.beginPath();
-    ctx.roundRect(7, 7, 36, 36, 9);
-    ctx.fillStyle = colorHex;
-    ctx.fill();
-
+    // High-contrast double-deck Star Ferry silhouette
     ctx.fillStyle = "#ffffff";
     // Funnel
-    ctx.fillRect(22.5, 13, 5, 5);
-    // Upper cabin
     ctx.beginPath();
-    ctx.roundRect(15, 18, 20, 7, 2);
+    ctx.roundRect(53, 25, 14, 13, 3);
     ctx.fill();
-    // Hull
+    // Upper passenger deck
     ctx.beginPath();
-    ctx.moveTo(11, 26);
-    ctx.lineTo(39, 26);
-    ctx.lineTo(35, 34);
-    ctx.lineTo(15, 34);
+    ctx.roundRect(33, 38, 54, 18, 5);
+    ctx.fill();
+    // Windows cut-out
+    ctx.fillStyle = "#062024";
+    ctx.fillRect(39, 43, 10, 8);
+    ctx.fillRect(55, 43, 10, 8);
+    ctx.fillRect(71, 43, 10, 8);
+    // Hull
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.moveTo(23, 60);
+    ctx.lineTo(97, 60);
+    ctx.lineTo(86, 78);
+    ctx.lineTo(34, 78);
     ctx.closePath();
     ctx.fill();
-    // Cabin windows
-    ctx.fillStyle = "#062024";
-    ctx.fillRect(18, 20, 4, 3);
-    ctx.fillRect(23.5, 20, 4, 3);
-    ctx.fillRect(29, 20, 4, 3);
-
-    // "推算" tag + operator name
-    ctx.fillStyle = "#a7f3d0";
-    ctx.font = "700 10px JetBrains Mono, sans-serif";
-    ctx.textBaseline = "top";
-    ctx.fillText("渡輪·推算", 49, 9);
-
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "800 16px sans-serif";
-    ctx.textBaseline = "bottom";
-    ctx.fillText(shortOp, 49, 41);
+    // Crisp wave crest line beneath hull
+    ctx.strokeStyle = "#062024";
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(28, 86);
+    ctx.quadraticCurveTo(44, 80, 60, 86);
+    ctx.quadraticCurveTo(76, 92, 92, 86);
+    ctx.stroke();
   }
 
-  const url = c.toDataURL("image/png");
+  const url = canvas.toDataURL("image/png");
   ferryIconCache.set(key, url);
   return url;
 }
 
 /**
- * Draw a crisp 2D live-tracking HK bus monitor icon (KMB/CTB/LWB double-decker badge + route pill).
- * Cached by operator+route so frame updates incur zero canvas allocations.
+ * High-res 2D MTR train billboard sprite (official line colour badge + sleek railcar silhouette, ZERO text).
+ * Underground trains carry a luminous dashed cyan X-ray ring.
  */
-export function makeBusMonitorIcon(operator: string, route: string): string {
+export function makeMtrMonitorIcon(lineCode: string, underground = false): string {
+  const dpr = resolveSpriteDpr();
+  const code = lineCode.trim().toUpperCase().slice(0, 4) || "MTR";
+  const key = `${code}:${underground ? "ug" : "ag"}:${dpr}`;
+  const cached = mtrIconCache.get(key);
+  if (cached) return cached;
+
+  const lineCol = mtrLineColor(code);
+  const { canvas, ctx } = createHiDpiSpriteCanvas(dpr);
+  if (ctx) {
+    const rim = underground ? "#38bdf8" : lineCol;
+    drawPointerTip(ctx, rim);
+
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.65)";
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 3;
+    ctx.beginPath();
+    ctx.arc(60, 58, 50, 0, Math.PI * 2);
+    ctx.fillStyle = underground ? "rgba(6, 18, 34, 0.92)" : "rgba(10, 14, 24, 0.95)";
+    ctx.fill();
+    ctx.restore();
+
+    // Official line colour inner medallion
+    ctx.beginPath();
+    ctx.arc(60, 58, 41, 0, Math.PI * 2);
+    ctx.fillStyle = lineCol;
+    ctx.fill();
+
+    // Outer ring: dashed cyan when underground, crisp white/line rim when above ground
+    ctx.beginPath();
+    ctx.arc(60, 58, 49, 0, Math.PI * 2);
+    ctx.lineWidth = 5.5;
+    if (underground) ctx.setLineDash([12, 8]);
+    ctx.strokeStyle = underground ? "#38bdf8" : "#f8fafc";
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Sleek MTR railcar front glyph
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.roundRect(38, 28, 44, 50, 13);
+    ctx.fill();
+    // Wide panoramic cab windscreen
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.roundRect(44, 35, 32, 18, 5);
+    ctx.fill();
+    // Dual golden headlights
+    ctx.fillStyle = "#fde047";
+    ctx.beginPath();
+    ctx.arc(49, 64, 4.5, 0, Math.PI * 2);
+    ctx.arc(71, 64, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    // Twin diverging rail tracks underneath
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(47, 81);
+    ctx.lineTo(41, 91);
+    ctx.moveTo(73, 81);
+    ctx.lineTo(79, 91);
+    ctx.moveTo(45, 86);
+    ctx.lineTo(75, 86);
+    ctx.stroke();
+  }
+
+  const url = canvas.toDataURL("image/png");
+  mtrIconCache.set(key, url);
+  return url;
+}
+
+/**
+ * High-res 2D HK double-decker bus billboard sprite (operator livery rounded square + bus silhouette, ZERO text).
+ */
+export function makeBusMonitorIcon(operator: string, _route?: string): string {
+  const dpr = resolveSpriteDpr();
   const style = busOperatorStyle(operator);
-  const cleanRoute = route.slice(0, 6);
-  const key = `${style.code}:${cleanRoute}`;
+  const key = `${style.code}:${dpr}`;
   const cached = busIconCache.get(key);
   if (cached) return cached;
 
-  const w = 132;
-  const h = 58;
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext("2d");
+  const { canvas, ctx } = createHiDpiSpriteCanvas(dpr);
   if (ctx) {
-    // Drop shadow + dark crisp casing
-    ctx.save();
-    ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
-    ctx.shadowBlur = 6;
-    ctx.shadowOffsetY = 2;
+    drawPointerTip(ctx, style.bg);
 
-    // Outer pill body
+    // Distinct rounded-square badge (contrast vs circular aircraft/MTR)
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.65)";
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 3;
     ctx.beginPath();
-    ctx.roundRect(4, 4, w - 8, 42, 12);
-    ctx.fillStyle = "rgba(10, 15, 24, 0.92)";
+    ctx.roundRect(12, 10, 96, 96, 18);
+    ctx.fillStyle = "rgba(12, 14, 22, 0.94)";
     ctx.fill();
     ctx.restore();
 
     ctx.beginPath();
-    ctx.roundRect(4, 4, w - 8, 42, 12);
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = style.bg;
+    ctx.roundRect(18, 16, 84, 84, 13);
+    ctx.fillStyle = style.bg;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.roundRect(12, 10, 96, 96, 18);
+    ctx.lineWidth = 4.5;
+    ctx.strokeStyle = style.accent;
     ctx.stroke();
 
-    // Pointer triangle at bottom center
+    // Tall HK double-decker bus front silhouette
+    ctx.fillStyle = "#ffffff";
     ctx.beginPath();
-    ctx.moveTo(w / 2 - 7, 46);
-    ctx.lineTo(w / 2 + 7, 46);
-    ctx.lineTo(w / 2, 55);
-    ctx.closePath();
-    ctx.fillStyle = style.bg;
-    ctx.fill();
-
-    // Left livery badge with 2D double-decker bus front silhouette (KMB red / CTB blue / LWB orange)
-    ctx.beginPath();
-    ctx.roundRect(7, 7, 36, 36, 9);
-    ctx.fillStyle = style.bg;
-    ctx.fill();
-
-    // Double-decker bus silhouette in crisp white
-    ctx.fillStyle = style.text;
-    ctx.beginPath();
-    ctx.roundRect(14, 11, 22, 24, 4);
+    ctx.roundRect(34, 24, 52, 60, 9);
     ctx.fill();
     // Upper deck windscreen
-    ctx.fillStyle = style.bg;
-    ctx.fillRect(16.5, 13.5, 17, 6.5);
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.roundRect(40, 31, 40, 16, 3);
+    ctx.fill();
     // Lower deck windscreen
-    ctx.fillRect(16.5, 22, 17, 5.5);
+    ctx.beginPath();
+    ctx.roundRect(40, 52, 40, 14, 3);
+    ctx.fill();
     // Headlights
     ctx.fillStyle = style.accent;
     ctx.beginPath();
-    ctx.arc(18.5, 31.2, 1.8, 0, Math.PI * 2);
-    ctx.arc(31.5, 31.2, 1.8, 0, Math.PI * 2);
+    ctx.arc(46, 74.5, 4.2, 0, Math.PI * 2);
+    ctx.arc(74, 74.5, 4.2, 0, Math.PI * 2);
     ctx.fill();
     // Wheels
-    ctx.fillStyle = "#111827";
-    ctx.fillRect(16, 35, 4.5, 3);
-    ctx.fillRect(29.5, 35, 4.5, 3);
-
-    // Operator micro-tag + bold route number (explicitly marks 推算 / estimated)
-    ctx.fillStyle = style.accent;
-    ctx.font = "700 9.5px JetBrains Mono, sans-serif";
-    ctx.textBaseline = "top";
-    ctx.fillText(`${style.label}·推算`, 50, 9);
-
-    ctx.fillStyle = "#ffffff";
-    ctx.font = cleanRoute.length > 4 ? "800 17px JetBrains Mono, sans-serif" : "800 20px JetBrains Mono, sans-serif";
-    ctx.textBaseline = "bottom";
-    ctx.fillText(cleanRoute, 50, 41);
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(39, 84, 11, 8);
+    ctx.fillRect(70, 84, 11, 8);
   }
 
-  const url = c.toDataURL("image/png");
+  const url = canvas.toDataURL("image/png");
   busIconCache.set(key, url);
   return url;
 }
 
 /**
- * Draw a crisp 2D live-tracking MTR monitor icon (official line colour + train silhouette + line code).
- * Cached by lineCode + underground state.
+ * High-res 2D 3D-CCTV billboard sprite (TD cyan traffic camera / HKO violet weather camera, ZERO text).
  */
-export function makeMtrMonitorIcon(lineCode: string, underground = false): string {
-  const code = lineCode.trim().toUpperCase().slice(0, 4) || "MTR";
-  const key = `${code}:${underground ? "ug" : "ag"}`;
-  const cached = mtrIconCache.get(key);
+export function makeCctvBillboardIcon(kind: "td" | "hko"): string {
+  const dpr = resolveSpriteDpr();
+  const key = `${kind}:${dpr}`;
+  const cached = cctvIconCache.get(key);
   if (cached) return cached;
 
-  const lineCol = mtrLineColor(code);
-  const w = 136;
-  const h = 58;
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext("2d");
+  const { canvas, ctx } = createHiDpiSpriteCanvas(dpr);
   if (ctx) {
-    ctx.save();
-    ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
-    ctx.shadowBlur = 6;
-    ctx.shadowOffsetY = 2;
+    const accent = kind === "hko" ? "#a855f7" : "#22d3ee";
+    const fillInner = kind === "hko" ? "#581c87" : "#0e7490";
 
+    drawPointerTip(ctx, accent);
+
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.65)";
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 3;
     ctx.beginPath();
-    ctx.roundRect(4, 4, w - 8, 42, 21);
-    ctx.fillStyle = underground ? "rgba(6, 20, 34, 0.88)" : "rgba(10, 15, 24, 0.94)";
+    ctx.roundRect(12, 10, 96, 96, 22);
+    ctx.fillStyle = "rgba(5, 12, 24, 0.94)";
     ctx.fill();
     ctx.restore();
 
     ctx.beginPath();
-    ctx.roundRect(4, 4, w - 8, 42, 21);
-    ctx.lineWidth = 3;
-    if (underground) ctx.setLineDash([6, 4]);
-    ctx.strokeStyle = underground ? "#38bdf8" : lineCol;
-    ctx.stroke();
-    ctx.setLineDash([]);
+    ctx.roundRect(19, 17, 82, 82, 16);
+    ctx.fillStyle = fillInner;
+    ctx.fill();
 
-    // Pointer triangle
     ctx.beginPath();
-    ctx.moveTo(w / 2 - 7, 46);
-    ctx.lineTo(w / 2 + 7, 46);
-    ctx.lineTo(w / 2, 55);
+    ctx.roundRect(12, 10, 96, 96, 22);
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = accent;
+    ctx.stroke();
+
+    // Crisp CCTV camera body + lens silhouette
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.roundRect(28, 39, 44, 34, 7);
+    ctx.fill();
+    // Telephoto / housing cone pointing right
+    ctx.beginPath();
+    ctx.moveTo(72, 46);
+    ctx.lineTo(91, 36);
+    ctx.lineTo(91, 76);
+    ctx.lineTo(72, 66);
     ctx.closePath();
-    ctx.fillStyle = underground ? "#38bdf8" : lineCol;
     ctx.fill();
-
-    // Line-coloured circle housing white 2D MTR train-front icon
+    // Glowing lens aperture dot
+    ctx.fillStyle = accent;
     ctx.beginPath();
-    ctx.arc(25, 25, 16, 0, Math.PI * 2);
-    ctx.fillStyle = lineCol;
+    ctx.arc(49, 56, 8.5, 0, Math.PI * 2);
     ctx.fill();
-
-    // Sleek 2D railcar front glyph
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = "#04111f";
     ctx.beginPath();
-    ctx.roundRect(17, 14, 16, 19, 5);
+    ctx.arc(49, 56, 4, 0, Math.PI * 2);
     ctx.fill();
-    // Cab windscreen
-    ctx.fillStyle = "#0f172a";
+    // Small live-rec status indicator dot at top-left of camera body
+    ctx.fillStyle = kind === "hko" ? "#e9d5ff" : "#67e8f9";
     ctx.beginPath();
-    ctx.roundRect(19.5, 16.5, 11, 7.5, 2);
+    ctx.arc(36, 47, 3, 0, Math.PI * 2);
     ctx.fill();
-    // Dual headlights
-    ctx.fillStyle = "#fef08a";
-    ctx.beginPath();
-    ctx.arc(21, 28.5, 1.8, 0, Math.PI * 2);
-    ctx.arc(29, 28.5, 1.8, 0, Math.PI * 2);
-    ctx.fill();
-    // Rail track ticks underneath
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(20, 34);
-    ctx.lineTo(18, 37.5);
-    ctx.moveTo(30, 34);
-    ctx.lineTo(32, 37.5);
-    ctx.stroke();
-
-    // MTR tag + Line code (explicitly marks 推算 / estimated)
-    ctx.fillStyle = underground ? "#67e8f9" : "#cbd5e1";
-    ctx.font = "700 9.5px JetBrains Mono, sans-serif";
-    ctx.textBaseline = "top";
-    ctx.fillText(underground ? "MTR 地下·推算" : "MTR·推算", 48, 9);
-
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "800 19px JetBrains Mono, sans-serif";
-    ctx.textBaseline = "bottom";
-    ctx.fillText(code, 48, 41);
   }
 
-  const url = c.toDataURL("image/png");
-  mtrIconCache.set(key, url);
+  const url = canvas.toDataURL("image/png");
+  cctvIconCache.set(key, url);
   return url;
 }
 
@@ -506,7 +553,6 @@ export function makeIncidentGlowIcon(hex: string): string {
     ctx.arc(cx, cy, cx, 0, Math.PI * 2);
     ctx.fill();
 
-    // Crisp inner ring
     ctx.beginPath();
     ctx.arc(cx, cy, 14, 0, Math.PI * 2);
     ctx.strokeStyle = "#ffffff";

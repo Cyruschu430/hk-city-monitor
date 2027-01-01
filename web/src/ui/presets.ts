@@ -23,6 +23,10 @@ export interface PresetsBarDeps {
   isRoadSpeedOn(): boolean;
   onToggleBorderQueue(): void;
   isBorderQueueOn(): boolean;
+  onToggleMtrRail(): void;
+  isMtrRailOn(): boolean;
+  onToggleCctv3d(): void;
+  isCctv3dOn(): boolean;
   onNearMe(): void;
   timelineEl: HTMLElement;
 }
@@ -196,10 +200,52 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
         )
       : null;
 
+    const mtrRailBtn = is3d
+      ? h(
+          "button",
+          {
+            class: `v2-pill${deps.isMtrRailOn() ? " is-hud-on" : ""}`,
+            type: "button",
+            "aria-pressed": String(deps.isMtrRailOn()),
+            "data-action": "toggle-mtr-rail",
+            title: tc
+              ? "切換 3D 港鐵路軌（地面段實線 · 隧道段虛線）"
+              : "Toggle 3D MTR railway tracks (solid surface · dashed tunnels)",
+            onclick: () => {
+              deps.onToggleMtrRail();
+              render();
+            },
+          },
+          tc ? "MTR 路軌" : "MTR Rail",
+        )
+      : null;
+
+    const cctv3dBtn = is3d
+      ? h(
+          "button",
+          {
+            class: `v2-pill${deps.isCctv3dOn() ? " is-hud-on" : ""}`,
+            type: "button",
+            "aria-pressed": String(deps.isCctv3dOn()),
+            "data-action": "toggle-3d-cctv",
+            title: tc
+              ? "切換 3D 運輸署及天文台實時鏡頭（點擊開快拍及釘選 PiP）"
+              : "Toggle 3D TD & HKO CCTV billboards (click for snapshot & PiP pin)",
+            onclick: () => {
+              deps.onToggleCctv3d();
+              render();
+            },
+          },
+          tc ? "3D 鏡頭" : "3D CCTV",
+        )
+      : null;
+
     root.append(engineBtn);
     if (is3d) root.append(deps.timelineEl);
     if (roadSpeedBtn) root.append(roadSpeedBtn);
     if (borderQueueBtn) root.append(borderQueueBtn);
+    if (mtrRailBtn) root.append(mtrRailBtn);
+    if (cctv3dBtn) root.append(cctv3dBtn);
     if (cloudsBtn) root.append(cloudsBtn);
     if (globalBtn) root.append(globalBtn);
     root.append(layoutWrap, brainBtn, nearBtn, guideBtn, vps);

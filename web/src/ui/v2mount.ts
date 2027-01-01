@@ -340,6 +340,8 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   let cesiumLoading = false;
   let roadSpeed3dOn = true;
   let borderQueue3dOn = true;
+  let mtrRailway3dOn = true;
+  let cctv3dOn = true;
   let latestTunnelReadings: Map<string, JourneyTimeReading> | null = null;
   let latestBorderQueue: RawImmdQueuePayload | null = null;
   let cachedControlPoints: ControlPointRef[] | null = null;
@@ -969,11 +971,18 @@ export function mountV2(deps: V2MountDeps): V2Handle {
           store.setCamera(pose);
         },
         showNotice,
+        undefined,
+        (cam) => {
+          deps.onOpenCamera(cam);
+        },
       );
       cesiumHandle.setClockOffsetMinutes(store.get().time.offsetMin);
       cesiumHandle.setAtmosphere(store.get().atmosphere);
       cesiumHandle.setRoadSpeedVisible(roadSpeed3dOn);
       cesiumHandle.setBorderQueueVisible(borderQueue3dOn);
+      cesiumHandle.setMtrRailwayVisible(mtrRailway3dOn);
+      cesiumHandle.setCameras(cameras);
+      cesiumHandle.setCctvVisible(cctv3dOn);
       if (cachedControlPoints) cesiumHandle.setBorderControlPoints(cachedControlPoints);
       if (latestTunnelReadings) cesiumHandle.setTunnelJourneyTimes(latestTunnelReadings);
       if (latestBorderQueue) cesiumHandle.setBorderQueueData(latestBorderQueue);
@@ -1194,6 +1203,16 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       cesiumHandle?.setBorderQueueVisible(borderQueue3dOn);
     },
     isBorderQueueOn: () => borderQueue3dOn,
+    onToggleMtrRail: () => {
+      mtrRailway3dOn = !mtrRailway3dOn;
+      cesiumHandle?.setMtrRailwayVisible(mtrRailway3dOn);
+    },
+    isMtrRailOn: () => mtrRailway3dOn,
+    onToggleCctv3d: () => {
+      cctv3dOn = !cctv3dOn;
+      cesiumHandle?.setCctvVisible(cctv3dOn);
+    },
+    isCctv3dOn: () => cctv3dOn,
     onNearMe,
     timelineEl,
   });

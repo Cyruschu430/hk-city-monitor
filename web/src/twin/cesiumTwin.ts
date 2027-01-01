@@ -5,11 +5,13 @@
 //     + dynamic-wave Hong Kong Ocean Water + real-time astronomical Sun/Moon & 4D timeline clock
 //   - Camera envelope: strictly clamped within Hong Kong territory (`hkBounds.ts`)
 //   - Live vehicles LOD (`aircraft` / `ferry` / `train` / `bus`):
-//       * Overview: 2D canvas sprites in a single `BillboardCollection` + short vertical stems in
-//         `PolylineCollection` (ZERO GLB models in overview).
-//       * Click any vehicle: hide its 2D icon, load ONLY ONE shared GLB (`aircraft.glb`, `ferry.glb`,
-//         `mtr_train.glb`, `hk_bus.glb`), and follow with a smooth god's-eye camera (no HUD / no orbit pill).
-//       * Click same vehicle, click elsewhere, or press Esc: release lock, destroy GLB, restore 2D icon.
+//       * Overview: pooled crisp inline-SVG DOM overlay icons (`vehicleDomOverlay.ts`, modeled after
+//         `hkLandmarks.ts`) + short vertical stems in `PolylineCollection` (ZERO GLB models and ZERO
+//         blurry canvas billboards in overview).
+//       * Click any vehicle: hide its DOM icon & stem, load ONLY ONE shared GLB (`aircraft.glb`,
+//         `ferry.glb`, `mtr_train.glb`, `hk_bus.glb`), show a crisp DOM callout pill, and follow
+//         with a smooth god's-eye camera (no HUD / no orbit pill).
+//       * Click same vehicle, click elsewhere, or press Esc: release lock, destroy GLB, restore DOM icon.
 //   - MTR tracking X-ray: LandsD F2 tileset automatically switches to 80% transparent (`opacity = 0.2`)
 //     while tracking an MTR train (plus translucent terrain if underground), restoring cleanly on release.
 //   - TD live road speed overlay: GPU-batched `GroundPolylinePrimitive` clamped to Terrain3D & F2 mesh,
@@ -26,7 +28,7 @@ import { estimateHarbourFerries, type EstimatedFerry } from "../data/harbour_fai
 import { addHkWater, type HkWaterHandle } from "./hkWater.ts";
 import type { WaterQualityOverride } from "./hkWaterSim.ts";
 import { addHkLandmarks, type HkLandmarksHandle } from "./hkLandmarks.ts";
-import { isPointInFrontOfCamera } from "./hkLandmarksData.ts";
+import { createVehicleDomOverlay, type VehicleDomOverlayStats } from "./vehicleDomOverlay.ts";
 import {
   createTrafficIntel3d,
   type BorderPillarSnapshot,
@@ -61,23 +63,16 @@ import {
 import {
   VEHICLE_GLB_SPECS,
   computeGodsEyeChaseParams,
-  computeVehicleDeclutter,
   formatVehiclePickId,
   groundCacheKey,
   isInHkLiveBounds,
   parseVehiclePickId,
   resolveF2OpacityForLock,
   selectDistributedVehicles,
-  type VehicleScreenCandidate,
 } from "./hkLive3d.ts";
 import {
-  VEHICLE_ICON_DISPLAY_SIZE,
   busOperatorStyle,
   formatAircraftAltBadge,
-  makeAircraftMonitorIcon,
-  makeBusMonitorIcon,
-  makeFerryMonitorIcon,
-  makeMtrMonitorIcon,
   mtrLineColor,
   parseBusTitle,
   parseMtrLineCode,
@@ -150,6 +145,7 @@ interface VehicleRecord {
   underground?: boolean;
   gradeLabel?: string;
   roadName?: string;
+  operator?: string;
   lineCode?: string;
   accentHex: string;
   frozen?: boolean;
@@ -163,9 +159,7 @@ interface VehicleRecord {
   prevBearingDeg: number;
   updatedMs: number;
   tickSpanMs: number;
-  iconHeight: number;
   bbPos: Cesium.Cartesian3;
-  billboard: Cesium.Billboard;
   stem: Cesium.Polyline;
 }
 
@@ -786,29 +780,21 @@ export async function mountCesiumTwin(
     trafficFlowCtrl.setVisible(on);
   };
 
-  // ---- Requirement A & B: 2D Billboard Overview + Single Clicked GLB + God's-Eye Chase ----
-  const vehicleBillboards = viewer.scene.primitives.add(
-    new Cesium.BillboardCollection({ scene: viewer.scene }),
-  ) as Cesium.BillboardCollection;
+  // ---- Requirement A & B: Pooled DOM Vehicle Overlay + Single Clicked GLB + God's-Eye Chase ----
   const vehicleStems = viewer.scene.primitives.add(
     new Cesium.PolylineCollection(),
   ) as Cesium.PolylineCollection;
-  const trackedLabels = viewer.scene.primitives.add(
-    new Cesium.LabelCollection({ scene: viewer.scene }),
-  ) as Cesium.LabelCollection;
   const trackedGuides = viewer.scene.primitives.add(
     new Cesium.PolylineCollection(),
   ) as Cesium.PolylineCollection;
 
-  const billboardScaleByDistance = new Cesium.NearFarScalar(400, 1.15, 20_000, 0.56);
-  const billboardTranslucencyByDistance = new Cesium.NearFarScalar(2_500, 1.0, 22_000, 0.52);
   // Each polyline in PolylineCollection owns its Material (Cesium destroys it on remove()).
   const makeStemMaterial = (hex: string): Cesium.Material =>
     Cesium.Material.fromType("Color", {
       color: Cesium.Color.fromCssColorString(hex).withAlpha(0.75),
     });
 
-  // Lightweight hover tooltip for 3D vehicle & CCTV billboards (updated only on throttled MOUSE_MOVE)
+  // Lightweight hover tooltip for 3D vehicle DOM icons & CCTV billboards
   const tooltipEl = document.createElement("div");
   tooltipEl.className = "hk-3d-tooltip";
   tooltipEl.hidden = true;
@@ -819,6 +805,7 @@ export async function mountCesiumTwin(
   tooltipEl.append(tooltipTitleEl, tooltipSubEl);
   viewer.container.appendChild(tooltipEl);
 
+  let hoveredDomVehiclePickId: string | null = null;
   const hideTooltip = () => {
     if (!tooltipEl.hidden) tooltipEl.hidden = true;
   };
@@ -840,7 +827,6 @@ export async function mountCesiumTwin(
   let lockGen = 0;
   let activeGlbModel: Cesium.Model | null = null;
   let activeGlbUri: string | null = null;
-  let trackedLabel: Cesium.Label | null = null;
   let trackedGuideLine: Cesium.Polyline | null = null;
 
   const toTrackedAsset = (rec: VehicleRecord): TrackedAsset => ({
@@ -868,10 +854,6 @@ export async function mountCesiumTwin(
       activeGlbModel = null;
       activeGlbUri = null;
     }
-    if (trackedLabel) {
-      trackedLabels.remove(trackedLabel);
-      trackedLabel = null;
-    }
     if (trackedGuideLine) {
       trackedGuides.remove(trackedGuideLine);
       trackedGuideLine = null;
@@ -881,18 +863,13 @@ export async function mountCesiumTwin(
   const unlockAsset = () => {
     if (!lockedPickId && !activeGlbModel) return;
     lockGen++;
-    const prevRec = lockedPickId ? records.get(lockedPickId) : undefined;
-    if (prevRec) {
-      prevRec.billboard.show = true;
-      prevRec.stem.show = true;
-    }
     lockedPickId = null;
     lockedKind = null;
     removeActiveGlb();
+    vehicleOverlay.clearLocked();
     setUndergroundXray(false);
     applyF2VisualState();
     viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
-    scheduleVehicleDeclutter(60);
     onLockChange?.(null);
   };
 
@@ -976,18 +953,13 @@ export async function mountCesiumTwin(
 
     // Release any previous lock cleanly before engaging the new one
     if (lockedPickId) {
-      const prevRec = records.get(lockedPickId);
-      if (prevRec) {
-        prevRec.billboard.show = true;
-        prevRec.stem.show = true;
-      }
       removeActiveGlb();
+      vehicleOverlay.clearLocked();
     }
 
     const gen = ++lockGen;
     lockedPickId = pickId;
     lockedKind = kind;
-    rec.billboard.show = false;
     rec.stem.show = false;
 
     // Requirement B: LandsD F2 becomes 80% transparent (opacity = 0.2) while tracking MTR
@@ -999,7 +971,7 @@ export async function mountCesiumTwin(
     Cesium.Cartesian3.fromDegrees(pose.lon, pose.lat, pose.altM, Cesium.Ellipsoid.WGS84, chaseModelPosScratch);
     computeGlbModelMatrix(chaseModelPosScratch, pose.bearingDeg, pose.pitchRad, chaseHprScratch, chaseMatrixScratch);
 
-    // Compact floating callout right above the single active GLB (no HUD panel!)
+    // Compact crisp DOM callout right above the single active GLB (no HUD panel!)
     const tagText = rec.estimated ? `${rec.title} [推算]` : rec.title;
     Cesium.Cartesian3.fromDegrees(
       pose.lon,
@@ -1008,21 +980,7 @@ export async function mountCesiumTwin(
       Cesium.Ellipsoid.WGS84,
       chaseLabelPosScratch,
     );
-    trackedLabel = trackedLabels.add({
-      position: Cesium.Cartesian3.clone(chaseLabelPosScratch),
-      text: tagText,
-      font: "700 12px JetBrains Mono, sans-serif",
-      fillColor: Cesium.Color.WHITE,
-      outlineColor: Cesium.Color.BLACK,
-      outlineWidth: 3,
-      style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-      showBackground: true,
-      backgroundColor: Cesium.Color.fromCssColorString("#07101f").withAlpha(0.84),
-      backgroundPadding: new Cesium.Cartesian2(8, 4),
-      verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
-      pixelOffset: new Cesium.Cartesian2(0, -14),
-      disableDepthTestDistance: Number.POSITIVE_INFINITY,
-    });
+    vehicleOverlay.setLocked(pickId, chaseLabelPosScratch, tagText, rec.accentHex);
 
     updateTrackedGuideLine(pose.lon, pose.lat, pose.altM, pose.bearingDeg, rec.accentHex, kind === "train");
 
@@ -1057,7 +1015,25 @@ export async function mountCesiumTwin(
     return true;
   };
 
-  // Upsert helper for overview 2D billboards + short vertical drop stems (never loads GLB)
+  // Pooled crisp DOM vehicle overlay (replaces blurry canvas billboards; zero double-layer rendering)
+  const vehicleOverlay = createVehicleDomOverlay(viewer, {
+    getRecords: () => records,
+    onSelect: (kind, id) => {
+      lockAsset(kind, id);
+    },
+    onHover: (item, x, y) => {
+      hoveredDomVehiclePickId = item.pickId;
+      showTooltip(x, y, item.title, item.subtitle, item.accentHex);
+    },
+    onHoverEnd: (pickId) => {
+      if (hoveredDomVehiclePickId === pickId) {
+        hoveredDomVehiclePickId = null;
+        hideTooltip();
+      }
+    },
+  });
+
+  // Upsert helper for overview DOM vehicle records + short vertical drop stems (never loads GLB)
   const upsertVehicleRecord = (opts: {
     kind: AssetKind;
     id: string;
@@ -1075,11 +1051,9 @@ export async function mountCesiumTwin(
     underground?: boolean;
     gradeLabel?: string;
     roadName?: string;
+    operator?: string;
     lineCode?: string;
     accentHex: string;
-    iconUrl: string;
-    iconWidth: number;
-    iconHeight: number;
     stemBottomM: number;
     stemTopM: number;
     tickSpanMs: number;
@@ -1113,6 +1087,7 @@ export async function mountCesiumTwin(
       existing.underground = opts.underground;
       existing.gradeLabel = opts.gradeLabel;
       existing.roadName = opts.roadName;
+      existing.operator = opts.operator;
       existing.lineCode = opts.lineCode;
       existing.title = opts.title;
       existing.subtitle = opts.subtitle;
@@ -1122,17 +1097,9 @@ export async function mountCesiumTwin(
       existing.gpsTrack = opts.gpsTrack;
       existing.updatedMs = nowMs;
       existing.tickSpanMs = opts.tickSpanMs;
-      existing.iconHeight = opts.iconHeight;
       existing.bbPos = bbPos;
 
-      existing.billboard.position = bbPos;
-      if (existing.billboard.image !== opts.iconUrl) {
-        existing.billboard.image = opts.iconUrl;
-      }
-      existing.billboard.width = opts.iconWidth;
-      existing.billboard.height = opts.iconHeight;
       if (isLocked) {
-        existing.billboard.show = false;
         existing.stem.show = false;
       }
       existing.stem.positions = stemPositions;
@@ -1143,24 +1110,12 @@ export async function mountCesiumTwin(
       return;
     }
 
-    const billboard = vehicleBillboards.add({
-      id: pickId,
-      position: bbPos,
-      image: opts.iconUrl,
-      width: opts.iconWidth,
-      height: opts.iconHeight,
-      verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
-      scaleByDistance: billboardScaleByDistance,
-      translucencyByDistance: billboardTranslucencyByDistance,
-      disableDepthTestDistance: Number.POSITIVE_INFINITY,
-      show: !isLocked,
-    });
     const stem = vehicleStems.add({
       id: pickId,
       positions: stemPositions,
       width: 1.5,
       material: makeStemMaterial(opts.accentHex),
-      show: !isLocked,
+      show: false,
     });
 
     records.set(pickId, {
@@ -1181,6 +1136,7 @@ export async function mountCesiumTwin(
       underground: opts.underground,
       gradeLabel: opts.gradeLabel,
       roadName: opts.roadName,
+      operator: opts.operator,
       lineCode: opts.lineCode,
       accentHex: opts.accentHex,
       frozen: opts.frozen,
@@ -1192,86 +1148,15 @@ export async function mountCesiumTwin(
       prevBearingDeg: opts.bearingDeg,
       updatedMs: nowMs,
       tickSpanMs: opts.tickSpanMs,
-      iconHeight: opts.iconHeight,
       bbPos,
-      billboard,
       stem,
     });
   };
-
-  // Screen-space decollision + distance fade for 200+ vehicle billboards (off preRender hot-path!)
-  const declutterScreenScratch = new Cesium.Cartesian2();
-  const runVehicleDeclutter = () => {
-    if (viewer.isDestroyed() || records.size === 0) return;
-    const canvas = viewer.scene.canvas;
-    const vw = canvas.clientWidth || viewer.container.clientWidth || 1440;
-    const vh = canvas.clientHeight || viewer.container.clientHeight || 900;
-    const camPosWC = viewer.camera.positionWC;
-    const camDirWC = viewer.camera.directionWC;
-    const camAltM = Math.max(80, viewer.camera.positionCartographic?.height ?? 2200);
-
-    const candidates: VehicleScreenCandidate[] = [];
-    for (const rec of records.values()) {
-      if (rec.pickId === lockedPickId) {
-        rec.billboard.show = false;
-        rec.stem.show = false;
-        continue;
-      }
-      if (!isPointInFrontOfCamera(camPosWC, camDirWC, rec.bbPos)) {
-        rec.billboard.show = false;
-        rec.stem.show = false;
-        continue;
-      }
-      const win = Cesium.SceneTransforms.worldToWindowCoordinates(viewer.scene, rec.bbPos, declutterScreenScratch);
-      if (!win || !Number.isFinite(win.x) || !Number.isFinite(win.y)) {
-        rec.billboard.show = false;
-        rec.stem.show = false;
-        continue;
-      }
-      const distM = Cesium.Cartesian3.distance(camPosWC, rec.bbPos);
-      const tScale = clamp((distM - 400) / (20_000 - 400), 0, 1);
-      const scaleFactor = 1.15 + (0.56 - 1.15) * tScale;
-      candidates.push({
-        pickId: rec.pickId,
-        kind: rec.kind,
-        screenX: win.x,
-        screenY: win.y,
-        distM,
-        sizePx: rec.iconHeight * scaleFactor,
-      });
-    }
-
-    const decisions = computeVehicleDeclutter(candidates, vw, vh, camAltM);
-    for (const rec of records.values()) {
-      if (rec.pickId === lockedPickId) continue;
-      const d = decisions.get(rec.pickId);
-      if (!d || !d.visible) {
-        rec.billboard.show = false;
-        rec.stem.show = false;
-      } else {
-        rec.billboard.show = true;
-        rec.stem.show = true;
-        rec.billboard.color = Cesium.Color.WHITE.withAlpha(d.alpha);
-      }
-    }
-  };
-
-  let vehicleDeclutterTimer = 0;
-  const scheduleVehicleDeclutter = (delayMs: number) => {
-    if (viewer.isDestroyed()) return;
-    window.clearTimeout(vehicleDeclutterTimer);
-    vehicleDeclutterTimer = window.setTimeout(() => {
-      if (!viewer.isDestroyed()) runVehicleDeclutter();
-    }, delayMs);
-  };
-  const stopVehCamChanged = viewer.camera.changed.addEventListener(() => scheduleVehicleDeclutter(220));
-  const stopVehCamMoveEnd = viewer.camera.moveEnd.addEventListener(() => scheduleVehicleDeclutter(80));
 
   const pruneKindRecords = (kind: AssetKind, keepPickIds: Set<string>) => {
     for (const [pickId, rec] of records.entries()) {
       if (rec.kind !== kind || keepPickIds.has(pickId)) continue;
       if (lockedPickId === pickId) unlockAsset();
-      vehicleBillboards.remove(rec.billboard);
       vehicleStems.remove(rec.stem);
       records.delete(pickId);
     }
@@ -1302,16 +1187,13 @@ export async function mountCesiumTwin(
         pitchRad: 0,
         speedKmh: 22,
         accentHex: f.color,
-        iconUrl: makeFerryMonitorIcon(f.operator.tc, f.color),
-        iconWidth: VEHICLE_ICON_DISPLAY_SIZE.ferry.width,
-        iconHeight: VEHICLE_ICON_DISPLAY_SIZE.ferry.height,
         stemBottomM: seaH,
         stemTopM: seaH + spec.stemHeightM,
         tickSpanMs: 2000,
       });
     }
     pruneKindRecords("ferry", keep);
-    scheduleVehicleDeclutter(60);
+    vehicleOverlay.markDirty();
   };
   paintFerries();
   const ferryTimer = window.setInterval(paintFerries, 2000);
@@ -1346,9 +1228,6 @@ export async function mountCesiumTwin(
         speedKmh: Math.round(tr.speedKt * 1.852),
         verticalFpm: tr.verticalFpm,
         accentHex: pos.frozen ? "#94a3b8" : "#38bdf8",
-        iconUrl: makeAircraftMonitorIcon(tr.id, altBadge, pos.frozen),
-        iconWidth: VEHICLE_ICON_DISPLAY_SIZE.aircraft.width,
-        iconHeight: VEHICLE_ICON_DISPLAY_SIZE.aircraft.height,
         stemBottomM: Math.max(gH + 2, altM - spec.stemHeightM),
         stemTopM: altM,
         tickSpanMs: 1500,
@@ -1358,7 +1237,7 @@ export async function mountCesiumTwin(
       });
     }
     pruneKindRecords("aircraft", keep);
-    scheduleVehicleDeclutter(60);
+    vehicleOverlay.markDirty();
   };
 
   // --- Feed 3: MTR Trains ([推算], from MTR ETA schedules + curved OSM track + elevation classification) ---
@@ -1376,7 +1255,7 @@ export async function mountCesiumTwin(
       const trainAltM = isUg ? gH - 16 : rel >= 30 ? Math.max(gH + 8, rel) : gH + rel;
       const lineCode = parseMtrLineCode(tr.title, tr.lineCode);
       const lineHex = isUg ? "#38bdf8" : mtrLineColor(lineCode);
-      // Place overview billboard visibly above buildings/street so both surface and underground trains are clickable
+      // Place overview icon visibly above buildings/street so both surface and underground trains are clickable
       const stemBottomM = isUg ? gH + 2 : trainAltM + 2;
       const stemTopM = isUg ? gH + spec.stemHeightM + 14 : trainAltM + spec.stemHeightM;
       upsertVehicleRecord({
@@ -1396,16 +1275,13 @@ export async function mountCesiumTwin(
         gradeLabel: tr.gradeLabel,
         lineCode,
         accentHex: lineHex,
-        iconUrl: makeMtrMonitorIcon(lineCode, isUg),
-        iconWidth: VEHICLE_ICON_DISPLAY_SIZE.train.width,
-        iconHeight: VEHICLE_ICON_DISPLAY_SIZE.train.height,
         stemBottomM,
         stemTopM,
         tickSpanMs: 1500,
       });
     }
     pruneKindRecords("train", keep);
-    scheduleVehicleDeclutter(60);
+    vehicleOverlay.markDirty();
   };
 
   // --- Feed 4: HK Buses ([推算], KMB/CTB/LWB ETA road-snapped positions) ---
@@ -1419,7 +1295,7 @@ export async function mountCesiumTwin(
       const pickId = formatVehiclePickId("bus", b.id);
       keep.add(pickId);
       const gH = sampleCachedGroundM(b.lon, b.lat);
-      const { operator, route } = parseBusTitle(b.title, b.operator, b.route);
+      const { operator } = parseBusTitle(b.title, b.operator, b.route);
       const opStyle = busOperatorStyle(operator);
       const busAltM = gH + 1.6;
       upsertVehicleRecord({
@@ -1436,17 +1312,15 @@ export async function mountCesiumTwin(
         pitchRad: 0,
         speedKmh: b.speedKmh ?? 28,
         roadName: b.roadName,
+        operator: opStyle.code,
         accentHex: opStyle.bg,
-        iconUrl: makeBusMonitorIcon(operator, route),
-        iconWidth: VEHICLE_ICON_DISPLAY_SIZE.bus.width,
-        iconHeight: VEHICLE_ICON_DISPLAY_SIZE.bus.height,
         stemBottomM: busAltM,
         stemTopM: busAltM + spec.stemHeightM,
         tickSpanMs: 1500,
       });
     }
     pruneKindRecords("bus", keep);
-    scheduleVehicleDeclutter(60);
+    vehicleOverlay.markDirty();
   };
 
   const getAssetsByKind = (kind: AssetKind): TrackedAsset[] => {
@@ -1539,9 +1413,11 @@ export async function mountCesiumTwin(
     }
   }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
 
-  // Hover cursor & tooltip feedback for clickable vehicle billboards, 3D CCTV, and landmark pills (throttled ~80ms)
+  // Hover cursor & tooltip feedback for 3D vehicle stems, 3D CCTV, and landmark pins (throttled ~80ms)
+  // (Vehicle DOM icons handle their own instant hover directly via DOM pointerenter/pointermove.)
   let lastHoverMs = 0;
   pickHandler.setInputAction((movement: Cesium.ScreenSpaceEventHandler.MotionEvent) => {
+    hoveredDomVehiclePickId = null;
     const now = performance.now();
     if (now - lastHoverMs < 80) return;
     lastHoverMs = now;
@@ -1618,16 +1494,14 @@ export async function mountCesiumTwin(
           );
           Cesium.Matrix4.clone(chaseMatrixScratch, activeGlbModel.modelMatrix);
         }
-        if (trackedLabel) {
-          Cesium.Cartesian3.fromDegrees(
-            pose.lon,
-            pose.lat,
-            pose.altM + (rec.kind === "aircraft" ? 28 : 16),
-            Cesium.Ellipsoid.WGS84,
-            chaseLabelPosScratch,
-          );
-          trackedLabel.position = chaseLabelPosScratch;
-        }
+        Cesium.Cartesian3.fromDegrees(
+          pose.lon,
+          pose.lat,
+          pose.altM + (rec.kind === "aircraft" ? 28 : 16),
+          Cesium.Ellipsoid.WGS84,
+          chaseLabelPosScratch,
+        );
+        vehicleOverlay.updateLockedLabelPos(chaseLabelPosScratch);
         if (rec.kind === "train") {
           updateTrackedGuideLine(pose.lon, pose.lat, pose.altM, pose.bearingDeg, rec.accentHex, true);
         }
@@ -1811,13 +1685,11 @@ export async function mountCesiumTwin(
       pickHandler.destroy();
       stopPreRender();
       stopTileProgress();
-      stopVehCamChanged();
-      stopVehCamMoveEnd();
       window.clearTimeout(tileClearTimer);
-      window.clearTimeout(vehicleDeclutterTimer);
       window.clearInterval(clockSyncTimer);
       window.clearInterval(ferryTimer);
       tooltipEl.remove();
+      vehicleOverlay.dispose();
       removeActiveGlb();
       trafficFlowCtrl.dispose();
       nightLightsCtrl.dispose();
@@ -1876,14 +1748,9 @@ export async function mountCesiumTwin(
     flyToPose,
     // Live 3D streams inspection & QA hooks
     vehicleCounts: countByKind,
-    billboardCount: () => vehicleBillboards.length,
-    visibleBillboardCount: () => {
-      let n = 0;
-      for (let i = 0; i < vehicleBillboards.length; i++) {
-        if (vehicleBillboards.get(i).show) n++;
-      }
-      return n;
-    },
+    billboardCount: () => 0,
+    visibleBillboardCount: () => 0,
+    vehicleDomStats: (): VehicleDomOverlayStats => vehicleOverlay.getStats(),
     activeGlbModel: () => activeGlbUri,
     lockedAsset: () => handle.getLockedAsset(),
     getAssetsByKind,
@@ -1907,14 +1774,13 @@ export async function mountCesiumTwin(
     visibleCctvIds: () => cctv3dHandle?.getVisibleCameraIds() ?? [],
     clickCctv: (id: string) => Boolean(cctv3dHandle?.clickCameraById(id)),
     vehicleDeclutterStats: () => {
-      const counts = { total: records.size, visible: 0, byKindTotal: countByKind(), byKindVisible: { aircraft: 0, ferry: 0, train: 0, bus: 0 } };
-      for (const r of records.values()) {
-        if (r.billboard.show) {
-          counts.visible++;
-          counts.byKindVisible[r.kind]++;
-        }
-      }
-      return counts;
+      const s = vehicleOverlay.getStats();
+      return {
+        total: s.total,
+        visible: s.visible,
+        byKindTotal: countByKind(),
+        byKindVisible: s.byKindVisible,
+      };
     },
     isRainActive: () => rainCtrl.isActive(),
     getRainState: () => rainCtrl.getState(),
@@ -1923,11 +1789,12 @@ export async function mountCesiumTwin(
       applySolarSceneTuning(new Date(Date.now() + clockOffsetMin * 60_000));
     },
     projectAssetToScreen: (kind: AssetKind, id: string): { x: number; y: number } | null => {
-      const rec = records.get(formatVehiclePickId(kind, id));
+      const pickId = formatVehiclePickId(kind, id);
+      const domPt = vehicleOverlay.getScreenCenter(pickId);
+      if (domPt) return domPt;
+      const rec = records.get(pickId);
       if (!rec) return null;
-      const worldPos = rec.billboard.show
-        ? rec.billboard.position
-        : Cesium.Cartesian3.fromDegrees(rec.lon, rec.lat, rec.altM);
+      const worldPos = Cesium.Cartesian3.fromDegrees(rec.lon, rec.lat, rec.altM);
       const win = Cesium.SceneTransforms.worldToWindowCoordinates(viewer.scene, worldPos);
       if (!win) return null;
       return { x: Math.round(win.x), y: Math.round(win.y) };

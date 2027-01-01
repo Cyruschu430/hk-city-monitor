@@ -1,7 +1,7 @@
 // transitIcons.test.ts — Offline unit tests for 2D bus/MTR monitor icon metadata,
 // glowing/flashing incident pulse kinematics, HK 3D camera bounds, and solar/ocean lighting.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -543,12 +543,12 @@ for (const [lon, lat] of [
 }
 
 // 17) 3D MTR railway tracks: all 10 heavy-rail lines classified into surface/elevated & tunnels, no clampToGround/getHeight
-const mtrLinesFc = JSON.parse(
-  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../public/data/mtr_lines.json"), "utf8"),
-) as GeoJSON.FeatureCollection;
-const mtrStationsJson = JSON.parse(
-  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../public/data/mtr_stations.json"), "utf8"),
-) as MtrStationsData;
+const dataFile = (name: string): string => {
+  const synced = join(dirname(fileURLToPath(import.meta.url)), "../../public/data", name);
+  return existsSync(synced) ? synced : join(dirname(fileURLToPath(import.meta.url)), "../../../data", name);
+};
+const mtrLinesFc = JSON.parse(readFileSync(dataFile("mtr_lines.json"), "utf8")) as GeoJSON.FeatureCollection;
+const mtrStationsJson = JSON.parse(readFileSync(dataFile("mtr_stations.json"), "utf8")) as MtrStationsData;
 const mtr3dSegs = buildPreparedMtrTrackSegments(mtrLinesFc, mtrStationsJson);
 const mtrLinesCovered = new Set(mtr3dSegs.map((s) => s.line));
 for (const code of ["AEL", "DRL", "EAL", "ISL", "KTL", "SIL", "TCL", "TKL", "TML", "TWL"]) {

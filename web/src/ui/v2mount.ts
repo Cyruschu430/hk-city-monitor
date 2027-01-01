@@ -341,7 +341,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   let roadSpeed3dOn = true;
   let borderQueue3dOn = true;
   let mtrRailway3dOn = true;
-  let cctv3dOn = true;
+  let cctv3dOn = false;
   let latestTunnelReadings: Map<string, JourneyTimeReading> | null = null;
   let latestBorderQueue: RawImmdQueuePayload | null = null;
   let cachedControlPoints: ControlPointRef[] | null = null;

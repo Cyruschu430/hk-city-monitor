@@ -21,6 +21,8 @@ export interface PresetsBarDeps {
   isGlobalOn(): boolean;
   onToggleRoadSpeed(): void;
   isRoadSpeedOn(): boolean;
+  onToggleBorderQueue(): void;
+  isBorderQueueOn(): boolean;
   onNearMe(): void;
   timelineEl: HTMLElement;
 }
@@ -174,9 +176,30 @@ export function createPresetsBar(deps: PresetsBarDeps): { sync(): void } {
         )
       : null;
 
+    const borderQueueBtn = is3d
+      ? h(
+          "button",
+          {
+            class: `v2-pill${deps.isBorderQueueOn() ? " is-hud-on" : ""}`,
+            type: "button",
+            "aria-pressed": String(deps.isBorderQueueOn()),
+            "data-action": "toggle-border-queue",
+            title: tc
+              ? "切換 3D 邊境管制站即時等候時間柱（入境事務處）"
+              : "Toggle 3D border control point waiting-time pillars (ImmD)",
+            onclick: () => {
+              deps.onToggleBorderQueue();
+              render();
+            },
+          },
+          tc ? "口岸等候" : "Border Queue",
+        )
+      : null;
+
     root.append(engineBtn);
     if (is3d) root.append(deps.timelineEl);
     if (roadSpeedBtn) root.append(roadSpeedBtn);
+    if (borderQueueBtn) root.append(borderQueueBtn);
     if (cloudsBtn) root.append(cloudsBtn);
     if (globalBtn) root.append(globalBtn);
     root.append(layoutWrap, brainBtn, nearBtn, guideBtn, vps);

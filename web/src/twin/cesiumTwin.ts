@@ -26,6 +26,14 @@ import { estimateHarbourFerries, type EstimatedFerry } from "../data/harbour_fai
 import { addHkWater, type HkWaterHandle } from "./hkWater.ts";
 import type { WaterQualityOverride } from "./hkWaterSim.ts";
 import { addHkLandmarks, type HkLandmarksHandle } from "./hkLandmarks.ts";
+import {
+  createTrafficIntel3d,
+  type BorderPillarSnapshot,
+  type TrafficIntel3dHandle,
+  type TunnelBadgeSnapshot,
+} from "./trafficIntel3d.ts";
+import type { ControlPointRef, RawImmdQueuePayload, TunnelDestId, BorderImmdCode } from "./trafficIntel3dData.ts";
+import type { JourneyTimeReading } from "../lib/parsers.ts";
 import { createHkTerrainProvider, WORLD_TERRAIN_URL } from "./hkTerrain.ts";
 import { sharedDtmCache } from "./dtmGrid.ts";
 import {
@@ -93,6 +101,11 @@ export interface CesiumTwinHandle {
   setLiveTrafficRoads(fc: GeoJSON.FeatureCollection | null): void;
   setRoadSpeedVisible(on: boolean): void;
   isRoadSpeedVisible(): boolean;
+  setTunnelJourneyTimes(readings: ReadonlyMap<string, JourneyTimeReading> | null): void;
+  setBorderControlPoints(points: readonly ControlPointRef[]): void;
+  setBorderQueueData(payload: RawImmdQueuePayload | null): void;
+  setBorderQueueVisible(on: boolean): void;
+  isBorderQueueVisible(): boolean;
   setRainOverride(mode: boolean | number | null): void;
   isRainActive(): boolean;
   getRainState(): HkRainState;
@@ -337,6 +350,7 @@ export async function mountCesiumTwin(
   let clockOffsetMin = 0;
   let waterHandle: HkWaterHandle | null = null;
   let landmarksHandle: HkLandmarksHandle | null = null;
+  let trafficIntelHandle: TrafficIntel3dHandle | null = null;
   let latestAtmosphere: TwinAtmosphere | null = null;
 
   // Lightweight HKO-driven rain post-process (zero allocation when dry!)
@@ -592,6 +606,7 @@ export async function mountCesiumTwin(
     }
     waterHandle?.setVisible(!on);
     landmarksHandle?.setVisible(!on);
+    trafficIntelHandle?.setMasterVisible(!on);
   };
 
   const updateF2SunWorld = (jd: Cesium.JulianDate) => {
@@ -1320,6 +1335,7 @@ export async function mountCesiumTwin(
         groundHeightCache.clear();
         nightLightsCtrl.refreshHeightsFromDtm();
         trafficFlowCtrl.refreshHeightsFromDtm();
+        trafficIntelHandle?.refreshHeightsFromDtm();
       }, 450);
     }
   });
@@ -1378,6 +1394,9 @@ export async function mountCesiumTwin(
     if (landmarksHandle?.handlePick(picked?.id)) {
       return;
     }
+    if (trafficIntelHandle?.handlePick(picked?.id)) {
+      return;
+    }
     if (lockedPickId) {
       unlockAsset();
     }
@@ -1393,7 +1412,8 @@ export async function mountCesiumTwin(
     const hitInteractive =
       parseVehiclePickId(picked?.id) !== null ||
       (activeGlbModel !== null && picked?.primitive === activeGlbModel) ||
-      Boolean(landmarksHandle?.isLandmarkPick(picked?.id));
+      Boolean(landmarksHandle?.isLandmarkPick(picked?.id)) ||
+      Boolean(trafficIntelHandle?.isInteractivePick(picked?.id));
     viewer.scene.canvas.style.cursor = hitInteractive ? "pointer" : "";
   }, Cesium.ScreenSpaceEventType.MOUSE_MOVE);
 
@@ -1507,6 +1527,20 @@ export async function mountCesiumTwin(
     flyToPose(pose, 1.25);
   });
 
+  // 3D-only Traffic Intel: cross-harbour tunnel live journey-time badges + 8 border waiting-time 3D pillars
+  trafficIntelHandle = createTrafficIntel3d(
+    viewer,
+    (pose) => {
+      flyToPose(pose, 1.25);
+    },
+    {
+      dtmCache: sharedDtmCache,
+      verticalExaggeration: VERTICAL_EXAGGERATION,
+      relativeHeightM: VERTICAL_EXAGGERATION_RELATIVE_HEIGHT_M,
+      initialBorderVisible: true,
+    },
+  );
+
   const getPose = (): CameraPose => {
     const c = viewer.camera.positionCartographic;
     const lat = Cesium.Math.toDegrees(c.latitude);
@@ -1557,6 +1591,19 @@ export async function mountCesiumTwin(
     setLiveTrafficRoads,
     setRoadSpeedVisible,
     isRoadSpeedVisible: () => roadSpeedVisible,
+    setTunnelJourneyTimes: (readings) => {
+      trafficIntelHandle?.setTunnelReadings(readings);
+    },
+    setBorderControlPoints: (points) => {
+      trafficIntelHandle?.setControlPoints(points);
+    },
+    setBorderQueueData: (payload) => {
+      trafficIntelHandle?.setBorderQueuePayload(payload);
+    },
+    setBorderQueueVisible: (on) => {
+      trafficIntelHandle?.setBorderVisible(on);
+    },
+    isBorderQueueVisible: () => trafficIntelHandle?.isBorderVisible() ?? true,
     setRainOverride: (mode) => {
       rainCtrl.setOverride(mode);
       applySolarSceneTuning(new Date(Date.now() + clockOffsetMin * 60_000));
@@ -1585,6 +1632,7 @@ export async function mountCesiumTwin(
       removeActiveGlb();
       trafficFlowCtrl.dispose();
       nightLightsCtrl.dispose();
+      trafficIntelHandle?.dispose();
       landmarksHandle?.dispose();
       rainCtrl.dispose();
       waterHandle?.dispose();
@@ -1653,6 +1701,12 @@ export async function mountCesiumTwin(
     roadSpeedVisible: () => roadSpeedVisible,
     roadSpeedCount: () => trafficFlowCtrl.getStats().activeSegments,
     setRoadSpeedVisible,
+    tunnelBadgeStates: (): TunnelBadgeSnapshot[] => trafficIntelHandle?.getTunnelSnapshots() ?? [],
+    clickTunnelBadge: (destId: TunnelDestId) => Boolean(trafficIntelHandle?.clickTunnel(destId)),
+    borderQueueVisible: () => trafficIntelHandle?.isBorderVisible() ?? false,
+    setBorderQueueVisible: (on: boolean) => trafficIntelHandle?.setBorderVisible(on),
+    borderPillarStates: (): BorderPillarSnapshot[] => trafficIntelHandle?.getBorderSnapshots() ?? [],
+    clickBorderPillar: (code: BorderImmdCode) => Boolean(trafficIntelHandle?.clickBorder(code)),
     isRainActive: () => rainCtrl.isActive(),
     getRainState: () => rainCtrl.getState(),
     setRainOverride: (mode: boolean | number | null) => {

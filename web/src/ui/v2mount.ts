@@ -9,8 +9,16 @@ import maplibregl from "maplibre-gl";
 import { h, clear } from "../lib/dom.ts";
 import { lang, onLangChange } from "../lib/i18n.ts";
 import { fetchDataFile } from "../lib/sources.ts";
+import { hasWorker, proxied } from "../config.ts";
 import { fetchMtrData } from "../lib/adapters.ts";
-import { estimateMtrTrains, type MtrSchedule, type MtrStationsData } from "../lib/parsers.ts";
+import {
+  estimateMtrTrains,
+  parseJourneyTime,
+  type JourneyTimeReading,
+  type MtrSchedule,
+  type MtrStationsData,
+} from "../lib/parsers.ts";
+import type { ControlPointRef, RawImmdQueuePayload } from "../twin/trafficIntel3dData.ts";
 import * as Bus from "../lib/bus.ts";
 import { advanceAlongRoad, createRoadSnapper, type RoadSnapResult, type RoadSnapper } from "../lib/roadSnap.ts";
 import type { MtrTrackIndex } from "../lib/mtrTrack.ts";
@@ -268,6 +276,7 @@ async function hydrateDirectLivePulse(base: PulseSnapshot | null): Promise<Pulse
 
   await Promise.allSettled([
     tryText("td_specialtrafficnews", "transport", "運輸署", "Transport Department", "https://resource.data.one.gov.hk/td/tc/specialtrafficnews.xml"),
+    tryText("td_journey_time_v2", "transport", "運輸署", "Transport Department", "https://resource.data.one.gov.hk/td/jss/Journeytimev2.xml"),
     tryJson("ha_ae_waiting", "civic", "醫院管理局", "Hospital Authority", "https://www.ha.org.hk/opendata/aed/aedwtdata2-tc.json"),
     tryJson("hko_rhrread", "weather", "香港天文台", "Hong Kong Observatory", "https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=rhrread&lang=tc"),
     tryJson("hko_warnsum", "weather", "香港天文台", "Hong Kong Observatory", "https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=warnsum&lang=tc"),
@@ -330,6 +339,11 @@ export function mountV2(deps: V2MountDeps): V2Handle {
   let presets: { sync(): void } | null = null;
   let cesiumLoading = false;
   let roadSpeed3dOn = true;
+  let borderQueue3dOn = true;
+  let latestTunnelReadings: Map<string, JourneyTimeReading> | null = null;
+  let latestBorderQueue: RawImmdQueuePayload | null = null;
+  let cachedControlPoints: ControlPointRef[] | null = null;
+  let trafficIntelFetching = false;
 
   // Lazy 3D live vehicle state (only hydrated & ticked while 3D engine is active)
   let aircraftTracks: GpsTrack[] = [];
@@ -497,6 +511,70 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     if (tracks.length > 0) {
       aircraftTracks = tracks;
       cesiumHandle?.updateAircraft(aircraftTracks);
+    }
+  };
+
+  const syncTrafficIntelFromPulse = (snap: PulseSnapshot | null) => {
+    if (!snap) return;
+    const jtisXml = snap.feeds["td_journey_time_v2"]?.data;
+    if (typeof jtisXml === "string" && jtisXml.length > 0) {
+      latestTunnelReadings = parseJourneyTime(jtisXml);
+      cesiumHandle?.setTunnelJourneyTimes(latestTunnelReadings);
+    }
+    const immdRaw = snap.feeds["immd_cp_queue"]?.data;
+    if (immdRaw && typeof immdRaw === "object" && !Array.isArray(immdRaw)) {
+      latestBorderQueue = immdRaw as RawImmdQueuePayload;
+      cesiumHandle?.setBorderQueueData(latestBorderQueue);
+    }
+  };
+
+  const ensure3dTrafficIntel = async () => {
+    if (trafficIntelFetching) return;
+    trafficIntelFetching = true;
+    try {
+      // 1. Reference coordinates for the 8 ImmD land crossings (`data/control_points.json`)
+      if (!cachedControlPoints) {
+        const cpRes = await fetch("data/control_points.json", { signal: AbortSignal.timeout(10_000) }).catch(() => null);
+        if (cpRes?.ok) {
+          const j = (await cpRes.json().catch(() => null)) as { points?: ControlPointRef[] } | null;
+          if (Array.isArray(j?.points)) {
+            cachedControlPoints = j.points;
+            cesiumHandle?.setBorderControlPoints(cachedControlPoints);
+          }
+        }
+      } else {
+        cesiumHandle?.setBorderControlPoints(cachedControlPoints);
+      }
+
+      // 2. Live TD Journey Time v2 XML (prefer pulse snapshot; direct CORS-open fallback)
+      if (!latestTunnelReadings) {
+        const xmlRes = await fetch("https://resource.data.one.gov.hk/td/jss/Journeytimev2.xml", {
+          cache: "no-store",
+          signal: AbortSignal.timeout(10_000),
+        }).catch(() => null);
+        if (xmlRes?.ok) {
+          const xml = await xmlRes.text();
+          latestTunnelReadings = parseJourneyTime(xml);
+        }
+      }
+      if (latestTunnelReadings) {
+        cesiumHandle?.setTunnelJourneyTimes(latestTunnelReadings);
+      }
+
+      // 3. Live ImmD CPQueueTimeR.json (prefer pulse snapshot; Worker proxy fallback matching 2.5D)
+      if (!latestBorderQueue && hasWorker()) {
+        const immdUrl = proxied("https://secure1.info.gov.hk/immd/mobileapps/2bb9ae17/data/CPQueueTimeR.json");
+        const immdRes = await fetch(immdUrl, { signal: AbortSignal.timeout(10_000) }).catch(() => null);
+        if (immdRes?.ok) {
+          const data = (await immdRes.json().catch(() => null)) as RawImmdQueuePayload | null;
+          if (data && typeof data === "object") latestBorderQueue = data;
+        }
+      }
+      if (latestBorderQueue) {
+        cesiumHandle?.setBorderQueueData(latestBorderQueue);
+      }
+    } finally {
+      trafficIntelFetching = false;
     }
   };
 
@@ -796,6 +874,7 @@ export function mountV2(deps: V2MountDeps): V2Handle {
     cesiumHandle?.setAtmosphere(atmo);
     const spdXml = typeof snap.feeds["td_detector_avg_speed"]?.data === "string" ? (snap.feeds["td_detector_avg_speed"]!.data as string) : null;
     if (spdXml) void deps.trafficCtrl.applySpeedXml(spdXml);
+    syncTrafficIntelFromPulse(snap);
     renderCorrelations(snap);
     recomputeCityBrain();
     presets?.sync();
@@ -894,6 +973,11 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       cesiumHandle.setClockOffsetMinutes(store.get().time.offsetMin);
       cesiumHandle.setAtmosphere(store.get().atmosphere);
       cesiumHandle.setRoadSpeedVisible(roadSpeed3dOn);
+      cesiumHandle.setBorderQueueVisible(borderQueue3dOn);
+      if (cachedControlPoints) cesiumHandle.setBorderControlPoints(cachedControlPoints);
+      if (latestTunnelReadings) cesiumHandle.setTunnelJourneyTimes(latestTunnelReadings);
+      if (latestBorderQueue) cesiumHandle.setBorderQueueData(latestBorderQueue);
+      void ensure3dTrafficIntel();
 
       const latestRoads = deps.trafficCtrl.getLatest();
       if (latestRoads) {
@@ -1105,6 +1189,11 @@ export function mountV2(deps: V2MountDeps): V2Handle {
       renderRoadLegend();
     },
     isRoadSpeedOn: () => roadSpeed3dOn,
+    onToggleBorderQueue: () => {
+      borderQueue3dOn = !borderQueue3dOn;
+      cesiumHandle?.setBorderQueueVisible(borderQueue3dOn);
+    },
+    isBorderQueueOn: () => borderQueue3dOn,
     onNearMe,
     timelineEl,
   });

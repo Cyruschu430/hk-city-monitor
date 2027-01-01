@@ -8,7 +8,9 @@ import {
 import {
   chunkPolylineForStreaming,
   classifyRoadHeightOffset,
+  countTunnelTrafficFeatures,
   cullTrafficSegments,
+  isTunnelRoadName,
   prepareTrafficSegments,
   sampleStreetLightPoints,
 } from "./hkRoadLogic.ts";
@@ -178,4 +180,60 @@ test("chunkPolylineForStreaming splits long expressways while preserving exact d
   for (const ch of chunks) {
     assert.ok(ch[ch.length - 1]![0] > ch[0]![0], "chunk direction strictly preserved (+lon)");
   }
+});
+
+test("prepareTrafficSegments skips Chinese & English tunnel roads in 3D while keeping surface/elevated roads", () => {
+  assert.equal(isTunnelRoadName("大老山隧道", ""), true);
+  assert.equal(isTunnelRoadName("", "LION ROCK TUNNEL ROAD"), true);
+  assert.equal(isTunnelRoadName("", "shing mun tunnel"), true);
+  assert.equal(isTunnelRoadName("東區走廊", "ISLAND EASTERN CORRIDOR"), false);
+
+  const fc: GeoJSON.FeatureCollection = {
+    type: "FeatureCollection",
+    features: [
+      {
+        type: "Feature",
+        geometry: { type: "LineString", coordinates: [[114.210, 22.365], [114.216, 22.385]] },
+        properties: { id: "tate", tc: "大老山隧道", en: "TATE'S CAIRN TUNNEL", rt: "2", band: "busy", speed: 35 },
+      },
+      {
+        type: "Feature",
+        geometry: { type: "LineString", coordinates: [[114.175, 22.350], [114.177, 22.368]] },
+        properties: { id: "lion", tc: "獅子山隧道公路", en: "LION ROCK TUNNEL ROAD", rt: "1", band: "slow", speed: 14 },
+      },
+      {
+        type: "Feature",
+        geometry: { type: "LineString", coordinates: [[114.142, 22.382], [114.168, 22.381]] },
+        properties: { id: "shingmun", tc: "城門隧道", en: "SHING MUN TUNNEL", rt: "9", band: "smooth", speed: 62 },
+      },
+      {
+        type: "Feature",
+        geometry: { type: "LineString", coordinates: [[114.181, 22.283], [114.182, 22.301]] },
+        properties: { id: "cht-en-only", tc: "", en: "Cross Harbour Tunnel", rt: "1", band: "slow", speed: 11 },
+      },
+      {
+        type: "Feature",
+        geometry: { type: "LineString", coordinates: [[114.170, 22.280], [114.176, 22.280]] },
+        properties: { id: "hennessy", tc: "軒尼詩道", en: "HENNESSY ROAD", rt: "", band: "busy", speed: 28 },
+      },
+      {
+        type: "Feature",
+        geometry: { type: "LineString", coordinates: [[114.190, 22.288], [114.205, 22.290]] },
+        properties: { id: "iec", tc: "東區走廊", en: "ISLAND EASTERN CORRIDOR", rt: "4", band: "smooth", speed: 68 },
+      },
+      {
+        type: "Feature",
+        geometry: { type: "LineString", coordinates: [[114.060, 22.351], [114.085, 22.351]] },
+        properties: { id: "tsingma", tc: "青馬大橋", en: "TSING MA BRIDGE", rt: "8", band: "smooth", speed: 75 },
+      },
+    ],
+  };
+
+  assert.equal(countTunnelTrafficFeatures(fc), 4);
+  const prepared = prepareTrafficSegments(fc);
+  assert.deepEqual(
+    prepared.map((s) => s.id),
+    ["hennessy", "iec", "tsingma"],
+    "all tunnel features must be excluded from 3D streaming traffic while non-tunnel roads remain",
+  );
 });

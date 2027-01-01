@@ -32,11 +32,15 @@ import { WaveEquationSim, WaterQualityGovernor } from "./hkWaterSim.ts";
 import {
   DEFAULT_LANDMARK_SAFE_ZONE,
   HK_LANDMARKS,
+  computeLandmarkDomPlacement,
   computeLandmarkVisibility,
   formatLandmarkPickId,
   getLandmarkById,
+  isPointAboveHorizon,
+  isPointInFrontOfCamera,
   parseLandmarkPickId,
   resolveLandmarkPose,
+  snapToDevicePixel,
   type LandmarkScreenCandidate,
 } from "./hkLandmarksData.ts";
 import {
@@ -328,6 +332,52 @@ assert.equal(farVis.has("icc"), false, "tier 2 landmark must collapse in far ove
 
 const closeVis = computeLandmarkVisibility(candidates, 1440, 900, 1400, DEFAULT_LANDMARK_SAFE_ZONE);
 assert.equal(closeVis.has("boc"), true, "tier 3 landmark appears at close zoom");
+
+// 13b) DOM landmark overlay positioning, behind-camera dot check & Earth horizon occlusion
+assert.equal(
+  isPointInFrontOfCamera({ x: 0, y: 0, z: 10 }, { x: 0, y: 0, z: -1 }, { x: 0, y: 0, z: 0 }),
+  true,
+  "point ahead of camera must pass front-plane check",
+);
+assert.equal(
+  isPointInFrontOfCamera({ x: 0, y: 0, z: 10 }, { x: 0, y: 0, z: -1 }, { x: 0, y: 0, z: 25 }),
+  false,
+  "point behind camera must be rejected",
+);
+assert.equal(
+  isPointInFrontOfCamera({ x: 0, y: 0, z: 10 }, { x: 0, y: 0, z: -1 }, { x: 5, y: 0, z: 10 }),
+  false,
+  "point strictly on camera plane (dot == 0) must be rejected",
+);
+
+// Earth horizon occlusion (WGS84 ellipsoid)
+const earthR = 6_378_137;
+const camAboveEqu = { x: earthR + 2200, y: 0, z: 0 };
+const nearbySurface = { x: earthR * Math.cos(0.002), y: earthR * Math.sin(0.002), z: 0 };
+const overHorizon = { x: earthR * Math.cos(0.15), y: earthR * Math.sin(0.15), z: 0 };
+const antipode = { x: -earthR, y: 0, z: 0 };
+assert.equal(isPointAboveHorizon(camAboveEqu, nearbySurface), true, "nearby point above horizon must be visible");
+assert.equal(isPointAboveHorizon(camAboveEqu, overHorizon), false, "point past curved Earth horizon must be occluded");
+assert.equal(isPointAboveHorizon(camAboveEqu, antipode), false, "point on far side of Earth must be occluded");
+
+// Device-pixel snapping and bottom-centered pill placement (zero CSS scale -> sharp text at any DPR)
+assert.equal(snapToDevicePixel(100.3, 1), 100);
+assert.equal(snapToDevicePixel(100.3, 2), 100.5);
+assert.equal(snapToDevicePixel(100.74, 2), 100.5);
+assert.equal(snapToDevicePixel(100.76, 2), 101);
+assert.equal(snapToDevicePixel(50.4, 0), 50, "invalid DPR falls back cleanly to 1");
+
+const placed1x = computeLandmarkDomPlacement(500.4, 420.2, 73, 27, 2000, 1);
+assert.equal(placed1x.leftPx, 464, "pill horizontally centered and snapped to 1x pixel");
+assert.equal(placed1x.topPx, 393, "pill bottom caret meets pin tip and snaps to 1x pixel");
+assert.equal(placed1x.transform, "translate3d(464px, 393px, 0)");
+assert.equal(placed1x.transform.includes("scale"), false, "DOM pills must never apply fractional CSS scale");
+assert.ok(placed1x.opacity >= 0.9 && placed1x.opacity <= 0.98);
+
+const placedFar = computeLandmarkDomPlacement(500.3, 420.2, 73, 27, 25_000, 2);
+assert.equal(placedFar.leftPx, 464, "2x DPR snapping aligns to half CSS pixels");
+assert.equal(placedFar.topPx, 393);
+assert.equal(placedFar.opacity, 0.82, "distant pill opacity clamps cleanly at 0.82");
 
 // 14) Atmospheric depth & terrain/F2 coherence (never grays out foreground F2; dark marine night)
 const clearDayAtmo = computeSceneAtmosphere(45, 18, 0);

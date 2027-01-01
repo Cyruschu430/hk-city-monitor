@@ -1,11 +1,14 @@
-// hkLandmarks.ts — 3D-only Frosted Glass Landmark Billboards with Leader Pins, LOD & Declutter.
+// hkLandmarks.ts — 3D-only Crisp DOM Frosted-Glass Landmark Labels with 3D Leader Pins, LOD & Declutter.
 //
 // Mounted exclusively inside CesiumJS 3D view (`cesiumTwin.ts`, never shown in 2.5D MapLibre).
 // Features:
-//   - Crisp 2x DPR frosted-glass pills with category accent dot, subtle hairline border & pointer
-//   - Delicate translucent vertical leader pins anchored to real WGS84 coordinates & roof/deck heights
+//   - Crisp native CSS frosted-glass pills rendered in an absolute DOM overlay container
+//     (`pointer-events: none` on container, `pointer-events: auto` on each pill) — razor-sharp at any DPR
+//   - Per-frame screen projection via `Cesium.SceneTransforms.worldToWindowCoordinates` with
+//     behind-camera dot-product rejection and `Cesium.EllipsoidalOccluder` horizon occlusion
+//   - Delicate translucent 3D vertical leader pins & rooftop/deck anchor dots
 //   - Automatic distance + altitude LOD + top-toolbar/timeline safe-zone exclusion + AABB declutter
-//   - Click any landmark pill to fly smoothly to its linked VIEWPOINTS preset or calibrated pose
+//   - Click any landmark pill (or its 3D pin) to fly smoothly to its linked VIEWPOINTS preset or calibrated pose
 //   - Bilingual (`tc` / `en`) live refresh via `onLangChange`
 
 import * as Cesium from "cesium";
@@ -14,136 +17,23 @@ import type { CameraPose } from "../core/twinStore.ts";
 import {
   HK_LANDMARKS,
   LANDMARK_CATEGORY_ACCENT,
+  computeLandmarkDomPlacement,
   computeLandmarkVisibility,
   formatLandmarkPickId,
   getLandmarkById,
+  isPointInFrontOfCamera,
   parseLandmarkPickId,
   resolveLandmarkPose,
   type HkLandmarkDef,
   type LandmarkScreenCandidate,
 } from "./hkLandmarksData.ts";
 
-interface GlassSprite {
-  url: string;
-  widthCss: number;
-  heightCss: number;
-}
+const CARET_HEIGHT_PX = 5;
+const FALLBACK_PILL_HEIGHT_PX = 22;
 
-const spriteCache = new Map<string, GlassSprite>();
-
-/** Draw a refined 2x retina frosted-glass pill sprite (quiet, crisp, non-intrusive). */
-function makeGlassLandmarkSprite(lm: HkLandmarkDef, isTc: boolean): GlassSprite {
-  const text = isTc ? lm.label.tc : lm.label.en;
-  const accent = LANDMARK_CATEGORY_ACCENT[lm.category];
-  const key = `${lm.id}:${isTc ? "tc" : "en"}:${text}`;
-  const cached = spriteCache.get(key);
-  if (cached) return cached;
-
-  const dpr = 2;
-  const fontCss = isTc
-    ? "600 11.5px 'Noto Sans TC', 'PingFang HK', 'Microsoft JhengHei', sans-serif"
-    : "600 11px 'Inter', 'Segoe UI', system-ui, sans-serif";
-
-  const measureCanvas = document.createElement("canvas");
-  const mctx = measureCanvas.getContext("2d");
-  let textW = text.length * (isTc ? 12 : 7);
-  if (mctx) {
-    mctx.font = fontCss;
-    textW = Math.ceil(mctx.measureText(text).width);
-  }
-
-  const padLeft = 18; // jewel dot + gap
-  const padRight = 10;
-  const pillW = Math.max(52, Math.min(148, padLeft + textW + padRight));
-  const pillH = 22;
-  const caretH = 5;
-  const pad = 4; // drop shadow breathing room
-
-  const widthCss = pillW + pad * 2;
-  const heightCss = pillH + caretH + pad * 2;
-
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(widthCss * dpr);
-  canvas.height = Math.round(heightCss * dpr);
-  const ctx = canvas.getContext("2d");
-
-  if (ctx) {
-    ctx.scale(dpr, dpr);
-    const x = pad;
-    const y = pad;
-    const r = pillH * 0.5;
-
-    // Soft ambient drop shadow
-    ctx.save();
-    ctx.shadowColor = "rgba(2, 8, 20, 0.55)";
-    ctx.shadowBlur = 7;
-    ctx.shadowOffsetY = 2;
-
-    // Translucent dark frosted-glass fill
-    ctx.beginPath();
-    ctx.roundRect(x, y, pillW, pillH, r);
-    const bgGrad = ctx.createLinearGradient(x, y, x, y + pillH);
-    bgGrad.addColorStop(0, "rgba(13, 24, 42, 0.78)");
-    bgGrad.addColorStop(1, "rgba(6, 13, 26, 0.70)");
-    ctx.fillStyle = bgGrad;
-    ctx.fill();
-    ctx.restore();
-
-    // Subtle top specular glass sheen
-    ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(x + 1, y + 1, pillW - 2, pillH * 0.52, [r - 1, r - 1, 2, 2]);
-    const sheen = ctx.createLinearGradient(x, y, x, y + pillH * 0.55);
-    sheen.addColorStop(0, "rgba(255, 255, 255, 0.16)");
-    sheen.addColorStop(1, "rgba(255, 255, 255, 0.0)");
-    ctx.fillStyle = sheen;
-    ctx.fill();
-    ctx.restore();
-
-    // Fine 1px frosted glass rim
-    ctx.beginPath();
-    ctx.roundRect(x + 0.5, y + 0.5, pillW - 1, pillH - 1, r);
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = "rgba(176, 218, 255, 0.36)";
-    ctx.stroke();
-
-    // Tiny pointer caret connecting seamlessly into the vertical leader pin
-    const cx = x + pillW * 0.5;
-    ctx.beginPath();
-    ctx.moveTo(cx - 4, y + pillH - 0.5);
-    ctx.lineTo(cx + 4, y + pillH - 0.5);
-    ctx.lineTo(cx, y + pillH + caretH - 0.5);
-    ctx.closePath();
-    ctx.fillStyle = "rgba(148, 210, 255, 0.58)";
-    ctx.fill();
-
-    // Category jewel dot with soft halo
-    const dotX = x + 10.5;
-    const dotY = y + pillH * 0.5;
-    ctx.beginPath();
-    ctx.arc(dotX, dotY, 4.2, 0, Math.PI * 2);
-    ctx.fillStyle = `${accent}33`;
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.arc(dotX, dotY, 2.5, 0, Math.PI * 2);
-    ctx.fillStyle = accent;
-    ctx.fill();
-
-    // Crisp fine label text
-    ctx.fillStyle = "rgba(241, 247, 255, 0.94)";
-    ctx.font = fontCss;
-    ctx.textBaseline = "middle";
-    ctx.fillText(text, x + padLeft, y + pillH * 0.5 + 0.5, pillW - padLeft - padRight + 2);
-  }
-
-  const sprite: GlassSprite = {
-    url: canvas.toDataURL("image/png"),
-    widthCss,
-    heightCss,
-  };
-  spriteCache.set(key, sprite);
-  return sprite;
+function estimatePillWidthPx(text: string, isTc: boolean): number {
+  const textW = text.length * (isTc ? 12 : 7);
+  return Math.max(52, Math.min(168, 24 + textW));
 }
 
 interface LandmarkRuntimeEntry {
@@ -151,11 +41,19 @@ interface LandmarkRuntimeEntry {
   pickId: string;
   anchorPos: Cesium.Cartesian3;
   tipPos: Cesium.Cartesian3;
-  billboard: Cesium.Billboard;
+  el: HTMLDivElement;
+  textEl: HTMLSpanElement;
   pin: Cesium.Polyline;
   dot: Cesium.PointPrimitive;
-  widthCss: number;
-  heightCss: number;
+  pillW: number;
+  pillH: number;
+  totalH: number;
+  visible: boolean;
+  lastTransform: string;
+  lastOpacity: number;
+  screenX: number;
+  screenY: number;
+  distM: number;
 }
 
 export interface HkLandmarksHandle {
@@ -173,19 +71,29 @@ export function addHkLandmarks(
   viewer: Cesium.Viewer,
   onFlyTo: (pose: CameraPose, landmark: HkLandmarkDef) => void,
 ): HkLandmarksHandle {
-  const billboards = viewer.scene.primitives.add(
-    new Cesium.BillboardCollection({ scene: viewer.scene }),
-  ) as Cesium.BillboardCollection;
   const pins = viewer.scene.primitives.add(new Cesium.PolylineCollection()) as Cesium.PolylineCollection;
   const anchorDots = viewer.scene.primitives.add(new Cesium.PointPrimitiveCollection()) as Cesium.PointPrimitiveCollection;
 
-  const scaleByDist = new Cesium.NearFarScalar(600, 1.0, 18_000, 0.78);
-  const translucencyByDist = new Cesium.NearFarScalar(900, 0.96, 22_000, 0.72);
+  // Absolute overlay container inside `#cesiumWrap` (z-index below top toolbar / presets / timeline)
+  const layerEl = document.createElement("div");
+  layerEl.className = "hk-landmark-layer";
+  layerEl.setAttribute("aria-label", "3D Landmarks");
+  viewer.container.appendChild(layerEl);
 
   const entries: LandmarkRuntimeEntry[] = [];
   let masterVisible = true;
   let disposed = false;
+  let dirty = true;
+  let needsMeasure = true;
   let visibleIds: string[] = [];
+
+  const clickById = (id: string): boolean => {
+    const lm = getLandmarkById(id);
+    if (!lm) return false;
+    const pose = resolveLandmarkPose(lm);
+    onFlyTo(pose, lm);
+    return true;
+  };
 
   const buildEntries = () => {
     const isTc = lang() === "tc";
@@ -193,22 +101,49 @@ export function addHkLandmarks(
       const pickId = formatLandmarkPickId(lm.id);
       const anchorPos = Cesium.Cartesian3.fromDegrees(lm.lon, lm.lat, lm.anchorAltM);
       const tipPos = Cesium.Cartesian3.fromDegrees(lm.lon, lm.lat, lm.anchorAltM + lm.pinHeightM);
-      const sprite = makeGlassLandmarkSprite(lm, isTc);
-      const accent = Cesium.Color.fromCssColorString(LANDMARK_CATEGORY_ACCENT[lm.category]);
+      const accentHex = LANDMARK_CATEGORY_ACCENT[lm.category];
+      const accentColor = Cesium.Color.fromCssColorString(accentHex);
+      const labelText = isTc ? lm.label.tc : lm.label.en;
 
-      const billboard = billboards.add({
-        id: pickId,
-        position: tipPos,
-        image: sprite.url,
-        width: sprite.widthCss,
-        height: sprite.heightCss,
-        verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
-        horizontalOrigin: Cesium.HorizontalOrigin.CENTER,
-        scaleByDistance: scaleByDist,
-        translucencyByDistance: translucencyByDist,
-        disableDepthTestDistance: Number.POSITIVE_INFINITY,
-        show: false,
+      const el = document.createElement("div");
+      el.className = "hk-landmark-pill";
+      el.setAttribute("role", "button");
+      el.setAttribute("tabindex", "0");
+      el.dataset["landmarkId"] = lm.id;
+      el.dataset["category"] = lm.category;
+      el.setAttribute("aria-label", labelText);
+      el.style.display = "none";
+
+      const dotEl = document.createElement("span");
+      dotEl.className = "hk-lm-dot";
+      dotEl.setAttribute("aria-hidden", "true");
+      dotEl.style.backgroundColor = accentHex;
+      dotEl.style.boxShadow = `0 0 0 2px ${accentHex}33`;
+
+      const textEl = document.createElement("span");
+      textEl.className = "hk-lm-text";
+      textEl.textContent = labelText;
+
+      const caretEl = document.createElement("span");
+      caretEl.className = "hk-lm-caret";
+      caretEl.setAttribute("aria-hidden", "true");
+
+      el.append(dotEl, textEl, caretEl);
+      el.addEventListener("pointerdown", (ev) => {
+        if (ev.button === 0) ev.stopPropagation();
       });
+      el.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        clickById(lm.id);
+      });
+      el.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          ev.stopPropagation();
+          clickById(lm.id);
+        }
+      });
+      layerEl.appendChild(el);
 
       const pin = pins.add({
         id: pickId,
@@ -224,81 +159,169 @@ export function addHkLandmarks(
         id: pickId,
         position: anchorPos,
         pixelSize: 4.5,
-        color: accent.withAlpha(0.90),
+        color: accentColor.withAlpha(0.90),
         outlineColor: Cesium.Color.WHITE.withAlpha(0.75),
         outlineWidth: 1,
         disableDepthTestDistance: 3500,
         show: false,
       });
 
+      const estW = estimatePillWidthPx(labelText, isTc);
       entries.push({
         def: lm,
         pickId,
         anchorPos,
         tipPos,
-        billboard,
+        el,
+        textEl,
         pin,
         dot,
-        widthCss: sprite.widthCss,
-        heightCss: sprite.heightCss,
+        pillW: estW,
+        pillH: FALLBACK_PILL_HEIGHT_PX,
+        totalH: FALLBACK_PILL_HEIGHT_PX + CARET_HEIGHT_PX,
+        visible: false,
+        lastTransform: "",
+        lastOpacity: -1,
+        screenX: 0,
+        screenY: 0,
+        distM: 0,
       });
     }
   };
 
+  /** Measure pill dimensions in one batched pass (never called during per-frame steady-state render). */
+  const measurePills = () => {
+    const prevDisplay: string[] = [];
+    for (let i = 0; i < entries.length; i++) {
+      const el = entries[i]!.el;
+      prevDisplay.push(el.style.display);
+      el.style.visibility = "hidden";
+      el.style.display = "inline-flex";
+    }
+    let measuredAny = false;
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i]!;
+      const w = Math.ceil(e.el.offsetWidth);
+      const h = Math.ceil(e.el.offsetHeight);
+      if (w > 0 && h > 0) {
+        e.pillW = w;
+        e.pillH = h;
+        e.totalH = h + CARET_HEIGHT_PX;
+        measuredAny = true;
+      }
+    }
+    for (let i = 0; i < entries.length; i++) {
+      const el = entries[i]!.el;
+      el.style.display = prevDisplay[i]!;
+      el.style.visibility = "";
+    }
+    if (measuredAny) needsMeasure = false;
+  };
+
   buildEntries();
+  measurePills();
 
   const refreshLanguage = () => {
     if (disposed || viewer.isDestroyed()) return;
     const isTc = lang() === "tc";
     for (const e of entries) {
-      const sprite = makeGlassLandmarkSprite(e.def, isTc);
-      e.billboard.image = sprite.url;
-      e.billboard.width = sprite.widthCss;
-      e.billboard.height = sprite.heightCss;
-      e.widthCss = sprite.widthCss;
-      e.heightCss = sprite.heightCss;
+      const labelText = isTc ? e.def.label.tc : e.def.label.en;
+      e.textEl.textContent = labelText;
+      e.el.setAttribute("aria-label", labelText);
+      e.pillW = estimatePillWidthPx(labelText, isTc);
     }
-    updateVisibility(true);
+    needsMeasure = true;
+    measurePills();
+    dirty = true;
   };
   onLangChange(refreshLanguage);
 
-  // Scratch objects & throttled camera-driven visibility update (zero per-frame allocations)
+  // Reusable scratch objects so per-frame updates allocate zero Cesium vectors
   const screenScratch = new Cesium.Cartesian2();
+  const occluder = new Cesium.EllipsoidalOccluder(Cesium.Ellipsoid.WGS84);
   const candidatesScratch: LandmarkScreenCandidate[] = [];
-  let lastUpdateMs = 0;
+  const lastCamPos = new Cesium.Cartesian3(Number.NaN, Number.NaN, Number.NaN);
+  const lastCamDir = new Cesium.Cartesian3(Number.NaN, Number.NaN, Number.NaN);
+  const lastCamUp = new Cesium.Cartesian3(Number.NaN, Number.NaN, Number.NaN);
+  let lastVw = -1;
+  let lastVh = -1;
+  let lastDpr = -1;
 
-  const updateVisibility = (force = false) => {
-    if (viewer.isDestroyed()) return;
+  const hideEntry = (e: LandmarkRuntimeEntry) => {
+    if (e.visible) {
+      e.visible = false;
+      e.el.style.display = "none";
+    }
+    e.pin.show = false;
+    e.dot.show = false;
+  };
+
+  const syncOverlay = (force = false) => {
+    if (disposed || viewer.isDestroyed()) return;
+
     if (!masterVisible) {
-      if (visibleIds.length > 0) {
-        for (const e of entries) {
-          e.billboard.show = false;
-          e.pin.show = false;
-          e.dot.show = false;
-        }
+      if (visibleIds.length > 0 || dirty) {
+        for (const e of entries) hideEntry(e);
         visibleIds = [];
+        dirty = false;
       }
       return;
     }
 
-    const nowMs = performance.now();
-    if (!force && nowMs - lastUpdateMs < 95) return;
-    lastUpdateMs = nowMs;
-
     const canvas = viewer.scene.canvas;
     const vw = canvas.clientWidth || canvas.width;
     const vh = canvas.clientHeight || canvas.height;
+    if (vw <= 0 || vh <= 0) return;
+
+    if (needsMeasure) measurePills();
+
     const camPos = viewer.camera.positionWC;
+    const camDir = viewer.camera.directionWC;
+    const camUp = viewer.camera.upWC;
+    const dpr = window.devicePixelRatio || 1;
+
+    // Skip work on idle frames when camera and viewport are unchanged
+    if (
+      !force &&
+      !dirty &&
+      vw === lastVw &&
+      vh === lastVh &&
+      dpr === lastDpr &&
+      Cesium.Cartesian3.equalsEpsilon(camPos, lastCamPos, 0, 1e-4) &&
+      Cesium.Cartesian3.equalsEpsilon(camDir, lastCamDir, 0, 1e-6) &&
+      Cesium.Cartesian3.equalsEpsilon(camUp, lastCamUp, 0, 1e-6)
+    ) {
+      return;
+    }
+
+    Cesium.Cartesian3.clone(camPos, lastCamPos);
+    Cesium.Cartesian3.clone(camDir, lastCamDir);
+    Cesium.Cartesian3.clone(camUp, lastCamUp);
+    lastVw = vw;
+    lastVh = vh;
+    lastDpr = dpr;
+    dirty = false;
+
     const camAltM = viewer.camera.positionCartographic?.height ?? 2200;
+    occluder.cameraPosition = camPos;
 
     candidatesScratch.length = 0;
-    for (const e of entries) {
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i]!;
       const distM = Cesium.Cartesian3.distance(camPos, e.tipPos);
       if (distM > e.def.maxDistM) continue;
+
+      // Reject points behind camera plane or occluded behind Earth's horizon
+      if (!isPointInFrontOfCamera(camPos, camDir, e.tipPos)) continue;
+      if (!occluder.isPointVisible(e.tipPos)) continue;
+
       const win = Cesium.SceneTransforms.worldToWindowCoordinates(viewer.scene, e.tipPos, screenScratch);
-      if (!win) continue;
-      // Reject points behind camera clip plane
+      if (!win || !Number.isFinite(win.x) || !Number.isFinite(win.y)) continue;
       if (win.x < -200 || win.x > vw + 200 || win.y < -200 || win.y > vh + 200) continue;
+
+      e.screenX = win.x;
+      e.screenY = win.y;
+      e.distM = distM;
 
       candidatesScratch.push({
         id: e.def.id,
@@ -308,41 +331,59 @@ export function addHkLandmarks(
         distM,
         screenX: win.x,
         screenY: win.y,
-        widthPx: e.widthCss,
-        heightPx: e.heightCss,
+        widthPx: e.pillW,
+        heightPx: e.totalH,
       });
     }
 
     const accepted = computeLandmarkVisibility(candidatesScratch, vw, vh, camAltM);
     const nextIds: string[] = [];
-    for (const e of entries) {
+
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i]!;
       const show = accepted.has(e.def.id);
-      e.billboard.show = show;
-      e.pin.show = show;
-      e.dot.show = show;
-      if (show) nextIds.push(e.def.id);
+      if (!show) {
+        hideEntry(e);
+        continue;
+      }
+
+      const placement = computeLandmarkDomPlacement(
+        e.screenX,
+        e.screenY,
+        e.pillW,
+        e.totalH,
+        e.distM,
+        dpr,
+      );
+
+      if (!e.visible) {
+        e.visible = true;
+        e.el.style.display = "inline-flex";
+      }
+      if (e.lastTransform !== placement.transform) {
+        e.lastTransform = placement.transform;
+        e.el.style.transform = placement.transform;
+      }
+      if (Math.abs(e.lastOpacity - placement.opacity) >= 0.03) {
+        e.lastOpacity = placement.opacity;
+        e.el.style.opacity = String(placement.opacity);
+      }
+
+      e.pin.show = true;
+      e.dot.show = true;
+      nextIds.push(e.def.id);
     }
+
     visibleIds = nextIds;
   };
 
-  const stopCameraChanged = viewer.camera.changed.addEventListener(() => updateVisibility(false));
-  const stopMoveEnd = viewer.camera.moveEnd.addEventListener(() => updateVisibility(true));
-  // One-time refresh after first scene render so initial pose projects accurately
-  let initialSynced = false;
-  const stopPostRender = viewer.scene.postRender.addEventListener(() => {
-    if (!initialSynced) {
-      initialSynced = true;
-      updateVisibility(true);
-    }
+  // Update every rendered frame right after Cesium finishes camera/render so DOM pills stay
+  // frame-locked to 3D leader pins with zero lag.
+  const stopPostRender = viewer.scene.postRender.addEventListener(() => syncOverlay(false));
+  const stopMoveEnd = viewer.camera.moveEnd.addEventListener(() => {
+    dirty = true;
+    syncOverlay(true);
   });
-
-  const clickById = (id: string): boolean => {
-    const lm = getLandmarkById(id);
-    if (!lm) return false;
-    const pose = resolveLandmarkPose(lm);
-    onFlyTo(pose, lm);
-    return true;
-  };
 
   const handlePick = (pickedId: unknown): boolean => {
     const id = parseLandmarkPickId(pickedId);
@@ -355,26 +396,25 @@ export function addHkLandmarks(
     getVisibleIds: () => [...visibleIds],
     setVisible(show: boolean) {
       masterVisible = show;
-      updateVisibility(true);
+      dirty = true;
+      syncOverlay(true);
     },
     handlePick,
     isLandmarkPick: (pickedId: unknown) => parseLandmarkPickId(pickedId) !== null,
     clickById,
     projectToScreen(id: string) {
       const e = entries.find((x) => x.def.id === id);
-      if (!e || !e.billboard.show) return null;
+      if (!e || !e.visible) return null;
       const win = Cesium.SceneTransforms.worldToWindowCoordinates(viewer.scene, e.tipPos);
       if (!win) return null;
-      // Return click point near the center of the glass pill (just above the tipPos bottom origin)
-      return { x: Math.round(win.x), y: Math.round(win.y - e.heightCss * 0.5) };
+      return { x: Math.round(win.x), y: Math.round(win.y - e.totalH * 0.5) };
     },
     dispose() {
       disposed = true;
-      stopCameraChanged();
-      stopMoveEnd();
       stopPostRender();
+      stopMoveEnd();
+      layerEl.remove();
       if (!viewer.isDestroyed()) {
-        viewer.scene.primitives.remove(billboards);
         viewer.scene.primitives.remove(pins);
         viewer.scene.primitives.remove(anchorDots);
       }

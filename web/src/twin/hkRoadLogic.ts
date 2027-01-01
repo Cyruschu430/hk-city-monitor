@@ -13,6 +13,24 @@ const ELEVATED_ROAD_RE =
 
 const TUNNEL_RE = /隧道|TUNNEL/i;
 
+/** Returns true when a TD road name identifies a tunnel segment (Chinese or English). */
+export function isTunnelRoadName(tcName = "", enName = ""): boolean {
+  const combined = `${tcName} ${enName}`.trim();
+  return combined.length > 0 && TUNNEL_RE.test(combined);
+}
+
+/** Count how many features in a TD GeoJSON feed are tunnel segments (skipped in 3D streaming layer). */
+export function countTunnelTrafficFeatures(fc: GeoJSON.FeatureCollection): number {
+  let count = 0;
+  for (let i = 0; i < fc.features.length; i++) {
+    const p = (fc.features[i]?.properties ?? {}) as Record<string, unknown>;
+    if (isTunnelRoadName(String(p["tc"] ?? ""), String(p["en"] ?? ""))) {
+      count++;
+    }
+  }
+  return count;
+}
+
 export type RoadElevationClass = "ground" | "elevated" | "major_bridge" | "tunnel";
 
 export interface RoadOffsetSpec {
@@ -208,9 +226,13 @@ export function prepareTrafficSegments(fc: GeoJSON.FeatureCollection): PreparedT
     const speedKmh = Number.isFinite(Number(p["speed"])) ? Number(p["speed"]) : band === "slow" ? 12 : band === "busy" ? 32 : 60;
     const tc = String(p["tc"] ?? "");
     const en = String(p["en"] ?? "");
+    // Skip tunnel segments in 3D streaming traffic so mountain/harbour tunnels are never drawn
+    // across terrain or water (2.5D MapLibre still renders them from the raw GeoJSON).
+    if (isTunnelRoadName(tc, en)) continue;
     const rt = String(p["rt"] ?? "");
     const id = String(p["id"] ?? i);
     const offset = classifyRoadHeightOffset(tc, en, rt);
+    if (offset.kind === "tunnel") continue;
 
     const rawLines =
       f.geometry?.type === "LineString"

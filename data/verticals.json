@@ -1,5 +1,5 @@
 {
-  "_comment": "Modes, not regions: HKCM covers one city, so the World-Monitor-style switcher varies by QUESTION rather than by geography. A vertical is a config object, never a code path - ui/rail.ts renders every entry here, so adding a mode is a JSON edit. 'question' is mandatory: a mode that cannot answer one does not ship. Every panel and layer id below must exist in panels.json / layers.json (scripts/validate_config.py enforces both directions). A trigger: null mode is reachable from the rail, which is the normal case for a mode a human chooses rather than one the data forces.",
+  "_comment": "Modes, not regions: HKCM covers one city, so the World-Monitor-style switcher varies by QUESTION rather than by geography. A vertical is a config object, never a code path - the dashboard renders every entry here, so adding a mode is a JSON edit. 'question' is mandatory: a mode that cannot answer one does not ship. Every panel and layer id below must exist in panels.json / layers.json (scripts/validate_config.py enforces both directions). A trigger: null mode is reachable from the rail, which is the normal case for a mode a human chooses rather than one the data forces.",
   "windows": [
     "now",
     "today",

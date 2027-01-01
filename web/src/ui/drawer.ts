@@ -7,10 +7,13 @@ import { stamp } from "../lib/format.ts";
 import { lang } from "../lib/i18n.ts";
 import { hasWorker, proxied } from "../config.ts";
 import { liveThumb } from "../lib/live.ts";
-import { hkoHdUrl, type Camera } from "../map/cameras.ts";
+import { hkoHdUrl, hkoStandardUrl, type Camera } from "../map/cameras.ts";
+import type { PinnedCamera, TwinStore } from "../core/twinStore.ts";
 
 export interface Drawer {
   openCamera(cam: Camera): void;
+  /** Attach TwinStore so the camera drawer offers 1-click Pin to PiP Wall (2.5D & 3D). */
+  setPipStore(store: TwinStore): void;
   /** Live-stream video: thumbnail + LIVE badge, or an honest off-air state. */
   openVideo(v: { id: string; title: string; channel?: string; live: boolean }): void;
   /** A static snapshot (speed map panel board, etc.): plain image, big. */
@@ -21,10 +24,14 @@ export interface Drawer {
 
 export function createDrawer(root: HTMLElement, onClose?: () => void): Drawer {
   let open = false;
+  let pipStore: TwinStore | null = null;
+  let unsubPip: (() => void) | null = null;
 
   const close = () => {
     const wasOpen = open;
     open = false;
+    unsubPip?.();
+    unsubPip = null;
     root.hidden = true;
     clear(root);
     if (wasOpen) onClose?.();
@@ -36,6 +43,9 @@ export function createDrawer(root: HTMLElement, onClose?: () => void): Drawer {
 
   return {
     isOpen: () => open,
+    setPipStore(store) {
+      pipStore = store;
+    },
     close,
     openStatic(img) {
       open = true;
@@ -120,16 +130,56 @@ export function createDrawer(root: HTMLElement, onClose?: () => void): Drawer {
     },
     openCamera(cam) {
       open = true;
+      unsubPip?.();
+      unsubPip = null;
       root.hidden = false;
       clear(root);
 
       const isHko = cam.kind === "hko";
+      const tc = lang() === "tc";
       // The wall uses the small HKO frame; the drawer is where the HD one is
       // worth its 462 KB. TD snapshots are 320×240 originals, hotlinked.
       const hkoUrl = hasWorker() ? proxied(hkoHdUrl(cam.img)) : hkoHdUrl(cam.img);
       const src = isHko ? hkoUrl : `${cam.img}?t=${Date.now()}`;
+      const pipSrc = isHko ? (hasWorker() ? proxied(hkoStandardUrl(cam.img)) : hkoStandardUrl(cam.img)) : cam.img;
       const sourceUrl = isHko ? "https://www.hko.gov.hk/en/wxinfo/ts/index_webcam.htm" : "https://www.td.gov.hk/tc/special_news/trafficnews/index.html";
       const taken = new Date();
+
+      const pinItem: PinnedCamera = {
+        id: cam.id,
+        name: cam.name,
+        src: pipSrc,
+        kind: cam.kind,
+        lat: cam.lat,
+        lon: cam.lon,
+      };
+
+      const pinBtn = pipStore
+        ? h(
+            "button",
+            {
+              class: "drawer-pin-btn",
+              type: "button",
+              "data-action": "drawer-pin-pip",
+              onclick: () => {
+                pipStore?.togglePinCamera(pinItem);
+              },
+            },
+            "",
+          )
+        : null;
+
+      const syncPinBtn = () => {
+        if (!pinBtn || !pipStore) return;
+        const pinned = pipStore.get().pinnedCameras.some((c) => c.id === cam.id);
+        pinBtn.classList.toggle("is-pinned", pinned);
+        pinBtn.setAttribute("aria-pressed", String(pinned));
+        pinBtn.textContent = pinned ? (tc ? "📌 已釘選 PiP" : "📌 Pinned PiP") : tc ? "📌 釘選至 PiP" : "📌 Pin to PiP";
+      };
+      if (pinBtn && pipStore) {
+        syncPinBtn();
+        unsubPip = pipStore.subscribe(syncPinBtn);
+      }
 
       const img = h("img", { class: "hero", src, alt: cam.name }) as HTMLImageElement;
       // Transient failures happen (HKO through the proxy, back-to-back panics);
@@ -174,6 +224,7 @@ export function createDrawer(root: HTMLElement, onClose?: () => void): Drawer {
           "div",
           { class: "drawer-body" },
           img,
+          pinBtn ? h("div", { class: "drawer-actions" }, pinBtn) : "",
           h(
             "dl",
             { class: "kv" },

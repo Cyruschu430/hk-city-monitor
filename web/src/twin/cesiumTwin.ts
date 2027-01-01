@@ -26,6 +26,7 @@ import { estimateHarbourFerries, type EstimatedFerry } from "../data/harbour_fai
 import { addHkWater, type HkWaterHandle } from "./hkWater.ts";
 import type { WaterQualityOverride } from "./hkWaterSim.ts";
 import { addHkLandmarks, type HkLandmarksHandle } from "./hkLandmarks.ts";
+import { isPointInFrontOfCamera } from "./hkLandmarksData.ts";
 import {
   createTrafficIntel3d,
   type BorderPillarSnapshot,
@@ -34,6 +35,7 @@ import {
 } from "./trafficIntel3d.ts";
 import type { ControlPointRef, RawImmdQueuePayload, TunnelDestId, BorderImmdCode } from "./trafficIntel3dData.ts";
 import type { JourneyTimeReading } from "../lib/parsers.ts";
+import type { Camera } from "../map/cameras.ts";
 import { createHkTerrainProvider, WORLD_TERRAIN_URL } from "./hkTerrain.ts";
 import { sharedDtmCache } from "./dtmGrid.ts";
 import {
@@ -45,6 +47,8 @@ import {
 } from "./hkSun.ts";
 import { createHkNightLights } from "./hkNightLights.ts";
 import { createTrafficFlow3d } from "./trafficFlow3d.ts";
+import { createMtrRailway3d, type MtrRailway3dHandle, type MtrRailway3dStats } from "./mtrRailway3d.ts";
+import { createCctv3d, type Cctv3dHandle, type Cctv3dStats } from "./cctv3d.ts";
 import { createHkRainEffect, type HkRainState } from "./hkRain.ts";
 import {
   HK_3D_CAMERA_BOUNDS,
@@ -57,13 +61,17 @@ import {
 import {
   VEHICLE_GLB_SPECS,
   computeGodsEyeChaseParams,
+  computeVehicleDeclutter,
   formatVehiclePickId,
   groundCacheKey,
   isInHkLiveBounds,
   parseVehiclePickId,
   resolveF2OpacityForLock,
+  selectDistributedVehicles,
+  type VehicleScreenCandidate,
 } from "./hkLive3d.ts";
 import {
+  VEHICLE_ICON_DISPLAY_SIZE,
   busOperatorStyle,
   formatAircraftAltBadge,
   makeAircraftMonitorIcon,
@@ -106,6 +114,11 @@ export interface CesiumTwinHandle {
   setBorderQueueData(payload: RawImmdQueuePayload | null): void;
   setBorderQueueVisible(on: boolean): void;
   isBorderQueueVisible(): boolean;
+  setMtrRailwayVisible(on: boolean): void;
+  isMtrRailwayVisible(): boolean;
+  setCameras(cameras: { td: Camera[]; hko: Camera[] }): void;
+  setCctvVisible(on: boolean): void;
+  isCctvVisible(): boolean;
   setRainOverride(mode: boolean | number | null): void;
   isRainActive(): boolean;
   getRainState(): HkRainState;
@@ -150,6 +163,8 @@ interface VehicleRecord {
   prevBearingDeg: number;
   updatedMs: number;
   tickSpanMs: number;
+  iconHeight: number;
+  bbPos: Cesium.Cartesian3;
   billboard: Cesium.Billboard;
   stem: Cesium.Polyline;
 }
@@ -196,6 +211,7 @@ export async function mountCesiumTwin(
   onCameraChange?: (pose: CameraPose) => void,
   onNotice?: (message: string) => void,
   onLockChange?: (asset: TrackedAsset | null) => void,
+  onSelectCamera?: (cam: Camera) => void,
 ): Promise<CesiumTwinHandle> {
   (window as unknown as Record<string, unknown>)["CESIUM_BASE_URL"] = "./cesium/";
 
@@ -351,6 +367,8 @@ export async function mountCesiumTwin(
   let waterHandle: HkWaterHandle | null = null;
   let landmarksHandle: HkLandmarksHandle | null = null;
   let trafficIntelHandle: TrafficIntel3dHandle | null = null;
+  let mtrRailwayHandle: MtrRailway3dHandle | null = null;
+  let cctv3dHandle: Cctv3dHandle | null = null;
   let latestAtmosphere: TwinAtmosphere | null = null;
 
   // Lightweight HKO-driven rain post-process (zero allocation when dry!)
@@ -593,6 +611,8 @@ export async function mountCesiumTwin(
         f2Tileset.customShader = f2OpaqueShader;
       }
     }
+    // Keep 3D MTR railway visible and boost tunnel dash clarity while tracking an MTR train (F2 80% transparent)
+    mtrRailwayHandle?.setXrayBoost(lockedKind === "train");
   };
 
   const setUndergroundXray = (on: boolean) => {
@@ -607,6 +627,7 @@ export async function mountCesiumTwin(
     waterHandle?.setVisible(!on);
     landmarksHandle?.setVisible(!on);
     trafficIntelHandle?.setMasterVisible(!on);
+    cctv3dHandle?.setMasterVisible(!on);
   };
 
   const updateF2SunWorld = (jd: Cesium.JulianDate) => {
@@ -779,12 +800,39 @@ export async function mountCesiumTwin(
     new Cesium.PolylineCollection(),
   ) as Cesium.PolylineCollection;
 
-  const billboardScaleByDistance = new Cesium.NearFarScalar(350, 1.05, 19_000, 0.50);
+  const billboardScaleByDistance = new Cesium.NearFarScalar(400, 1.15, 20_000, 0.56);
+  const billboardTranslucencyByDistance = new Cesium.NearFarScalar(2_500, 1.0, 22_000, 0.52);
   // Each polyline in PolylineCollection owns its Material (Cesium destroys it on remove()).
   const makeStemMaterial = (hex: string): Cesium.Material =>
     Cesium.Material.fromType("Color", {
       color: Cesium.Color.fromCssColorString(hex).withAlpha(0.75),
     });
+
+  // Lightweight hover tooltip for 3D vehicle & CCTV billboards (updated only on throttled MOUSE_MOVE)
+  const tooltipEl = document.createElement("div");
+  tooltipEl.className = "hk-3d-tooltip";
+  tooltipEl.hidden = true;
+  const tooltipTitleEl = document.createElement("div");
+  tooltipTitleEl.className = "hk-3d-tt-title";
+  const tooltipSubEl = document.createElement("div");
+  tooltipSubEl.className = "hk-3d-tt-sub";
+  tooltipEl.append(tooltipTitleEl, tooltipSubEl);
+  viewer.container.appendChild(tooltipEl);
+
+  const hideTooltip = () => {
+    if (!tooltipEl.hidden) tooltipEl.hidden = true;
+  };
+  const showTooltip = (x: number, y: number, title: string, subtitle: string, accentHex: string) => {
+    tooltipTitleEl.textContent = title;
+    tooltipSubEl.textContent = subtitle;
+    tooltipEl.style.borderLeftColor = accentHex;
+    const vw = viewer.container.clientWidth || 1440;
+    const vh = viewer.container.clientHeight || 900;
+    const left = Math.max(12, Math.min(vw - 268, Math.round(x + 16)));
+    const top = Math.max(76, Math.min(vh - 64, Math.round(y - 26)));
+    tooltipEl.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+    tooltipEl.hidden = false;
+  };
 
   const records = new Map<string, VehicleRecord>();
   let lockedPickId: string | null = null;
@@ -844,6 +892,7 @@ export async function mountCesiumTwin(
     setUndergroundXray(false);
     applyF2VisualState();
     viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+    scheduleVehicleDeclutter(60);
     onLockChange?.(null);
   };
 
@@ -1073,14 +1122,20 @@ export async function mountCesiumTwin(
       existing.gpsTrack = opts.gpsTrack;
       existing.updatedMs = nowMs;
       existing.tickSpanMs = opts.tickSpanMs;
+      existing.iconHeight = opts.iconHeight;
+      existing.bbPos = bbPos;
 
       existing.billboard.position = bbPos;
       if (existing.billboard.image !== opts.iconUrl) {
         existing.billboard.image = opts.iconUrl;
       }
-      existing.billboard.show = !isLocked;
+      existing.billboard.width = opts.iconWidth;
+      existing.billboard.height = opts.iconHeight;
+      if (isLocked) {
+        existing.billboard.show = false;
+        existing.stem.show = false;
+      }
       existing.stem.positions = stemPositions;
-      existing.stem.show = !isLocked;
 
       if (isLocked && existing.kind === "train") {
         setUndergroundXray(Boolean(existing.underground));
@@ -1096,6 +1151,7 @@ export async function mountCesiumTwin(
       height: opts.iconHeight,
       verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
       scaleByDistance: billboardScaleByDistance,
+      translucencyByDistance: billboardTranslucencyByDistance,
       disableDepthTestDistance: Number.POSITIVE_INFINITY,
       show: !isLocked,
     });
@@ -1136,10 +1192,80 @@ export async function mountCesiumTwin(
       prevBearingDeg: opts.bearingDeg,
       updatedMs: nowMs,
       tickSpanMs: opts.tickSpanMs,
+      iconHeight: opts.iconHeight,
+      bbPos,
       billboard,
       stem,
     });
   };
+
+  // Screen-space decollision + distance fade for 200+ vehicle billboards (off preRender hot-path!)
+  const declutterScreenScratch = new Cesium.Cartesian2();
+  const runVehicleDeclutter = () => {
+    if (viewer.isDestroyed() || records.size === 0) return;
+    const canvas = viewer.scene.canvas;
+    const vw = canvas.clientWidth || viewer.container.clientWidth || 1440;
+    const vh = canvas.clientHeight || viewer.container.clientHeight || 900;
+    const camPosWC = viewer.camera.positionWC;
+    const camDirWC = viewer.camera.directionWC;
+    const camAltM = Math.max(80, viewer.camera.positionCartographic?.height ?? 2200);
+
+    const candidates: VehicleScreenCandidate[] = [];
+    for (const rec of records.values()) {
+      if (rec.pickId === lockedPickId) {
+        rec.billboard.show = false;
+        rec.stem.show = false;
+        continue;
+      }
+      if (!isPointInFrontOfCamera(camPosWC, camDirWC, rec.bbPos)) {
+        rec.billboard.show = false;
+        rec.stem.show = false;
+        continue;
+      }
+      const win = Cesium.SceneTransforms.worldToWindowCoordinates(viewer.scene, rec.bbPos, declutterScreenScratch);
+      if (!win || !Number.isFinite(win.x) || !Number.isFinite(win.y)) {
+        rec.billboard.show = false;
+        rec.stem.show = false;
+        continue;
+      }
+      const distM = Cesium.Cartesian3.distance(camPosWC, rec.bbPos);
+      const tScale = clamp((distM - 400) / (20_000 - 400), 0, 1);
+      const scaleFactor = 1.15 + (0.56 - 1.15) * tScale;
+      candidates.push({
+        pickId: rec.pickId,
+        kind: rec.kind,
+        screenX: win.x,
+        screenY: win.y,
+        distM,
+        sizePx: rec.iconHeight * scaleFactor,
+      });
+    }
+
+    const decisions = computeVehicleDeclutter(candidates, vw, vh, camAltM);
+    for (const rec of records.values()) {
+      if (rec.pickId === lockedPickId) continue;
+      const d = decisions.get(rec.pickId);
+      if (!d || !d.visible) {
+        rec.billboard.show = false;
+        rec.stem.show = false;
+      } else {
+        rec.billboard.show = true;
+        rec.stem.show = true;
+        rec.billboard.color = Cesium.Color.WHITE.withAlpha(d.alpha);
+      }
+    }
+  };
+
+  let vehicleDeclutterTimer = 0;
+  const scheduleVehicleDeclutter = (delayMs: number) => {
+    if (viewer.isDestroyed()) return;
+    window.clearTimeout(vehicleDeclutterTimer);
+    vehicleDeclutterTimer = window.setTimeout(() => {
+      if (!viewer.isDestroyed()) runVehicleDeclutter();
+    }, delayMs);
+  };
+  const stopVehCamChanged = viewer.camera.changed.addEventListener(() => scheduleVehicleDeclutter(220));
+  const stopVehCamMoveEnd = viewer.camera.moveEnd.addEventListener(() => scheduleVehicleDeclutter(80));
 
   const pruneKindRecords = (kind: AssetKind, keepPickIds: Set<string>) => {
     for (const [pickId, rec] of records.entries()) {
@@ -1177,14 +1303,15 @@ export async function mountCesiumTwin(
         speedKmh: 22,
         accentHex: f.color,
         iconUrl: makeFerryMonitorIcon(f.operator.tc, f.color),
-        iconWidth: 64,
-        iconHeight: 29,
+        iconWidth: VEHICLE_ICON_DISPLAY_SIZE.ferry.width,
+        iconHeight: VEHICLE_ICON_DISPLAY_SIZE.ferry.height,
         stemBottomM: seaH,
         stemTopM: seaH + spec.stemHeightM,
         tickSpanMs: 2000,
       });
     }
     pruneKindRecords("ferry", keep);
+    scheduleVehicleDeclutter(60);
   };
   paintFerries();
   const ferryTimer = window.setInterval(paintFerries, 2000);
@@ -1220,8 +1347,8 @@ export async function mountCesiumTwin(
         verticalFpm: tr.verticalFpm,
         accentHex: pos.frozen ? "#94a3b8" : "#38bdf8",
         iconUrl: makeAircraftMonitorIcon(tr.id, altBadge, pos.frozen),
-        iconWidth: 66,
-        iconHeight: 29,
+        iconWidth: VEHICLE_ICON_DISPLAY_SIZE.aircraft.width,
+        iconHeight: VEHICLE_ICON_DISPLAY_SIZE.aircraft.height,
         stemBottomM: Math.max(gH + 2, altM - spec.stemHeightM),
         stemTopM: altM,
         tickSpanMs: 1500,
@@ -1231,6 +1358,7 @@ export async function mountCesiumTwin(
       });
     }
     pruneKindRecords("aircraft", keep);
+    scheduleVehicleDeclutter(60);
   };
 
   // --- Feed 3: MTR Trains ([推算], from MTR ETA schedules + curved OSM track + elevation classification) ---
@@ -1269,14 +1397,15 @@ export async function mountCesiumTwin(
         lineCode,
         accentHex: lineHex,
         iconUrl: makeMtrMonitorIcon(lineCode, isUg),
-        iconWidth: 68,
-        iconHeight: 29,
+        iconWidth: VEHICLE_ICON_DISPLAY_SIZE.train.width,
+        iconHeight: VEHICLE_ICON_DISPLAY_SIZE.train.height,
         stemBottomM,
         stemTopM,
         tickSpanMs: 1500,
       });
     }
     pruneKindRecords("train", keep);
+    scheduleVehicleDeclutter(60);
   };
 
   // --- Feed 4: HK Buses ([推算], KMB/CTB/LWB ETA road-snapped positions) ---
@@ -1284,7 +1413,8 @@ export async function mountCesiumTwin(
     if (viewer.isDestroyed()) return;
     const keep = new Set<string>();
     const spec = VEHICLE_GLB_SPECS.bus;
-    for (const b of buses.slice(0, 120)) {
+    const selected = selectDistributedVehicles(buses, 120);
+    for (const b of selected) {
       if (!isInHkLiveBounds(b.lat, b.lon)) continue;
       const pickId = formatVehiclePickId("bus", b.id);
       keep.add(pickId);
@@ -1308,14 +1438,15 @@ export async function mountCesiumTwin(
         roadName: b.roadName,
         accentHex: opStyle.bg,
         iconUrl: makeBusMonitorIcon(operator, route),
-        iconWidth: 66,
-        iconHeight: 29,
+        iconWidth: VEHICLE_ICON_DISPLAY_SIZE.bus.width,
+        iconHeight: VEHICLE_ICON_DISPLAY_SIZE.bus.height,
         stemBottomM: busAltM,
         stemTopM: busAltM + spec.stemHeightM,
         tickSpanMs: 1500,
       });
     }
     pruneKindRecords("bus", keep);
+    scheduleVehicleDeclutter(60);
   };
 
   const getAssetsByKind = (kind: AssetKind): TrackedAsset[] => {
@@ -1336,6 +1467,8 @@ export async function mountCesiumTwin(
         nightLightsCtrl.refreshHeightsFromDtm();
         trafficFlowCtrl.refreshHeightsFromDtm();
         trafficIntelHandle?.refreshHeightsFromDtm();
+        mtrRailwayHandle?.refreshHeightsFromDtm();
+        cctv3dHandle?.refreshHeightsFromDtm();
       }, 450);
     }
   });
@@ -1381,6 +1514,7 @@ export async function mountCesiumTwin(
   //   - Click empty scene while locked -> release
   const pickHandler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
   pickHandler.setInputAction((click: Cesium.ScreenSpaceEventHandler.PositionedEvent) => {
+    hideTooltip();
     const picked = viewer.scene.pick(click.position);
     const parsed = parseVehiclePickId(picked?.id);
     if (parsed) {
@@ -1389,6 +1523,9 @@ export async function mountCesiumTwin(
     }
     if (activeGlbModel && picked?.primitive === activeGlbModel) {
       unlockAsset();
+      return;
+    }
+    if (cctv3dHandle?.handlePick(picked?.id)) {
       return;
     }
     if (landmarksHandle?.handlePick(picked?.id)) {
@@ -1402,15 +1539,30 @@ export async function mountCesiumTwin(
     }
   }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
 
-  // Hover cursor feedback when pointing over a clickable vehicle billboard/model or landmark pill (throttled ~80ms)
+  // Hover cursor & tooltip feedback for clickable vehicle billboards, 3D CCTV, and landmark pills (throttled ~80ms)
   let lastHoverMs = 0;
   pickHandler.setInputAction((movement: Cesium.ScreenSpaceEventHandler.MotionEvent) => {
     const now = performance.now();
     if (now - lastHoverMs < 80) return;
     lastHoverMs = now;
     const picked = viewer.scene.pick(movement.endPosition);
+    const vehParsed = parseVehiclePickId(picked?.id);
+    if (vehParsed) {
+      const rec = records.get(formatVehiclePickId(vehParsed.kind, vehParsed.id));
+      if (rec) {
+        showTooltip(movement.endPosition.x, movement.endPosition.y, rec.title, rec.subtitle, rec.accentHex);
+      }
+      viewer.scene.canvas.style.cursor = "pointer";
+      return;
+    }
+    const cctvHover = cctv3dHandle?.getHoverInfo(picked?.id) ?? null;
+    if (cctvHover) {
+      showTooltip(movement.endPosition.x, movement.endPosition.y, cctvHover.title, cctvHover.subtitle, cctvHover.accentHex);
+      viewer.scene.canvas.style.cursor = "pointer";
+      return;
+    }
+    hideTooltip();
     const hitInteractive =
-      parseVehiclePickId(picked?.id) !== null ||
       (activeGlbModel !== null && picked?.primitive === activeGlbModel) ||
       Boolean(landmarksHandle?.isLandmarkPick(picked?.id)) ||
       Boolean(trafficIntelHandle?.isInteractivePick(picked?.id));
@@ -1541,6 +1693,28 @@ export async function mountCesiumTwin(
     },
   );
 
+  // 3D-only MTR Railway Network (solid surface/elevated tracks + semi-transparent dashed tunnels, DTM cached)
+  mtrRailwayHandle = createMtrRailway3d(viewer, {
+    dtmCache: sharedDtmCache,
+    verticalExaggeration: VERTICAL_EXAGGERATION,
+    relativeHeightM: VERTICAL_EXAGGERATION_RELATIVE_HEIGHT_M,
+    initialVisible: true,
+  });
+
+  // 3D-only Decluttered TD + HKO CCTV Billboards (click opens snapshot drawer + PiP pin)
+  cctv3dHandle = createCctv3d(
+    viewer,
+    (cam) => {
+      onSelectCamera?.(cam);
+    },
+    {
+      dtmCache: sharedDtmCache,
+      verticalExaggeration: VERTICAL_EXAGGERATION,
+      relativeHeightM: VERTICAL_EXAGGERATION_RELATIVE_HEIGHT_M,
+      initialVisible: true,
+    },
+  );
+
   const getPose = (): CameraPose => {
     const c = viewer.camera.positionCartographic;
     const lat = Cesium.Math.toDegrees(c.latitude);
@@ -1604,6 +1778,17 @@ export async function mountCesiumTwin(
       trafficIntelHandle?.setBorderVisible(on);
     },
     isBorderQueueVisible: () => trafficIntelHandle?.isBorderVisible() ?? true,
+    setMtrRailwayVisible: (on) => {
+      mtrRailwayHandle?.setVisible(on);
+    },
+    isMtrRailwayVisible: () => mtrRailwayHandle?.isVisible() ?? true,
+    setCameras: (cams) => {
+      cctv3dHandle?.setCameras(cams);
+    },
+    setCctvVisible: (on) => {
+      cctv3dHandle?.setVisible(on);
+    },
+    isCctvVisible: () => cctv3dHandle?.isVisible() ?? true,
     setRainOverride: (mode) => {
       rainCtrl.setOverride(mode);
       applySolarSceneTuning(new Date(Date.now() + clockOffsetMin * 60_000));
@@ -1626,12 +1811,18 @@ export async function mountCesiumTwin(
       pickHandler.destroy();
       stopPreRender();
       stopTileProgress();
+      stopVehCamChanged();
+      stopVehCamMoveEnd();
       window.clearTimeout(tileClearTimer);
+      window.clearTimeout(vehicleDeclutterTimer);
       window.clearInterval(clockSyncTimer);
       window.clearInterval(ferryTimer);
+      tooltipEl.remove();
       removeActiveGlb();
       trafficFlowCtrl.dispose();
       nightLightsCtrl.dispose();
+      mtrRailwayHandle?.dispose();
+      cctv3dHandle?.dispose();
       trafficIntelHandle?.dispose();
       landmarksHandle?.dispose();
       rainCtrl.dispose();
@@ -1707,6 +1898,24 @@ export async function mountCesiumTwin(
     setBorderQueueVisible: (on: boolean) => trafficIntelHandle?.setBorderVisible(on),
     borderPillarStates: (): BorderPillarSnapshot[] => trafficIntelHandle?.getBorderSnapshots() ?? [],
     clickBorderPillar: (code: BorderImmdCode) => Boolean(trafficIntelHandle?.clickBorder(code)),
+    mtrRailwayVisible: () => mtrRailwayHandle?.isVisible() ?? false,
+    setMtrRailwayVisible: (on: boolean) => mtrRailwayHandle?.setVisible(on),
+    mtrRailwayStats: (): MtrRailway3dStats | null => mtrRailwayHandle?.getStats() ?? null,
+    cctv3dVisible: () => cctv3dHandle?.isVisible() ?? false,
+    setCctvVisible: (on: boolean) => cctv3dHandle?.setVisible(on),
+    cctv3dStats: (): Cctv3dStats | null => cctv3dHandle?.getStats() ?? null,
+    visibleCctvIds: () => cctv3dHandle?.getVisibleCameraIds() ?? [],
+    clickCctv: (id: string) => Boolean(cctv3dHandle?.clickCameraById(id)),
+    vehicleDeclutterStats: () => {
+      const counts = { total: records.size, visible: 0, byKindTotal: countByKind(), byKindVisible: { aircraft: 0, ferry: 0, train: 0, bus: 0 } };
+      for (const r of records.values()) {
+        if (r.billboard.show) {
+          counts.visible++;
+          counts.byKindVisible[r.kind]++;
+        }
+      }
+      return counts;
+    },
     isRainActive: () => rainCtrl.isActive(),
     getRainState: () => rainCtrl.getState(),
     setRainOverride: (mode: boolean | number | null) => {

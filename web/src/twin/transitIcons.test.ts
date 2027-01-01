@@ -1,29 +1,41 @@
 // transitIcons.test.ts — Offline unit tests for 2D bus/MTR monitor icon metadata,
 // glowing/flashing incident pulse kinematics, HK 3D camera bounds, and solar/ocean lighting.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  VEHICLE_ICON_BASE_PX,
+  VEHICLE_ICON_DISPLAY_SIZE,
   busOperatorStyle,
   formatAircraftAltBadge,
   incidentPulseState,
   mtrLineColor,
   parseBusTitle,
   parseMtrLineCode,
+  resolveSpriteDpr,
   shortFerryOperator,
 } from "./transitIcons.ts";
 import {
   MTR_TRACKING_F2_OPACITY,
   VEHICLE_GLB_SPECS,
   computeGodsEyeChaseParams,
+  computeVehicleDeclutter,
   formatVehiclePickId,
   groundCacheKey,
   isInHkLiveBounds,
   parseVehiclePickId,
   resolveF2OpacityForLock,
   resolveHkRainState,
+  selectDistributedVehicles,
+  type VehicleScreenCandidate,
 } from "./hkLive3d.ts";
+import { HARBOUR_FAIRWAYS, estimateHarbourFerries } from "../data/harbour_fairways.ts";
+import { clampPointOffshore, distanceToHkLandM, isPointOnHkLand } from "../data/hk_coastline.ts";
+import { samplePolyline } from "../core/kinetics.ts";
+import { buildPreparedMtrTrackSegments } from "./mtrRailway3dData.ts";
+import { formatCctvPickId, parseCctvPickId } from "./cctv3d.ts";
+import type { MtrStationsData } from "../lib/parsers.ts";
 import { encodeTwinUrl, readInitialTwinState } from "../core/twinStore.ts";
 import { VIEWPOINTS } from "../data/viewpoints.ts";
 import { targetPanelIdsForInsight } from "../lib/spatialBrain.ts";
@@ -388,5 +400,179 @@ assert.ok(rainyDayAtmo.fogDensity > clearDayAtmo.fogDensity, "rain/low visibilit
 assert.ok(rainyDayAtmo.hazeStrength <= 0.24, "distant haze blend must remain capped");
 assert.ok(clearNightAtmo.fogMinBrightness <= 0.03, "night fog must remain deep navy, not gray");
 assert.ok(clearNightAtmo.imageryBrightness < clearDayAtmo.imageryBrightness, "night terrain imagery should dim harmoniously");
+
+// 15) HiDPI vehicle icon sizing & 200+ icon screen-space declutter / distance fade
+assert.ok(VEHICLE_ICON_BASE_PX >= 96 && VEHICLE_ICON_BASE_PX <= 128, "vehicle sprite base px must be 96..128");
+assert.equal(resolveSpriteDpr(1), 1);
+assert.equal(resolveSpriteDpr(2), 2);
+assert.equal(resolveSpriteDpr(3), 2);
+assert.ok(VEHICLE_ICON_DISPLAY_SIZE.aircraft.width >= 38 && VEHICLE_ICON_DISPLAY_SIZE.ferry.width >= 38);
+assert.ok(VEHICLE_ICON_DISPLAY_SIZE.train.width >= 36 && VEHICLE_ICON_DISPLAY_SIZE.bus.width >= 36);
+
+const denseVehicles: VehicleScreenCandidate[] = [];
+// 120 dense buses clustered in Central/Kowloon + 50 trains + 20 ferries + 30 aircraft = 220 icons
+for (let i = 0; i < 120; i++) {
+  denseVehicles.push({
+    pickId: `bus:KMB-${i}`,
+    kind: "bus",
+    screenX: 400 + (i % 15) * 14,
+    screenY: 320 + Math.floor(i / 15) * 16,
+    distM: 1200 + i * 70,
+    sizePx: 42,
+  });
+}
+for (let i = 0; i < 50; i++) {
+  denseVehicles.push({
+    pickId: `train:TWL-${i}`,
+    kind: "train",
+    screenX: 250 + (i % 10) * 90,
+    screenY: 220 + Math.floor(i / 10) * 95,
+    distM: 1800 + i * 160,
+    sizePx: 44,
+  });
+}
+for (let i = 0; i < 20; i++) {
+  denseVehicles.push({
+    pickId: `ferry:sf-${i}`,
+    kind: "ferry",
+    screenX: 500 + (i % 5) * 110,
+    screenY: 420 + Math.floor(i / 5) * 80,
+    distM: 1600 + i * 250,
+    sizePx: 46,
+  });
+}
+for (let i = 0; i < 30; i++) {
+  denseVehicles.push({
+    pickId: `aircraft:CPA-${i}`,
+    kind: "aircraft",
+    screenX: 180 + (i % 6) * 190,
+    screenY: 160 + Math.floor(i / 6) * 120,
+    distM: 3500 + i * 900,
+    sizePx: 46,
+  });
+}
+// Also include an icon intruding into top toolbar safe zone (must be hidden)
+denseVehicles.push({ pickId: "aircraft:TOOLBAR", kind: "aircraft", screenX: 700, screenY: 50, distM: 1200, sizePx: 46 });
+
+const decluttered = computeVehicleDeclutter(denseVehicles, 1440, 900, 2200);
+assert.equal(decluttered.get("aircraft:TOOLBAR")?.visible, false, "icon overlapping top toolbar must be hidden");
+const visibleVehicles = denseVehicles.filter((c) => decluttered.get(c.pickId)?.visible);
+assert.ok(visibleVehicles.length > 20 && visibleVehicles.length <= 76, `decluttered 220+ icons to ${visibleVehicles.length}`);
+
+// Spatial distribution ensures a single busy interchange stop doesn't starve other districts
+const busCluster = [
+  ...Array.from({ length: 150 }, (_, i) => ({ id: `wts-${i}`, lat: 22.342, lon: 114.170 })),
+  { id: "ctb-central", lat: 22.282, lon: 114.158 },
+  { id: "ctb-wanchai", lat: 22.279, lon: 114.174 },
+];
+const distBuses = selectDistributedVehicles(busCluster, 120);
+assert.equal(distBuses.length, 120);
+assert.ok(distBuses.some((b) => b.id === "ctb-central"), "Central CTB bus must survive 120-cap selection");
+assert.ok(distBuses.some((b) => b.id === "ctb-wanchai"), "Wan Chai CTB bus must survive 120-cap selection");
+const visibleBuses = visibleVehicles.filter((c) => c.kind === "bus");
+assert.ok(visibleBuses.length < 45, `dense overlapping buses must declutter cleanly (got ${visibleBuses.length})`);
+const nearVisVeh = visibleVehicles.find((c) => c.distM < 2500);
+const farVisVeh = visibleVehicles.find((c) => c.distM > 15_000);
+if (nearVisVeh && farVisVeh) {
+  assert.ok(
+    (decluttered.get(farVisVeh.pickId)?.alpha ?? 1) < (decluttered.get(nearVisVeh.pickId)?.alpha ?? 0),
+    "distant vehicles must softly fade relative to foreground vehicles",
+  );
+}
+
+// 16) All harbour & outlying-island ferry fairway samples stay strictly offshore (never on land)
+const waterGeo = JSON.parse(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../public/water/hk-water.geojson"), "utf8"),
+) as { features: { geometry: { coordinates: [number, number][][] } }[] };
+const islandHoles = waterGeo.features[0]!.geometry.coordinates.slice(1);
+const ptInRing = (lon: number, lat: number, ring: [number, number][]): boolean => {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i]![0];
+    const yi = ring[i]![1];
+    const xj = ring[j]![0];
+    const yj = ring[j]![1];
+    if (yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+};
+
+for (const fw of HARBOUR_FAIRWAYS) {
+  for (let step = 0; step <= 100; step++) {
+    const t = step / 100;
+    const p = samplePolyline(fw.coords, t);
+    assert.equal(
+      isPointOnHkLand(p.lon, p.lat, 0),
+      false,
+      `fairway ${fw.id} at t=${t.toFixed(2)} (${p.lon.toFixed(5)}, ${p.lat.toFixed(5)}) must not fall on HK land`,
+    );
+    const clearanceM = distanceToHkLandM(p.lon, p.lat);
+    assert.ok(
+      clearanceM >= 30,
+      `fairway ${fw.id} at t=${t.toFixed(2)} too close to shore (${clearanceM.toFixed(1)} m)`,
+    );
+    for (let h = 0; h < islandHoles.length; h++) {
+      assert.equal(
+        ptInRing(p.lon, p.lat, islandHoles[h]!),
+        false,
+        `fairway ${fw.id} at t=${t.toFixed(2)} fell inside hk-water.geojson island hole ${h + 1}`,
+      );
+    }
+  }
+}
+// Verify runtime timetable ferry estimates across 60 minutes are 100% offshore
+for (let m = 0; m < 60; m++) {
+  const ferries = estimateHarbourFerries(1_700_000_000_000 + m * 60_000);
+  assert.ok(ferries.length > 0);
+  for (const f of ferries) {
+    assert.equal(isPointOnHkLand(f.lon, f.lat, 0), false, `estimated ferry ${f.id} at min=${m} must not be on land`);
+  }
+}
+// Verify offshore safety clamp pushes known land coordinates cleanly back into open water
+for (const [lon, lat] of [
+  [114.158, 22.281], // Central land
+  [114.17, 22.297], // TST land
+  [114.1997, 22.2936], // Old North Point inland coord
+  [114.2215, 22.3095], // Old Kwun Tong inland coord
+] as [number, number][]) {
+  assert.equal(isPointOnHkLand(lon, lat, 0), true);
+  const safe = clampPointOffshore(lon, lat, 30);
+  assert.equal(safe.clamped, true);
+  assert.equal(isPointOnHkLand(safe.lon, safe.lat, 0), false);
+  assert.ok(distanceToHkLandM(safe.lon, safe.lat) >= 28);
+}
+
+// 17) 3D MTR railway tracks: all 10 heavy-rail lines classified into surface/elevated & tunnels, no clampToGround/getHeight
+const dataFile = (name: string): string => {
+  const synced = join(dirname(fileURLToPath(import.meta.url)), "../../public/data", name);
+  return existsSync(synced) ? synced : join(dirname(fileURLToPath(import.meta.url)), "../../../data", name);
+};
+const mtrLinesFc = JSON.parse(readFileSync(dataFile("mtr_lines.json"), "utf8")) as GeoJSON.FeatureCollection;
+const mtrStationsJson = JSON.parse(readFileSync(dataFile("mtr_stations.json"), "utf8")) as MtrStationsData;
+const mtr3dSegs = buildPreparedMtrTrackSegments(mtrLinesFc, mtrStationsJson);
+const mtrLinesCovered = new Set(mtr3dSegs.map((s) => s.line));
+for (const code of ["AEL", "DRL", "EAL", "ISL", "KTL", "SIL", "TCL", "TKL", "TML", "TWL"]) {
+  assert.ok(mtrLinesCovered.has(code), `3D MTR railway must include line ${code}`);
+}
+assert.ok(mtr3dSegs.some((s) => !s.underground), "3D MTR railway must have solid surface/elevated segments");
+assert.ok(mtr3dSegs.some((s) => s.underground), "3D MTR railway must have dashed underground tunnel segments");
+assert.ok(
+  mtr3dSegs.some((s) => (s.line === "TCL" || s.line === "AEL") && s.minAbsHeightM >= 35),
+  "Tsing Ma Bridge rail deck must carry elevated absolute height",
+);
+const stripComments = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+const mtrRailwayCode = stripComments(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "mtrRailway3d.ts"), "utf8"));
+assert.ok(!mtrRailwayCode.includes("clampToGround"), "mtrRailway3d.ts must never use clampToGround");
+assert.ok(!mtrRailwayCode.includes("globe.getHeight("), "mtrRailway3d.ts must never call globe.getHeight()");
+
+// 18) 3D CCTV pick IDs & zero per-frame getHeight guardrail
+assert.equal(parseCctvPickId(formatCctvPickId("H101F")), "H101F");
+assert.equal(parseCctvPickId(formatCctvPickId("HKO-CPH")), "HKO-CPH");
+assert.equal(parseCctvPickId("train:TWL-1"), null);
+assert.equal(parseCctvPickId("landmark:icc"), null);
+assert.equal(parseCctvPickId(null), null);
+const cctv3dCode = stripComments(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "cctv3d.ts"), "utf8"));
+assert.ok(!cctv3dCode.includes("globe.getHeight("), "cctv3d.ts must never call globe.getHeight()");
+assert.ok(!cctv3dCode.includes("preRender"), "cctv3d.ts must not run per-frame preRender loops");
 
 console.log("transitIcons.test.ts: ALL PASS");

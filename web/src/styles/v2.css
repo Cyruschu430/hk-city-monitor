@@ -266,6 +266,86 @@ body[data-engine="cesium"] .landsd-badge {
   border-top-color: rgba(255, 59, 92, 0.88);
 }
 
+/* ---------- 3D Hover Tooltip (Vehicles & CCTV Billboards) ---------- */
+.hk-3d-tooltip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 12;
+  max-width: 260px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 210, 255, 0.42);
+  border-left: 3px solid var(--cyan);
+  background: linear-gradient(180deg, rgba(10, 20, 36, 0.94), rgba(5, 11, 22, 0.90));
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.56);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #f8fafc;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: var(--font-ui);
+}
+.hk-3d-tooltip[hidden] {
+  display: none;
+}
+.hk-3d-tt-title {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hk-3d-tt-sub {
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: #cbd5e1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Camera Drawer Pin-to-PiP Action (2.5D & 3D) ---------- */
+.drawer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.drawer-pin-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--hairline-hi);
+  background: var(--panel-solid);
+  color: var(--txt);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.drawer-pin-btn:hover {
+  border-color: var(--cyan);
+  background: var(--cyan-tint);
+  color: var(--txt);
+}
+.drawer-pin-btn.is-pinned {
+  border-color: var(--ok);
+  background: var(--ok);
+  color: #ffffff;
+}
+body[data-layout="cinema"] #drawer {
+  top: 52px;
+}
+body:has(#drawer:not([hidden])) #v2PipWall {
+  right: 414px;
+}
+
 /* ---------- 3D TD Live Road Speed Compact Legend ---------- */
 #v2RoadLegend {
   position: absolute;

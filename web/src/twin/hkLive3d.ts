@@ -1,5 +1,6 @@
 // hkLive3d.ts — Pure TypeScript helpers & constants for 3D Live Streams LOD
-// (2D overview billboard sprites -> single clicked GLB model + god's-eye chase + MTR F2 X-ray).
+// (high-res 2D overview billboard sprites + screen-space decollision/fade -> single clicked GLB
+//  model + god's-eye chase + MTR F2 X-ray).
 // Zero DOM / Cesium runtime imports so Node unit tests verify all rules directly.
 
 import type { AssetKind, TwinAtmosphere } from "../core/twinStore.ts";
@@ -115,6 +116,188 @@ export function parseVehiclePickId(raw: unknown): { kind: AssetKind; id: string 
 
 export function formatVehiclePickId(kind: AssetKind, id: string): string {
   return `${kind}:${id}`;
+}
+
+/**
+ * Select up to `cap` spatially distributed vehicles from a stop-grouped list so a single
+ * busy interchange stop never monopolizes all slots while Central/Kowloon/CTB buses get dropped.
+ */
+export function selectDistributedVehicles<T extends { lat: number; lon: number }>(
+  items: readonly T[],
+  cap = 120,
+): T[] {
+  if (items.length <= cap) return [...items];
+  const cellCounts = new Map<string, number>();
+  const firstPass: T[] = [];
+  const overflow: T[] = [];
+  for (const item of items) {
+    // ~150m spatial cell
+    const key = `${Math.round(item.lat * 700)},${Math.round(item.lon * 700)}`;
+    const seen = cellCounts.get(key) ?? 0;
+    if (seen < 2) {
+      cellCounts.set(key, seen + 1);
+      firstPass.push(item);
+    } else {
+      overflow.push(item);
+    }
+  }
+  if (firstPass.length >= cap) {
+    const out: T[] = [];
+    const stride = firstPass.length / cap;
+    for (let i = 0; i < cap; i++) out.push(firstPass[Math.floor(i * stride)]!);
+    return out;
+  }
+  const need = cap - firstPass.length;
+  const stride = overflow.length / Math.max(1, need);
+  for (let i = 0; i < need && i < overflow.length; i++) {
+    firstPass.push(overflow[Math.floor(i * stride)]!);
+  }
+  return firstPass;
+}
+
+export interface VehicleScreenCandidate {
+  pickId: string;
+  kind: AssetKind;
+  screenX: number;
+  screenY: number;
+  distM: number;
+  /** Approximate on-screen icon size (px) after scaleByDistance. */
+  sizePx: number;
+}
+
+export interface VehicleVisibilityDecision {
+  visible: boolean;
+  alpha: number;
+}
+
+export interface VehicleDeclutterOptions {
+  topSafePx?: number;
+  bottomSafePx?: number;
+  sideSafePx?: number;
+  maxVisible?: number;
+  /** Minimum centre-to-centre padding factor relative to average icon size (default 0.92). */
+  spacingFactor?: number;
+}
+
+const VEHICLE_PRIORITY: Record<AssetKind, number> = {
+  aircraft: 1,
+  ferry: 2,
+  train: 3,
+  bus: 4,
+};
+
+function maxVehicleDistM(kind: AssetKind, cameraAltM: number): number {
+  if (kind === "aircraft") return 38_000;
+  if (kind === "ferry") return 24_000;
+  if (kind === "train") return cameraAltM > 6_500 ? 15_000 : 20_000;
+  // Buses are dense (100+ street vehicles): tighten horizon in high overview so icons stay crisp
+  return cameraAltM > 6_500 ? 6_000 : cameraAltM > 3_200 ? 9_000 : 12_500;
+}
+
+function maxBusVisibleForAlt(cameraAltM: number): number {
+  if (cameraAltM > 6_500) return 14;
+  if (cameraAltM > 3_200) return 24;
+  return 40;
+}
+
+/**
+ * Pure screen-space decollision + distance fade for 200+ 3D vehicle billboards.
+ * Prevents icon piles while guaranteeing higher-priority & nearer vehicles remain crisp.
+ */
+export function computeVehicleDeclutter(
+  candidates: readonly VehicleScreenCandidate[],
+  viewportW: number,
+  viewportH: number,
+  cameraAltM: number,
+  opts?: VehicleDeclutterOptions,
+): Map<string, VehicleVisibilityDecision> {
+  const out = new Map<string, VehicleVisibilityDecision>();
+  if (viewportW <= 0 || viewportH <= 0) return out;
+
+  const topSafePx = opts?.topSafePx ?? 78;
+  const bottomSafePx = opts?.bottomSafePx ?? 34;
+  const sideSafePx = opts?.sideSafePx ?? 16;
+  const maxVisible = opts?.maxVisible ?? 76;
+  const spacingFactor = opts?.spacingFactor ?? 0.92;
+  const busLimit = maxBusVisibleForAlt(cameraAltM);
+
+  // Sort by priority (aircraft > ferry > train > bus), then nearest to camera first
+  const sorted = [...candidates].sort(
+    (a, b) => VEHICLE_PRIORITY[a.kind] - VEHICLE_PRIORITY[b.kind] || a.distM - b.distM,
+  );
+
+  interface PlacedIcon {
+    cx: number;
+    cy: number;
+    r: number;
+  }
+  const placed: PlacedIcon[] = [];
+  let visibleCount = 0;
+  let busCount = 0;
+
+  for (const c of sorted) {
+    if (!Number.isFinite(c.screenX) || !Number.isFinite(c.screenY) || !Number.isFinite(c.distM)) {
+      out.set(c.pickId, { visible: false, alpha: 0 });
+      continue;
+    }
+
+    const maxDist = maxVehicleDistM(c.kind, cameraAltM);
+    if (c.distM < 20 || c.distM > maxDist) {
+      out.set(c.pickId, { visible: false, alpha: 0 });
+      continue;
+    }
+
+    const half = Math.max(12, c.sizePx * 0.5);
+    // Billboard anchor is BOTTOM-CENTER, so visual centre sits half a height above screenY
+    const cx = c.screenX;
+    const cy = c.screenY - half;
+
+    if (
+      cx + half < sideSafePx ||
+      cx - half > viewportW - sideSafePx ||
+      cy - half < topSafePx ||
+      c.screenY > viewportH - bottomSafePx
+    ) {
+      out.set(c.pickId, { visible: false, alpha: 0 });
+      continue;
+    }
+
+    if (visibleCount >= maxVisible || (c.kind === "bus" && busCount >= busLimit)) {
+      out.set(c.pickId, { visible: false, alpha: 0 });
+      continue;
+    }
+
+    // Screen-space decollision: reject overlapping icons so 200+ markers never merge into a blob
+    const r = half * spacingFactor;
+    let collides = false;
+    for (let i = 0; i < placed.length; i++) {
+      const p = placed[i]!;
+      const minDist = r + p.r;
+      const dx = cx - p.cx;
+      const dy = cy - p.cy;
+      if (dx * dx + dy * dy < minDist * minDist) {
+        collides = true;
+        break;
+      }
+    }
+
+    if (collides) {
+      out.set(c.pickId, { visible: false, alpha: 0 });
+      continue;
+    }
+
+    // Smooth distance fade so foreground vehicles are vibrant and distant ones recede cleanly
+    const fadeStart = maxDist * 0.25;
+    const fadeT = clamp01((c.distM - fadeStart) / Math.max(1, maxDist - fadeStart));
+    const alpha = Math.round((1.0 - fadeT * 0.45) * 100) / 100;
+
+    placed.push({ cx, cy, r });
+    visibleCount++;
+    if (c.kind === "bus") busCount++;
+    out.set(c.pickId, { visible: true, alpha });
+  }
+
+  return out;
 }
 
 export interface HkRainState {

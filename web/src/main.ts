@@ -1150,7 +1150,11 @@ async function boot(): Promise<void> {
     onDossierOpen: () => layerControl.collapse(),
     onOpenCamera: (cam) => {
       activeDrawerCamKind = cam.kind;
-      focusHud.show(cam);
+      if (v2.store.get().engine !== "cesium") {
+        focusHud.show(cam);
+      } else {
+        focusHud.clear();
+      }
       drawer.openCamera(cam);
       v2.highlightCamera(cam);
     },
@@ -1168,6 +1172,7 @@ async function boot(): Promise<void> {
       return null;
     },
   });
+  drawer.setPipStore(v2.store);
   v2Highlight = v2.highlightCamera;
   v2ClearCamKind = v2.clearCameraHighlight;
 

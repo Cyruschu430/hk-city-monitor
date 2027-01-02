@@ -1,0 +1,87 @@
+{
+ "generated": "2027-01-02T13:21:24+08:00",
+ "model": "ca/gpt-4o-mini",
+ "provenance": {
+  "generator": "LLM summary of published open data",
+  "inputs": [
+   {
+    "file": "aircraft.json",
+    "from": "live-data",
+    "observed": 1798858340001
+   },
+   {
+    "file": "berth_vacancy.json",
+    "from": "live-data",
+    "observed": "2027-01-02 10:52"
+   },
+   {
+    "file": "water_suspension.json",
+    "from": "live-data",
+    "observed": "2027-01-02T10:56:01+08:00"
+   },
+   {
+    "file": "carpark_info.json",
+    "from": "bundle",
+    "observed": null
+   },
+   {
+    "file": "baselines.json",
+    "from": "bundle",
+    "observed": null
+   },
+   {
+    "file": "ae_waiting",
+    "from": "live-api",
+    "observed": "2027年1月2日 下午1時15分"
+   },
+   {
+    "file": "cp_queue",
+    "from": "live-api",
+    "observed": null
+   },
+   {
+    "file": "aqhi",
+    "from": "live-api",
+    "observed": "2027-01-02T12:30:00"
+   },
+   {
+    "file": "wind_10min",
+    "from": "live-api",
+    "observed": "202701021310"
+   },
+   {
+    "file": "warnsum",
+    "from": "live-api",
+    "observed": null
+   },
+   {
+    "file": "special_traffic",
+    "from": "live-api",
+    "observed": null
+   },
+   {
+    "file": "beach_grading",
+    "from": "live-api",
+    "observed": "Thu, 31 Dec 2026 10:22:38"
+   },
+   {
+    "file": "journey_time",
+    "from": "live-api",
+    "observed": "2027-01-02T13:20:01"
+   },
+   {
+    "file": "sensor_parking",
+    "from": "live-api",
+    "observed": "2027-01-02 13:20"
+   }
+  ],
+  "frequency": "2x daily (08:00, 20:00 HKT)",
+  "disclaimer": "AI-generated from the figures above. It is not analysis, not advice, and not an official notice."
+ },
+ "brief": {
+  "tc": "而家有四個水質暫停，分佈在中西區、九龍城區、元朗區、北區、南區同大埔區。火災危險警告仍然生效。醫院等候時間方面，瑪麗醫院同基督教聯合醫院最長等候時間係四個半鐘，廣華醫院係三個半鐘。交通方面，八十三個路段中，八十一個顯示清晰，兩個顯示繁忙。",
+  "en": "There are currently four water quality suspensions in Central and Western District, Kowloon City District, Yuen Long District, North District, Southern District, and Tai Po District. A fire danger warning is still in effect. In terms of hospital waiting times, Queen Mary Hospital and United Christian Hospital have the longest wait of four and a half hours, while Kwong Wah Hospital has a wait of three and a half hours. In traffic, out of eighty-three segments, eighty-one are clear and two are busy.",
+  "spoken_tc": "而家有四個水質暫停，分佈喺中西區、九龍城區、元朗區、北區、南區同大埔區。火災危險警告仍然生效。醫院等候時間方面，瑪麗醫院同基督教聯合醫院最長等候時間係四個半鐘，廣華醫院係三個半鐘。交通方面，八十三個路段中，八十一個顯示清晰，兩個顯示繁忙。",
+  "spoken_en": "There are currently four water quality suspensions in Central and Western District, Kowloon City District, Yuen Long District, North District, Southern District, and Tai Po District. A fire danger warning is still in effect. In terms of hospital waiting times, Queen Mary Hospital and United Christian Hospital have the longest wait of four and a half hours, while Kwong Wah Hospital has a wait of three and a half hours. In traffic, out of eighty-three segments, eighty-one are clear and two are busy."
+ }
+}
